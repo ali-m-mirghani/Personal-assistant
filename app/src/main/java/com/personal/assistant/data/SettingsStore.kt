@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
+import com.personal.assistant.actions.FlowSettings
 
 /**
  * Personal settings in EncryptedSharedPreferences. If the Keystore fails on a device,
@@ -11,7 +12,7 @@ import androidx.security.crypto.MasterKeys
  * The interface language lives in plain preferences because it is not sensitive and is
  * read very early, before the activity is created.
  */
-class SettingsStore(context: Context) {
+class SettingsStore(context: Context) : FlowSettings {
     private val app = context.applicationContext
 
     private val secure: SharedPreferences = try {
@@ -32,11 +33,11 @@ class SettingsStore(context: Context) {
         get() = secure.getString("user_name", "") ?: ""
         set(v) = secure.edit().putString("user_name", v).apply()
 
-    var selfNumber: String
+    override var selfNumber: String
         get() = secure.getString("self_number", "") ?: ""
         set(v) = secure.edit().putString("self_number", v).apply()
 
-    var countryCode: String
+    override var countryCode: String
         get() = secure.getString("country_code", "") ?: ""
         set(v) = secure.edit().putString("country_code", v).apply()
 
@@ -53,6 +54,11 @@ class SettingsStore(context: Context) {
     var memoryTier: String
         get() = secure.getString("memory_tier", "auto") ?: "auto"
         set(v) = secure.edit().putString("memory_tier", v).apply()
+
+    /** Set once the first-run assistant screen was finished or skipped. Not sensitive. */
+    var onboardingDone: Boolean
+        get() = plain.getBoolean("onboarding_done", false)
+        set(v) = plain.edit().putBoolean("onboarding_done", v).apply()
 
     /** "system", "en" or "ar". */
     var uiLanguage: String

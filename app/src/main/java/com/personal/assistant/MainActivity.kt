@@ -19,8 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.personal.assistant.actions.WhatsAppModule
+import com.personal.assistant.contacts.ContactResolver
+import com.personal.assistant.assistant.AssistantSetup
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.ui.AnvoTheme
+import com.personal.assistant.ui.AssistantSetupScreen
+import com.personal.assistant.ui.ChatDeps
 import com.personal.assistant.ui.ChatScreen
 import com.personal.assistant.ui.ChatViewModel
 import com.personal.assistant.ui.LocaleContext
@@ -28,7 +33,7 @@ import com.personal.assistant.ui.SettingsScreen
 import com.personal.assistant.voice.SpeechInput
 import com.personal.assistant.voice.SpeechOutput
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleContext.wrap(newBase, SettingsStore.readUiLanguage(newBase)))
@@ -58,24 +63,44 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val vm: ChatViewModel = viewModel()
-                    var showSettings by rememberSaveable { mutableStateOf(false) }
-                    if (showSettings) {
-                        SettingsScreen(
-                            settings = settings,
-                            onBack = { showSettings = false },
-                            onLanguageChanged = { recreate() }
+                    vm.attach(
+                        ChatDeps(settings, ContactResolver(applicationContext), WhatsAppModule(applicationContext))
+                    )
+                    // 0 chat, 1 settings, 2 assistant setup. First run starts on the assistant setup
+                    // unless Anvo already is the default assistant.
+                    var screen by rememberSaveable {
+                        mutableStateOf(
+                            if (!settings.onboardingDone && !AssistantSetup.isDefault(applicationContext)) SCREEN_SETUP
+                            else SCREEN_CHAT
                         )
-                    } else {
-                        ChatScreen(
+                    }
+                    when (screen) {
+                        SCREEN_SETUP -> AssistantSetupScreen(
+                            isFirstRun = !settings.onboardingDone,
+                            onDone = { settings.onboardingDone = true; screen = SCREEN_CHAT }
+                        )
+                        SCREEN_SETTINGS -> SettingsScreen(
+                            settings = settings,
+                            onBack = { screen = SCREEN_CHAT },
+                            onLanguageChanged = { recreate() },
+                            onOpenAssistantSetup = { screen = SCREEN_SETUP }
+                        )
+                        else -> ChatScreen(
                             vm = vm,
                             settings = settings,
                             speechInput = speechInput,
                             speechOutput = speechOutput,
-                            onOpenSettings = { showSettings = true }
+                            onOpenSettings = { screen = SCREEN_SETTINGS }
                         )
                     }
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SCREEN_CHAT = 0
+        const val SCREEN_SETTINGS = 1
+        const val SCREEN_SETUP = 2
     }
 }

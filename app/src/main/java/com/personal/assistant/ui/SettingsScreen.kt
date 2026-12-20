@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -34,7 +35,12 @@ import com.personal.assistant.R
 import com.personal.assistant.data.SettingsStore
 
 @Composable
-fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onLanguageChanged: () -> Unit) {
+fun SettingsScreen(
+    settings: SettingsStore,
+    onBack: () -> Unit,
+    onLanguageChanged: () -> Unit,
+    onOpenAssistantSetup: () -> Unit
+) {
     var name by remember { mutableStateOf(settings.userName) }
     var selfNumber by remember { mutableStateOf(settings.selfNumber) }
     var country by remember { mutableStateOf(settings.countryCode) }
@@ -83,6 +89,10 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onLanguageChange
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            OutlinedButton(onClick = onOpenAssistantSetup, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.setting_assistant))
+            }
 
             Text(stringResource(R.string.setting_language), style = MaterialTheme.typography.titleSmall)
             OptionRow(language == "system", R.string.lang_system) {

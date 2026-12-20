@@ -1,0 +1,129 @@
+package com.personal.assistant.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import com.personal.assistant.R
+import com.personal.assistant.actions.PhoneNumbers
+
+/** Preview or contact choice. Nothing happens until the user taps a button here. */
+@Composable
+fun PendingCard(
+    pending: PendingAction,
+    onChoose: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surface,
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            when (pending) {
+                is PendingAction.ChooseContact -> ChooseContent(pending, onChoose, onCancel)
+                is PendingAction.ConfirmWhatsApp -> ConfirmContent(pending, onConfirm, onCancel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChooseContent(p: PendingAction.ChooseContact, onChoose: (Int) -> Unit, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = stringResource(if (p.onlyTransliterated) R.string.card_choose_similar else R.string.card_choose),
+        style = MaterialTheme.typography.titleSmall
+    )
+    Spacer(Modifier.height(8.dp))
+    Column(
+        modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        p.options.forEachIndexed { index, option ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colors.surfaceVariant,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChoose(index) }
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(option.name, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
+                    Text(
+                        text = PhoneNumbers.display(option.international) +
+                            if (option.label.isNotBlank()) "  ·  ${option.label}" else "",
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
+    }
+}
+
+@Composable
+private fun ConfirmContent(p: PendingAction.ConfirmWhatsApp, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(stringResource(R.string.card_whatsapp_title), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.card_to), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    Text(
+        text = p.recipientName ?: stringResource(R.string.card_yourself),
+        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+    )
+    Text(
+        text = PhoneNumbers.display(p.international),
+        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+        color = colors.onSurfaceVariant
+    )
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.card_message), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    // The exact string that is passed to WhatsApp.
+    Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = p.body,
+            modifier = Modifier.padding(12.dp),
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.card_hint_sends),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+        textAlign = TextAlign.Start
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
+        Spacer(Modifier.padding(4.dp))
+        Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm)) }
+    }
+}

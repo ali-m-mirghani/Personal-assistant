@@ -4,8 +4,10 @@
 | --- | --- | --- | --- |
 | 0 الهيكل والبناء | منتهية | 2026-12-20 | نجح بناء CI وعمل APK على الهاتف |
 | 1 المحادثة النصية وLLMBackend | منتهية الشيفرة | 2026-12-20 | — |
-| 2 الصوت (STT وTTS) وكشف اللغة | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
-| 3–10 | لم تبدأ | — | — |
+| 2 الصوت (STT وTTS) وكشف اللغة | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
+| 3 جهات الاتصال وواتساب | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
+| 4 مساعد النظام | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
+| 5–10 | لم تبدأ | — | — |
 
 ## ملفات المرحلة 2
 - voice: SpeechInput.kt, SpeechOutput.kt
@@ -14,3 +16,22 @@
 - data/SettingsStore.kt (speakReplies وmemoryTier)، MainActivity.kt، AndroidManifest.xml (RECORD_AUDIO وqueries)
 - res: strings.xml بنسختيه، app/build.gradle.kts (versionCode 3، توقيع debug ثابت)
 - debug.keystore في جذر المشروع (كلمة المرور android)
+
+## ملفات المرحلة 3
+- lang: TextNormalizer.kt, Transliterator.kt (جديدة)
+- contacts: ContactMatcher.kt (نقي: المطابقة والقرار وكلمات «نفسي»)، ContactResolver.kt (ContactsContract)
+- actions: PhoneNumbers.kt, WhatsAppLinks.kt, WhatsAppFlow.kt (نقية)؛ WhatsAppLauncher.kt, WhatsAppModule.kt (أندرويد)
+- ai: WhatsAppRules.kt (BasicRuleRouter: أمر «أرسل» فقط)؛ ToolRouter.kt (تحقق الهاتف عبر PhoneNumbers)
+- ui: PendingCards.kt (جديدة)؛ ChatViewModel/ChatModels/MessageText/ChatScreen (معدّلة)
+- data/SettingsStore.kt (يطبّق FlowSettings)، MainActivity.kt (attach)، AndroidManifest.xml (READ_CONTACTS وqueries)
+- res: strings.xml بنسختيه، app/build.gradle.kts (versionCode 4)
+- اختبارات جديدة: TextNormalizerTest, TransliteratorTest, PhoneNumbersTest, WhatsAppLinksTest, ContactMatcherTest, WhatsAppRulesTest, WhatsAppFlowTest
+- تحقق محلي: 188 اختبار وحدة ناجحاً (مترجم Kotlin 2.0.21 المرفق مع Gradle، ومشروعك على 1.9.24). الفئات التي تعتمد على أندرويد/Compose لم تُترجَم محلياً، لكن ChatViewModel جُرّب بمحاكيات صغيرة لـ Compose وأظهر التدفق كاملاً (اختيار، معاينة، تأكيد، إلغاء، صلاحية، رفض).
+
+## ملفات المرحلة 4
+- assistant: CustomVoiceInteractionService.kt, CustomVoiceInteractionSessionService.kt, CustomVoiceInteractionSession.kt, CustomRecognitionService.kt, AssistantSetup.kt (أندرويد), AssistantStatus.kt (نقي)
+- AssistActivity.kt (جديدة)، res/xml/voice_interaction_service.xml (جديد)
+- ui: AssistantSetupScreen.kt (جديدة)؛ SettingsScreen.kt (زر «المساعد الافتراضي»)
+- MainActivity.kt (open وثلاث شاشات: محادثة، إعدادات، إعداد المساعد)، SettingsStore.kt (onboardingDone)، AndroidManifest.xml، strings.xml بنسختيه، build.gradle.kts (versionCode 5)
+- اختبار جديد: AssistantStatusTest (194 اختبار وحدة ناجحاً محلياً). الخدمات والواجهة لم تُترجَم محلياً؛ التحقق عبر CI والهاتف.
+- المسار الاحتياطي: AssistActivity تستقبل ASSIST وVOICE_COMMAND. إن لم تُفتح الواجهة بالضغط المطوّل على جهازك فدوّن ذلك هنا.

@@ -1,5 +1,7 @@
 package com.personal.assistant.ai
 
+import com.personal.assistant.actions.PhoneNumbers
+
 sealed interface ToolValidation {
     data class Valid(val call: ToolCall) : ToolValidation
     data class Invalid(val reason: String) : ToolValidation
@@ -76,9 +78,6 @@ class ToolRouter(val schemas: List<ToolSchema> = ToolSchemas.all) {
         return out
     }
 
-    /** International-style number: 8 to 15 digits after removing spaces, dashes and a leading plus. */
-    private fun isValidPhone(s: String): Boolean {
-        val digits = s.filter { it != ' ' && it != '-' && it != '+' }
-        return digits.length in 8..15 && digits.all { it in '0'..'9' }
-    }
+    /** Plausible number: 8 to 15 digits (Eastern digits allowed) after removing separators. */
+    private fun isValidPhone(s: String): Boolean = PhoneNumbers.isPlausible(s)
 }

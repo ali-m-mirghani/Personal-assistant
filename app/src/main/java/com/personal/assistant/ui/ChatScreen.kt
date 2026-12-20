@@ -75,14 +75,14 @@ fun ChatScreen(
     val count = vm.messages.size
     val colors = MaterialTheme.colorScheme
 
-    LaunchedEffect(count) {
+    LaunchedEffect(count, vm.pending) {
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
     // Speak each new assistant reply once, in the language of the reply.
     val last = vm.messages.lastOrNull()
     LaunchedEffect(last?.id) {
-        if (last != null && !last.fromUser && last.body !is MessageBody.Notice && last.id > vm.lastSpokenId) {
+        if (last != null && !last.fromUser && last.body !is MessageBody.Notice && last.body !is MessageBody.ContactsFound && last.id > vm.lastSpokenId) {
             vm.lastSpokenId = last.id
             if (speak) {
                 val text = last.body.resolve(context)
@@ -133,6 +133,15 @@ fun ChatScreen(
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startListening() else vm.addNotice(NoticeKind.MIC_DENIED)
+    }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        vm.onContactsPermissionResult(granted)
+    }
+    LaunchedEffect(vm.contactsPermissionRequest) {
+        if (vm.contactsPermissionRequest) {
+            vm.contactsPermissionRequestShown()
+            contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
+        }
     }
     val onMicClick: () -> Unit = {
         if (listening) {
@@ -193,6 +202,8 @@ fun ChatScreen(
                 items(vm.messages, key = { it.id }) { MessageItem(it) }
             }
         }
+
+        vm.pending?.let { PendingCard(it, vm::chooseContact, vm::confirmPending, vm::cancelPending) }
 
         // Input card
         Surface(
