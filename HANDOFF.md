@@ -4,7 +4,7 @@
 - الإصدارات: AGP 8.5.2، Kotlin 1.9.24، Compose compiler 1.5.14، Compose BOM 2024.06.00، Gradle 8.7، JDK 17 (كلها في gradle/libs.versions.toml وbuild.yml).
 - قرار: build.yml في المرحلة 0 بلا NDK وsubmodules؛ تُضاف في المرحلة 8 (القسم 8).
 - قرار: Gradle Wrapper يُولَّد في CI ويُرفع artifact باسم gradle-wrapper ليلتزم به المستخدم في المستودع.
-- لم يُتحقق من البناء محلياً (لا شبكة في بيئة الوكيل). التحقق عبر CI فقط.
+- المرحلة 0 منتهية: نجح بناء CI وعمل APK على الهاتف. قرار: المستودع SHA-1 لأن actions/checkout v4 لا يدعم SHA-256، وخطوة setup-android حُذفت لأن SDK مثبّت مسبقاً على الجهاز.
 
 ## الخطوة التالية
 1. المستخدم: رفع المشروع إلى مستودع GitHub (فرع main) وتشغيل Build APK.
