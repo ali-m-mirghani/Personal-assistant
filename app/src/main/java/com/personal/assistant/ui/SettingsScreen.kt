@@ -47,6 +47,7 @@ fun SettingsScreen(
     var language by remember { mutableStateOf(settings.uiLanguage) }
     var speak by remember { mutableStateOf(settings.speakReplies) }
     var modelEnabled by remember { mutableStateOf(settings.modelEnabled) }
+    var directCall by remember { mutableStateOf(settings.directCall) }
     var tier by remember { mutableStateOf(settings.memoryTier) }
     val colors = MaterialTheme.colorScheme
 
@@ -106,6 +107,7 @@ fun SettingsScreen(
             }
 
             SwitchRow(R.string.setting_speak, speak) { speak = it; settings.speakReplies = it }
+            SwitchRow(R.string.setting_direct_call, directCall) { directCall = it; settings.directCall = it }
             SwitchRow(R.string.setting_model_enabled, modelEnabled) { modelEnabled = it; settings.modelEnabled = it }
 
             Text(stringResource(R.string.setting_memory_tier), style = MaterialTheme.typography.titleSmall)

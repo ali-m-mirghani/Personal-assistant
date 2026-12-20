@@ -6,9 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.personal.assistant.actions.ActionExecutor
+import com.personal.assistant.actions.ActionResult
+import com.personal.assistant.actions.DeviceCommand
+import com.personal.assistant.actions.DeviceFlow
+import com.personal.assistant.actions.DeviceOutcome
 import com.personal.assistant.actions.FlowOutcome
+import com.personal.assistant.actions.InstalledAppsSource
 import com.personal.assistant.actions.LaunchResult
 import com.personal.assistant.actions.LookupOutcome
+import com.personal.assistant.actions.PhoneNumbers
 import com.personal.assistant.actions.WhatsAppFlow
 import com.personal.assistant.actions.WhatsAppLauncher
 import com.personal.assistant.actions.WhatsAppRequest
@@ -30,7 +37,9 @@ import kotlinx.coroutines.withContext
 class ChatDeps(
     val settings: SettingsStore,
     val contacts: ContactSource,
-    val whatsapp: WhatsAppLauncher
+    val whatsapp: WhatsAppLauncher,
+    val device: ActionExecutor,
+    val apps: InstalledAppsSource
 )
 
 class ChatViewModel : ViewModel() {
@@ -38,12 +47,16 @@ class ChatViewModel : ViewModel() {
     private var nextId = 0L
     private val shownNotices = mutableSetOf<String>()
     private var flow: WhatsAppFlow? = null
+    private var deviceFlow: DeviceFlow? = null
+    /** A direct call that waits for the CALL_PHONE answer. */
+    private var waitingCall: DeviceCommand.Dial? = null
     private var deps: ChatDeps? = null
 
     /** A request that waits for the READ_CONTACTS answer. */
     private sealed interface Waiting {
         data class Send(val request: WhatsAppRequest) : Waiting
         data class Lookup(val query: String) : Waiting
+        data class Device(val call: ToolCall) : Waiting
     }
     private var waiting: Waiting? = null
 
@@ -59,6 +72,10 @@ class ChatViewModel : ViewModel() {
     var contactsPermissionRequest by mutableStateOf(false)
         private set
 
+    /** True while the screen should show the CALL_PHONE permission dialog. */
+    var callPermissionRequest by mutableStateOf(false)
+        private set
+
     /** Id of the last assistant message already handled by speech output. */
     var lastSpokenId: Long = -1L
 
@@ -66,6 +83,7 @@ class ChatViewModel : ViewModel() {
         if (deps != null) return
         deps = d
         flow = WhatsAppFlow(d.settings, d.contacts)
+        deviceFlow = DeviceFlow(d.settings, d.contacts, d.apps, directCall = { d.settings.directCall })
     }
 
     fun send(text: String) {
@@ -73,6 +91,7 @@ class ChatViewModel : ViewModel() {
         if (t.isEmpty() || busy) return
         pending = null
         waiting = null
+        waitingCall = null
         val history = messages.mapNotNull { m ->
             val plain = m.body as? MessageBody.Plain ?: return@mapNotNull null
             LlmMessage(if (m.fromUser) Role.USER else Role.ASSISTANT, plain.text)
@@ -93,11 +112,13 @@ class ChatViewModel : ViewModel() {
 
     private suspend fun handleProposal(call: ToolCall, source: Source, userText: String) {
         val f = flow
+        val df = deviceFlow
         when {
             f != null && call.name == "send_whatsapp_message" ->
                 runSend(f, f.requestFrom(call, source == Source.RULE, userText))
             f != null && call.name == "lookup_contact" ->
                 runLookup(f, call.args["query"] as? String ?: "")
+            df != null && df.handles(call.name) -> runDevice(df, call)
             else -> addAssistant(
                 MessageBody.ToolProposed("${call.name}(${call.args.entries.joinToString { "${it.key}=${it.value}" }})")
             )
@@ -116,6 +137,72 @@ class ChatViewModel : ViewModel() {
                 contactsPermissionRequest = true
             }
         }
+    }
+
+    private suspend fun runDevice(f: DeviceFlow, call: ToolCall) {
+        when (val o = withContext(Dispatchers.IO) { f.plan(call) }) {
+            null -> addAssistant(MessageBody.NotUnderstood)
+            is DeviceOutcome.Confirm -> pending = PendingAction.ConfirmDevice(o.command)
+            is DeviceOutcome.Run -> executeCommand(o.command)
+            is DeviceOutcome.ChooseCall -> pending = PendingAction.ChooseContact(
+                o.options, "", false, o.onlyTransliterated, forCall = true
+            )
+            is DeviceOutcome.ContactNotFound -> addAssistant(MessageBody.ContactNotFound(o.query))
+            is DeviceOutcome.AppNotFound -> addAssistant(MessageBody.AppNotFound(o.name))
+            DeviceOutcome.NeedContactsPermission -> {
+                waiting = Waiting.Device(call)
+                contactsPermissionRequest = true
+            }
+            DeviceOutcome.InvalidNumber -> addAssistant(MessageBody.InvalidNumber)
+            DeviceOutcome.InvalidTime -> addAssistant(MessageBody.InvalidTime)
+        }
+    }
+
+    /** Starts the phone's own app. A direct call first needs the CALL_PHONE permission, asked only now. */
+    private fun executeCommand(command: DeviceCommand) {
+        val d = deps ?: return
+        if (command is DeviceCommand.Dial && command.direct && !d.device.hasCallPermission()) {
+            waitingCall = command
+            callPermissionRequest = true
+            return
+        }
+        addAssistant(d.device.execute(command).toBody(command))
+    }
+
+    fun callPermissionRequestShown() {
+        callPermissionRequest = false
+    }
+
+    /** Granted: the call is placed. Denied: the dialer opens with the number instead (reported as a fallback). */
+    fun onCallPermissionResult(granted: Boolean) {
+        val c = waitingCall ?: return
+        waitingCall = null
+        val d = deps ?: return
+        addAssistant(d.device.execute(c).toBody(c))
+    }
+
+    private fun ActionResult.toBody(command: DeviceCommand): MessageBody = when (this) {
+        is ActionResult.Success -> {
+            val direct = command is DeviceCommand.Dial && command.direct && !fallback
+            MessageBody.DeviceDone(command.kind, fallback, direct, describe(command), numberOf(command))
+        }
+        is ActionResult.Failure -> MessageBody.DeviceFailed(command.kind, reason)
+    }
+
+    private fun describe(command: DeviceCommand): String = when (command) {
+        is DeviceCommand.Dial -> command.name ?: PhoneNumbers.display(command.international)
+        is DeviceCommand.SetAlarm -> command.label
+        is DeviceCommand.SetTimer -> command.label
+        is DeviceCommand.OpenApp -> command.label
+        is DeviceCommand.OpenSettingsPanel -> command.panel
+        is DeviceCommand.Navigate -> command.destination
+        is DeviceCommand.CreateEvent -> command.title
+    }
+
+    private fun numberOf(command: DeviceCommand): Int = when (command) {
+        is DeviceCommand.SetAlarm -> command.hour * 60 + command.minute
+        is DeviceCommand.SetTimer -> command.seconds
+        else -> 0
     }
 
     private suspend fun runLookup(f: WhatsAppFlow, query: String) {
@@ -140,7 +227,8 @@ class ChatViewModel : ViewModel() {
         val w = waiting ?: return
         waiting = null
         val f = flow
-        if (!granted || f == null) {
+        val df = deviceFlow
+        if (!granted || f == null || df == null) {
             addAssistant(MessageBody.ContactsDenied)
             return
         }
@@ -150,6 +238,7 @@ class ChatViewModel : ViewModel() {
                 when (w) {
                     is Waiting.Send -> runSend(f, w.request)
                     is Waiting.Lookup -> runLookup(f, w.query)
+                    is Waiting.Device -> runDevice(df, w.call)
                 }
             } finally {
                 busy = false
@@ -161,22 +250,35 @@ class ChatViewModel : ViewModel() {
     fun chooseContact(index: Int) {
         val p = pending as? PendingAction.ChooseContact ?: return
         val c = p.options.getOrNull(index) ?: return
-        pending = PendingAction.ConfirmWhatsApp(c.name, c.international, p.body, p.business)
+        if (p.forCall) {
+            val f = deviceFlow ?: return
+            pending = PendingAction.ConfirmDevice(f.dialFor(c))
+        } else {
+            pending = PendingAction.ConfirmWhatsApp(c.name, c.international, p.body, p.business)
+        }
     }
 
     /** The user confirmed the preview. WhatsApp opens with the same text; the user presses Send there. */
     fun confirmPending() {
-        val p = pending as? PendingAction.ConfirmWhatsApp ?: return
-        val d = deps ?: return
-        pending = null
-        val result = d.whatsapp.openWhatsAppChat(p.international, p.body, p.business)
-        addAssistant(
-            when (result) {
-                LaunchResult.OPENED_APP -> MessageBody.WhatsAppOpened(inBrowser = false)
-                LaunchResult.OPENED_BROWSER -> MessageBody.WhatsAppOpened(inBrowser = true)
-                LaunchResult.FAILED -> MessageBody.WhatsAppFailed
+        when (val p = pending) {
+            is PendingAction.ConfirmWhatsApp -> {
+                val d = deps ?: return
+                pending = null
+                val result = d.whatsapp.openWhatsAppChat(p.international, p.body, p.business)
+                addAssistant(
+                    when (result) {
+                        LaunchResult.OPENED_APP -> MessageBody.WhatsAppOpened(inBrowser = false)
+                        LaunchResult.OPENED_BROWSER -> MessageBody.WhatsAppOpened(inBrowser = true)
+                        LaunchResult.FAILED -> MessageBody.WhatsAppFailed
+                    }
+                )
             }
-        )
+            is PendingAction.ConfirmDevice -> {
+                pending = null
+                executeCommand(p.command)
+            }
+            else -> Unit
+        }
     }
 
     fun cancelPending() {

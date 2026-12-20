@@ -1,6 +1,9 @@
 package com.personal.assistant.ui
 
 import com.personal.assistant.actions.ContactChoice
+import com.personal.assistant.actions.DeviceCommand
+import com.personal.assistant.actions.DeviceKind
+import com.personal.assistant.actions.FailureReason
 
 enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING }
 
@@ -24,6 +27,22 @@ sealed interface MessageBody {
     object SelfNumberMissing : MessageBody
     object InvalidNumber : MessageBody
     object ActionCancelled : MessageBody
+
+    // Device tasks (phase 5). Stored as kinds and numbers so they follow the interface language.
+    /**
+     * [fallback]: the first choice was unavailable and another was used. [direct]: a call was placed directly.
+     * [arg] is a name, app, place or label; [number] is the seconds of a timer, or hour * 60 + minute of an alarm.
+     */
+    data class DeviceDone(
+        val kind: DeviceKind,
+        val fallback: Boolean = false,
+        val direct: Boolean = false,
+        val arg: String = "",
+        val number: Int = 0
+    ) : MessageBody
+    data class DeviceFailed(val kind: DeviceKind, val reason: FailureReason) : MessageBody
+    data class AppNotFound(val name: String) : MessageBody
+    object InvalidTime : MessageBody
 }
 
 data class ChatMessage(val id: Long, val fromUser: Boolean, val body: MessageBody)
@@ -34,7 +53,9 @@ sealed interface PendingAction {
         val options: List<ContactChoice>,
         val body: String,
         val business: Boolean,
-        val onlyTransliterated: Boolean
+        val onlyTransliterated: Boolean,
+        /** True when the choice is for a phone call: [body] and [business] are then unused. */
+        val forCall: Boolean = false
     ) : PendingAction
 
     /** [recipientName] is null for a message to the user's own number. */
@@ -44,4 +65,7 @@ sealed interface PendingAction {
         val body: String,
         val business: Boolean
     ) : PendingAction
+
+    /** Preview of a sensitive device task (call, alarm, timer, calendar event). Confirming runs [command]. */
+    data class ConfirmDevice(val command: DeviceCommand) : PendingAction
 }

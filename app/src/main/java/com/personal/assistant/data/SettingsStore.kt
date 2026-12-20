@@ -41,6 +41,14 @@ class SettingsStore(context: Context) : FlowSettings {
         get() = secure.getString("country_code", "") ?: ""
         set(v) = secure.edit().putString("country_code", v).apply()
 
+    /**
+     * Phone calls: false (default) opens the dialer with the number, true places the call directly after
+     * the user confirms (needs the CALL_PHONE permission, asked only then).
+     */
+    var directCall: Boolean
+        get() = secure.getBoolean("direct_call", false)
+        set(v) = secure.edit().putBoolean("direct_call", v).apply()
+
     var modelEnabled: Boolean
         get() = secure.getBoolean("model_enabled", true)
         set(v) = secure.edit().putBoolean("model_enabled", v).apply()

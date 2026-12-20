@@ -21,12 +21,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
+import com.personal.assistant.actions.DeviceCommand
 import com.personal.assistant.actions.PhoneNumbers
+import java.text.DateFormat
+import java.text.DateFormatSymbols
+import java.util.Date
 
 /** Preview or contact choice. Nothing happens until the user taps a button here. */
 @Composable
@@ -48,6 +54,7 @@ fun PendingCard(
             when (pending) {
                 is PendingAction.ChooseContact -> ChooseContent(pending, onChoose, onCancel)
                 is PendingAction.ConfirmWhatsApp -> ConfirmContent(pending, onConfirm, onCancel)
+                is PendingAction.ConfirmDevice -> ConfirmDeviceContent(pending.command, onConfirm, onCancel)
             }
         }
     }
@@ -127,3 +134,95 @@ private fun ConfirmContent(p: PendingAction.ConfirmWhatsApp, onConfirm: () -> Un
         Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm)) }
     }
 }
+
+@Composable
+private fun Field(labelRes: Int, value: String, ltr: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    Text(
+        text = value,
+        style = MaterialTheme.typography.bodyLarge.copy(textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content)
+    )
+    Spacer(Modifier.height(8.dp))
+}
+
+/** The preview of a device task. Every value shown here is the value that will be passed to the phone's app. */
+@Composable
+private fun ConfirmDeviceContent(command: DeviceCommand, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val dateTime = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+
+    val titleRes: Int
+    val hintRes: Int
+    val confirmRes: Int
+    when (command) {
+        is DeviceCommand.Dial -> {
+            titleRes = R.string.card_call_title
+            hintRes = if (command.direct) R.string.card_hint_call_direct else R.string.card_hint_call_dialer
+            confirmRes = R.string.card_confirm_call
+        }
+        is DeviceCommand.SetAlarm -> {
+            titleRes = R.string.card_alarm_title
+            hintRes = R.string.card_hint_alarm
+            confirmRes = R.string.card_confirm_alarm
+        }
+        is DeviceCommand.SetTimer -> {
+            titleRes = R.string.card_timer_title
+            hintRes = R.string.card_hint_timer
+            confirmRes = R.string.card_confirm_timer
+        }
+        is DeviceCommand.CreateEvent -> {
+            titleRes = R.string.card_event_title
+            hintRes = R.string.card_hint_event
+            confirmRes = R.string.card_confirm_event
+        }
+        else -> {
+            titleRes = R.string.card_call_title
+            hintRes = R.string.card_hint_call_dialer
+            confirmRes = R.string.card_confirm
+        }
+    }
+
+    Text(stringResource(titleRes), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(10.dp))
+    when (command) {
+        is DeviceCommand.Dial -> {
+            if (command.name != null) Field(R.string.card_to, command.name)
+            Field(R.string.card_number, PhoneNumbers.display(command.international), ltr = true)
+        }
+        is DeviceCommand.SetAlarm -> {
+            Field(R.string.card_time, clockText(context, command.hour * 60 + command.minute), ltr = true)
+            Field(R.string.card_label, command.label)
+            if (command.days.isNotEmpty()) {
+                val names = DateFormatSymbols.getInstance(locale).weekdays
+                Field(R.string.card_repeat, command.days.joinToString("، ") { names[it] })
+            }
+        }
+        is DeviceCommand.SetTimer -> {
+            Field(R.string.card_duration, durationText(context, command.seconds))
+            Field(R.string.card_label, command.label)
+        }
+        is DeviceCommand.CreateEvent -> {
+            Field(R.string.card_event_name, command.title)
+            Field(R.string.card_starts, dateTime.format(Date(command.startMillis)))
+            Field(R.string.card_ends, dateTime.format(Date(command.endMillis)))
+            if (command.location != null) Field(R.string.card_location, command.location)
+        }
+        else -> Unit
+    }
+    Text(
+        text = stringResource(hintRes),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant,
+        textAlign = TextAlign.Start
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
+        Spacer(Modifier.padding(4.dp))
+        Button(onClick = onConfirm) { Text(stringResource(confirmRes)) }
+    }
+}
+

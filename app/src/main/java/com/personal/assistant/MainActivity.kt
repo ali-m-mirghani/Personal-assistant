@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.personal.assistant.actions.DeviceActions
+import com.personal.assistant.actions.InstalledApps
 import com.personal.assistant.actions.WhatsAppModule
 import com.personal.assistant.contacts.ContactResolver
 import com.personal.assistant.assistant.AssistantSetup
@@ -64,7 +66,13 @@ open class MainActivity : ComponentActivity() {
                     }
                     val vm: ChatViewModel = viewModel()
                     vm.attach(
-                        ChatDeps(settings, ContactResolver(applicationContext), WhatsAppModule(applicationContext))
+                        ChatDeps(
+                            settings,
+                            ContactResolver(applicationContext),
+                            WhatsAppModule(applicationContext),
+                            DeviceActions(applicationContext),
+                            InstalledApps(applicationContext)
+                        )
                     )
                     // 0 chat, 1 settings, 2 assistant setup. First run starts on the assistant setup
                     // unless Anvo already is the default assistant.

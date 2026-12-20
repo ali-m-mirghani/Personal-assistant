@@ -1,5 +1,6 @@
 package com.personal.assistant.ai
 
+import com.personal.assistant.actions.IsoTime
 import com.personal.assistant.actions.PhoneNumbers
 
 sealed interface ToolValidation {
@@ -32,6 +33,13 @@ class ToolRouter(val schemas: List<ToolSchema> = ToolSchemas.all) {
         if (schema.oneOfRequired.isNotEmpty() && schema.oneOfRequired.none { clean[it] != null }) {
             return ToolValidation.Invalid("one of ${schema.oneOfRequired.joinToString()} is required")
         }
+        if (schema.name == "create_calendar_event") {
+            val start = (clean["start_iso"] as? String)?.let { IsoTime.parse(it) }
+            val end = (clean["end_iso"] as? String)?.let { IsoTime.parse(it) }
+            if (start != null && end != null && end <= start) {
+                return ToolValidation.Invalid("end_iso must be after start_iso")
+            }
+        }
         return ToolValidation.Valid(ToolCall(schema.name, clean))
     }
 
@@ -50,6 +58,7 @@ class ToolRouter(val schemas: List<ToolSchema> = ToolSchemas.all) {
         val allowed = p.allowed
         if (allowed != null && s !in allowed) return null
         if (p.name == "phone_number" && !isValidPhone(s)) return null
+        if ((p.name == "start_iso" || p.name == "end_iso") && IsoTime.parse(s) == null) return null
         return s
     }
 

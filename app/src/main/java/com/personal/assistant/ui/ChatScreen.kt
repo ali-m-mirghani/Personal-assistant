@@ -143,6 +143,15 @@ fun ChatScreen(
             contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
         }
     }
+    val callLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        vm.onCallPermissionResult(granted)
+    }
+    LaunchedEffect(vm.callPermissionRequest) {
+        if (vm.callPermissionRequest) {
+            vm.callPermissionRequestShown()
+            callLauncher.launch(Manifest.permission.CALL_PHONE)
+        }
+    }
     val onMicClick: () -> Unit = {
         if (listening) {
             speechInput.stop()

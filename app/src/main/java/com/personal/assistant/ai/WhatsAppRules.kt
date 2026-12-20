@@ -103,13 +103,19 @@ object WhatsAppRules {
         splits.sortedWith(compareByDescending<MessageSplit> { it.nameWords }.thenBy { it.strippedPrefix })
 }
 
-/** Phase 3 router: only the "send a WhatsApp message" command. Phase 6 replaces it with the full RuleRouter. */
+/**
+ * Phase 3 and 5 router: the "send a WhatsApp message" command, then the small device patterns of
+ * [DeviceRules]. Phase 6 replaces it with the full RuleRouter and keeps WhatsAppRules.
+ */
 object BasicRuleRouter : RuleRouter {
     override fun match(text: String): ToolCall? {
-        val first = WhatsAppRules.parse(text).firstOrNull() ?: return null
-        return ToolCall(
-            "send_whatsapp_message",
-            mapOf("recipient_query" to first.recipient, "message_body" to first.body)
-        )
+        val first = WhatsAppRules.parse(text).firstOrNull()
+        if (first != null) {
+            return ToolCall(
+                "send_whatsapp_message",
+                mapOf("recipient_query" to first.recipient, "message_body" to first.body)
+            )
+        }
+        return DeviceRules.match(text)
     }
 }
