@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Personal Assistant</string>
+    <string name="home_placeholder">The assistant is ready. Chat arrives in the next phase.</string>
+</resources>
