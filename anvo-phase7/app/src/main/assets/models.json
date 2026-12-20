@@ -1,8 +1,0 @@
-{
-  "_status": "provisional: defaults of SPEC section 14.3 until the phase 7 run; take the measured values from results/models.proposed.json (eval.yml artifact). url/sha256/size stay empty until verified; the app must refuse a model whose sha256 is empty.",
-  "tiers": {
-    "S": {"name": "FunctionGemma 270M or the Arabic derivative", "role": "tools", "format": "functiongemma", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "", "n_ctx": 1024},
-    "M": {"name": "Qwen3 0.6B (Q4_K_M)", "role": "tools_chat", "format": "json_gbnf", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "Apache-2.0 (verify on the chosen repo)", "n_ctx": 2048},
-    "L": {"name": "Qwen3 1.7B (Q4_K_M)", "role": "tools_chat", "format": "json_gbnf", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "Apache-2.0 (verify on the chosen repo)", "n_ctx": 2048}
-  }
-}
