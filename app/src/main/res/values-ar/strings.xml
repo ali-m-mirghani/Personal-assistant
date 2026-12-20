@@ -1,5 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">المساعد الشخصي</string>
-    <string name="home_placeholder">المساعد جاهز. تصل المحادثة في المرحلة التالية.</string>
+    <string name="app_name">Anvo</string>
+    <string name="chat_hint">اكتب رسالة</string>
+    <string name="send">إرسال</string>
+    <string name="settings">الإعدادات</string>
+    <string name="back">رجوع</string>
+    <string name="msg_no_model">لم يُنزَّل النموذج بعد، تعمل الأوامر الأساسية فقط.</string>
+    <string name="msg_not_understood">لم أفهم، أعد الصياغة. أمثلة: اضبط منبهاً الساعة 7 صباحاً، مؤقت 5 دقائق، افتح إعدادات الواي فاي.</string>
+    <string name="msg_backend_error">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="msg_tool_proposed">تعرّفت على الأمر: %1$s. يصل التنفيذ في مرحلة لاحقة.</string>
+    <string name="setting_name">اسمك</string>
+    <string name="setting_self_number">رقمك (لمراسلة نفسك)</string>
+    <string name="setting_country_code">رمز البلد (مثل 20)</string>
+    <string name="setting_language">لغة الواجهة</string>
+    <string name="lang_system">لغة النظام</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ar">العربية</string>
+    <string name="setting_model_enabled">استعمال النموذج المحلي عند توفره</string>
+    <string name="setting_memory_tier">مستوى الذاكرة</string>
+    <string name="tier_auto">تلقائي</string>
+    <string name="tier_s">S: أقل من 3 جيجا</string>
+    <string name="tier_m">M: من 3 إلى 5 جيجا</string>
+    <string name="tier_l">L: 5 جيجا فأكثر</string>
 </resources>

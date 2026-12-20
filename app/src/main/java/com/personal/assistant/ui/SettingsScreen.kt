@@ -1,0 +1,112 @@
+package com.personal.assistant.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.personal.assistant.R
+import com.personal.assistant.data.SettingsStore
+
+@Composable
+fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onLanguageChanged: () -> Unit) {
+    var name by remember { mutableStateOf(settings.userName) }
+    var selfNumber by remember { mutableStateOf(settings.selfNumber) }
+    var country by remember { mutableStateOf(settings.countryCode) }
+    var language by remember { mutableStateOf(settings.uiLanguage) }
+    var modelEnabled by remember { mutableStateOf(settings.modelEnabled) }
+    var tier by remember { mutableStateOf(settings.memoryTier) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+        Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it; settings.userName = it },
+            label = { Text(stringResource(R.string.setting_name)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = selfNumber,
+            onValueChange = { selfNumber = it; settings.selfNumber = it },
+            label = { Text(stringResource(R.string.setting_self_number)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = country,
+            onValueChange = { country = it; settings.countryCode = it },
+            label = { Text(stringResource(R.string.setting_country_code)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Text(stringResource(R.string.setting_language), style = MaterialTheme.typography.titleMedium)
+        OptionRow(language == "system", R.string.lang_system) {
+            language = "system"; settings.uiLanguage = "system"; onLanguageChanged()
+        }
+        OptionRow(language == "en", R.string.lang_en) {
+            language = "en"; settings.uiLanguage = "en"; onLanguageChanged()
+        }
+        OptionRow(language == "ar", R.string.lang_ar) {
+            language = "ar"; settings.uiLanguage = "ar"; onLanguageChanged()
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.setting_model_enabled), modifier = Modifier.weight(1f))
+            Switch(
+                checked = modelEnabled,
+                onCheckedChange = { modelEnabled = it; settings.modelEnabled = it }
+            )
+        }
+
+        Text(stringResource(R.string.setting_memory_tier), style = MaterialTheme.typography.titleMedium)
+        OptionRow(tier == "auto", R.string.tier_auto) { tier = "auto"; settings.memoryTier = "auto" }
+        OptionRow(tier == "S", R.string.tier_s) { tier = "S"; settings.memoryTier = "S" }
+        OptionRow(tier == "M", R.string.tier_m) { tier = "M"; settings.memoryTier = "M" }
+        OptionRow(tier == "L", R.string.tier_l) { tier = "L"; settings.memoryTier = "L" }
+    }
+}
+
+@Composable
+private fun OptionRow(selected: Boolean, labelRes: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(labelRes))
+    }
+}
