@@ -1,0 +1,72 @@
+package com.personal.assistant.ui
+
+import com.personal.assistant.actions.ContactChoice
+import com.personal.assistant.actions.DeviceCommand
+import com.personal.assistant.actions.DeviceKind
+import com.personal.assistant.actions.FailureReason
+
+enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING }
+
+/** Assistant messages are stored as kinds, not text, so they follow the interface language. */
+sealed interface MessageBody {
+    data class Plain(val text: String) : MessageBody
+    data class ToolProposed(val summary: String) : MessageBody
+    /** A small system hint (voice problems). Never spoken and never sent to the model. */
+    data class Notice(val kind: NoticeKind, val lang: String = "") : MessageBody
+    object NoModel : MessageBody
+    object NotUnderstood : MessageBody
+    object BackendError : MessageBody
+
+    // Contacts and WhatsApp (phase 3)
+    data class WhatsAppOpened(val inBrowser: Boolean) : MessageBody
+    object WhatsAppFailed : MessageBody
+    data class ContactNotFound(val query: String) : MessageBody
+    /** Lines of the form "Name: +number", shown to the user only. */
+    data class ContactsFound(val lines: List<String>) : MessageBody
+    object ContactsDenied : MessageBody
+    object SelfNumberMissing : MessageBody
+    object InvalidNumber : MessageBody
+    object ActionCancelled : MessageBody
+
+    // Device tasks (phase 5). Stored as kinds and numbers so they follow the interface language.
+    /**
+     * [fallback]: the first choice was unavailable and another was used. [direct]: a call was placed directly.
+     * [arg] is a name, app, place or label; [number] is the seconds of a timer, or hour * 60 + minute of an alarm.
+     */
+    data class DeviceDone(
+        val kind: DeviceKind,
+        val fallback: Boolean = false,
+        val direct: Boolean = false,
+        val arg: String = "",
+        val number: Int = 0
+    ) : MessageBody
+    data class DeviceFailed(val kind: DeviceKind, val reason: FailureReason) : MessageBody
+    data class AppNotFound(val name: String) : MessageBody
+    object InvalidTime : MessageBody
+}
+
+/** [lang] is the language ("ar" or "en") the message is shown in; null follows the interface language. */
+data class ChatMessage(val id: Long, val fromUser: Boolean, val body: MessageBody, val lang: String? = null)
+
+/** A step that waits for the user before anything happens. Shown as a card above the input. */
+sealed interface PendingAction {
+    data class ChooseContact(
+        val options: List<ContactChoice>,
+        val body: String,
+        val business: Boolean,
+        val onlyTransliterated: Boolean,
+        /** True when the choice is for a phone call: [body] and [business] are then unused. */
+        val forCall: Boolean = false
+    ) : PendingAction
+
+    /** [recipientName] is null for a message to the user's own number. */
+    data class ConfirmWhatsApp(
+        val recipientName: String?,
+        val international: String,
+        val body: String,
+        val business: Boolean
+    ) : PendingAction
+
+    /** Preview of a sensitive device task (call, alarm, timer, calendar event). Confirming runs [command]. */
+    data class ConfirmDevice(val command: DeviceCommand) : PendingAction
+}

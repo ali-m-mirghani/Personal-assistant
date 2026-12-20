@@ -1,0 +1,54 @@
+# PROGRESS
+
+| المرحلة | الحالة | آخر تحديث | آخر بناء ناجح |
+| --- | --- | --- | --- |
+| 0 الهيكل والبناء | منتهية | 2026-12-20 | نجح بناء CI وعمل APK على الهاتف |
+| 1 المحادثة النصية وLLMBackend | منتهية الشيفرة | 2026-12-20 | — |
+| 2 الصوت (STT وTTS) وكشف اللغة | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
+| 3 جهات الاتصال وواتساب | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
+| 4 مساعد النظام | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
+| 5 منفّذ مهام الجهاز | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
+| 6 الموجّه القاعدي والأوامر دون إنترنت | منتهية (أكّدها المستخدم: نجحت الاختبارات والتشغيل على الهاتف) | 2026-12-20 | — |
+| 7 مقارنة النماذج | الشيفرة جاهزة (لم تُشغَّل بعد)، بانتظار تشغيل eval.yml يدوياً | 2026-12-20 | — |
+| 8–10 | لم تبدأ | — | — |
+
+## ملفات المرحلة 2
+- voice: SpeechInput.kt, SpeechOutput.kt
+- lang: LanguageDetector.kt (+ LanguageDetectorTest.kt)
+- ui: MessageText.kt, Theme.kt, Icons.kt (جديدة)؛ ChatScreen/ChatViewModel/ChatModels/SettingsScreen (معدّلة)
+- data/SettingsStore.kt (speakReplies وmemoryTier)، MainActivity.kt، AndroidManifest.xml (RECORD_AUDIO وqueries)
+- res: strings.xml بنسختيه، app/build.gradle.kts (versionCode 3، توقيع debug ثابت)
+- debug.keystore في جذر المشروع (كلمة المرور android)
+
+## ملفات المرحلة 3
+- lang: TextNormalizer.kt, Transliterator.kt (جديدة)
+- contacts: ContactMatcher.kt (نقي: المطابقة والقرار وكلمات «نفسي»)، ContactResolver.kt (ContactsContract)
+- actions: PhoneNumbers.kt, WhatsAppLinks.kt, WhatsAppFlow.kt (نقية)؛ WhatsAppLauncher.kt, WhatsAppModule.kt (أندرويد)
+- ai: WhatsAppRules.kt (BasicRuleRouter: أمر «أرسل» فقط)؛ ToolRouter.kt (تحقق الهاتف عبر PhoneNumbers)
+- ui: PendingCards.kt (جديدة)؛ ChatViewModel/ChatModels/MessageText/ChatScreen (معدّلة)
+- data/SettingsStore.kt (يطبّق FlowSettings)، MainActivity.kt (attach)، AndroidManifest.xml (READ_CONTACTS وqueries)
+- res: strings.xml بنسختيه، app/build.gradle.kts (versionCode 4)
+- اختبارات جديدة: TextNormalizerTest, TransliteratorTest, PhoneNumbersTest, WhatsAppLinksTest, ContactMatcherTest, WhatsAppRulesTest, WhatsAppFlowTest
+- تحقق محلي: 188 اختبار وحدة ناجحاً (مترجم Kotlin 2.0.21 المرفق مع Gradle، ومشروعك على 1.9.24). الفئات التي تعتمد على أندرويد/Compose لم تُترجَم محلياً، لكن ChatViewModel جُرّب بمحاكيات صغيرة لـ Compose وأظهر التدفق كاملاً (اختيار، معاينة، تأكيد، إلغاء، صلاحية، رفض).
+
+## ملفات المرحلة 4
+- assistant: CustomVoiceInteractionService.kt, CustomVoiceInteractionSessionService.kt, CustomVoiceInteractionSession.kt, CustomRecognitionService.kt, AssistantSetup.kt (أندرويد), AssistantStatus.kt (نقي)
+- AssistActivity.kt (جديدة)، res/xml/voice_interaction_service.xml (جديد)
+- ui: AssistantSetupScreen.kt (جديدة)؛ SettingsScreen.kt (زر «المساعد الافتراضي»)
+- MainActivity.kt (open وثلاث شاشات: محادثة، إعدادات، إعداد المساعد)، SettingsStore.kt (onboardingDone)، AndroidManifest.xml، strings.xml بنسختيه، build.gradle.kts (versionCode 5)
+- اختبار جديد: AssistantStatusTest (194 اختبار وحدة ناجحاً محلياً). الخدمات والواجهة لم تُترجَم محلياً؛ التحقق عبر CI والهاتف.
+- المسار الاحتياطي: AssistActivity تستقبل ASSIST وVOICE_COMMAND. إن لم تُفتح الواجهة بالضغط المطوّل على جهازك فدوّن ذلك هنا.
+
+## ملفات المرحلة 6
+- ai: TimeRules.kt (جديد: الساعة، والمدد، والتكرار)؛ DeviceRules.kt (أُعيدت كتابته وتوسيعه)؛ RuleRouter.kt (DefaultRuleRouter يحل محل BasicRuleRouter)؛ WhatsAppRules.kt (حُذف BasicRuleRouter منه فقط)
+- actions/DeviceFlow.kt: مطابقة الاسم تجرّب أيضاً حذف «ل» البادئة (مع «ب») في المكالمات
+- ui: ChatModels.kt (ChatMessage.lang)، LocaleContext.kt (forLanguage)، ChatViewModel.kt (replyLang وpendingLang)، ChatScreen.kt (الرسائل والبطاقات بلغة الأمر)
+- اختبار جديد: RuleRouterTest (18 اختباراً تغطي كل أداة بالعربية والإنجليزية بأكثر من 10 عبارات لكل منها، مع 34 حالة سلبية)
+- تحقق محلي: 212 اختبار وحدة ناجحاً. ملفات ui لم تُترجَم محلياً؛ التحقق عبر CI والهاتف.
+
+## ملفات المرحلة 7
+- eval/: commands.jsonl (102 أمراً: 53 عربي منها 21 مصري، و49 إنجليزي، و22 حالة سلبية)، tools.json (نسخة من ToolSchemas.kt)، candidates.json، evallib.py (المطالبات وقواعد GBNF والتحليل والتحقق والمطابقة)، fetch_models.py، run_eval.py، run_all.py، score.py، needle_eval.py (اختياري)، check_tools_sync.py، selftest.py، make_finetune.py، finetune/finetune_functiongemma.ipynb
+- .github/workflows/eval.yml (workflow_dispatch فقط، لا يدخل في بناء APK)
+- app/src/main/assets/models.json (افتراضات مؤقتة بحقول فارغة حتى يُشغَّل التقييم)
+- لم يُعدَّل أي ملف من كود التطبيق ولا من اختباراته. لم تُعد المرحلة 6 للاختبار بطلب المستخدم.
+- التحقق هنا: selftest.py وcheck_tools_sync.py على مصادر المرحلة 6 الفعلية، واختبار run_eval.py على خادم وهمي. لم يُشغَّل llama.cpp ولا أي نموذج حقيقي (بيئة الوكيل لا تصل إلى Hugging Face).

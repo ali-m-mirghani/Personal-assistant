@@ -1,0 +1,72 @@
+package com.personal.assistant.ai
+
+import kotlinx.coroutines.CancellationException
+
+enum class Source { RULE, MODEL }
+
+sealed interface AgentResult {
+    data class Reply(val text: String) : AgentResult
+    data class ToolProposal(val call: ToolCall, val source: Source) : AgentResult
+    object NoModel : AgentResult
+    object NotUnderstood : AgentResult
+    object BackendError : AgentResult
+}
+
+/**
+ * Flow: RuleRouter first, then LLMBackend, then ToolRouter validation.
+ * At most [maxRounds] model calls per request (one retry with a short error message).
+ */
+class AgentClient(
+    private val ruleRouter: RuleRouter,
+    private val backend: LLMBackend,
+    private val toolRouter: ToolRouter = ToolRouter(),
+    private val systemPrompt: String = SystemPrompts.BASE,
+    private val maxRounds: Int = 2
+) {
+
+    suspend fun handle(userText: String, history: List<LlmMessage> = emptyList()): AgentResult {
+        val ruleCall = ruleRouter.match(userText)
+        if (ruleCall != null) {
+            return when (val v = toolRouter.validate(ruleCall)) {
+                is ToolValidation.Valid -> AgentResult.ToolProposal(v.call, Source.RULE)
+                is ToolValidation.Invalid -> AgentResult.NotUnderstood
+            }
+        }
+
+        val messages = ArrayList<LlmMessage>(history)
+        messages.add(LlmMessage(Role.USER, userText))
+
+        for (round in 1..maxRounds) {
+            val response = try {
+                backend.complete(LlmRequest(systemPrompt, ArrayList(messages), toolRouter.schemas))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return AgentResult.BackendError
+            }
+
+            when (response.stopReason) {
+                StopReason.NO_MODEL -> return AgentResult.NoModel
+                StopReason.ERROR -> return AgentResult.BackendError
+                else -> Unit
+            }
+
+            val call = response.toolCalls.firstOrNull()
+            val text = response.text?.trim()
+            if (call != null) {
+                when (val v = toolRouter.validate(call)) {
+                    is ToolValidation.Valid -> return AgentResult.ToolProposal(v.call, Source.MODEL)
+                    is ToolValidation.Invalid -> {
+                        messages.add(LlmMessage(Role.ASSISTANT, "${call.name}(${call.args})"))
+                        messages.add(LlmMessage(Role.USER, "Tool error: ${v.reason}. Reply with one valid tool call."))
+                    }
+                }
+            } else if (!text.isNullOrEmpty()) {
+                return AgentResult.Reply(text)
+            } else {
+                messages.add(LlmMessage(Role.USER, "Empty reply. Answer or call one tool."))
+            }
+        }
+        return AgentResult.NotUnderstood
+    }
+}
