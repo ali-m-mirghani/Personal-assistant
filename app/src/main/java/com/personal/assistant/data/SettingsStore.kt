@@ -44,6 +44,11 @@ class SettingsStore(context: Context) {
         get() = secure.getBoolean("model_enabled", true)
         set(v) = secure.edit().putBoolean("model_enabled", v).apply()
 
+    /** Whether replies are spoken aloud. */
+    var speakReplies: Boolean
+        get() = secure.getBoolean("speak_replies", true)
+        set(v) = secure.edit().putBoolean("speak_replies", v).apply()
+
     /** "auto", "S", "M" or "L". */
     var memoryTier: String
         get() = secure.getString("memory_tier", "auto") ?: "auto"

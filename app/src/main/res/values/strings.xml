@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Anvo</string>
-    <string name="chat_hint">Type a message</string>
+    <string name="empty_greeting">How can I help you today?</string>
+    <string name="chat_hint">Message Anvo</string>
     <string name="send">Send</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
+    <string name="cd_mic">Voice input</string>
+    <string name="cd_speak_on">Replies are spoken. Tap to mute.</string>
+    <string name="cd_speak_off">Replies are muted. Tap to speak.</string>
     <string name="msg_no_model">The model has not been downloaded yet. Only basic commands work.</string>
     <string name="msg_not_understood">I did not understand. Please rephrase. Examples: set an alarm for 7 am, timer for 5 minutes, open Wi-Fi settings.</string>
     <string name="msg_backend_error">Something went wrong. Please try again.</string>
     <string name="msg_tool_proposed">Recognized command: %1$s. Execution arrives in a later phase.</string>
+    <string name="notice_mic_denied">Microphone permission was denied. You can type your message instead.</string>
+    <string name="notice_no_speech">I did not hear anything. Please try again.</string>
+    <string name="notice_stt_error">Speech recognition failed. Please try again.</string>
+    <string name="notice_stt_missing">Speech recognition for %1$s is not available. Install its language pack in the speech recognition settings (needed for offline use).</string>
+    <string name="notice_stt_not_local">Speech recognition on this device may not be fully offline.</string>
+    <string name="notice_tts_missing">No %1$s voice is installed. Download it from the text-to-speech settings to hear replies.</string>
     <string name="setting_name">Your name</string>
     <string name="setting_self_number">Your number (for messages to yourself)</string>
     <string name="setting_country_code">Country code (for example 20)</string>
@@ -16,6 +26,7 @@
     <string name="lang_system">System default</string>
     <string name="lang_en">English</string>
     <string name="lang_ar">العربية</string>
+    <string name="setting_speak">Speak replies</string>
     <string name="setting_model_enabled">Use the on-device model when available</string>
     <string name="setting_memory_tier">Memory tier</string>
     <string name="tier_auto">Automatic</string>

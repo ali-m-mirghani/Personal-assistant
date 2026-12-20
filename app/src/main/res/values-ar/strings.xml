@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Anvo</string>
-    <string name="chat_hint">اكتب رسالة</string>
+    <string name="empty_greeting">كيف أستطيع مساعدتك اليوم؟</string>
+    <string name="chat_hint">راسل Anvo</string>
     <string name="send">إرسال</string>
     <string name="settings">الإعدادات</string>
     <string name="back">رجوع</string>
+    <string name="cd_mic">إدخال صوتي</string>
+    <string name="cd_speak_on">الردود منطوقة. اضغط للكتم.</string>
+    <string name="cd_speak_off">الردود صامتة. اضغط للنطق.</string>
     <string name="msg_no_model">لم يُنزَّل النموذج بعد، تعمل الأوامر الأساسية فقط.</string>
     <string name="msg_not_understood">لم أفهم، أعد الصياغة. أمثلة: اضبط منبهاً الساعة 7 صباحاً، مؤقت 5 دقائق، افتح إعدادات الواي فاي.</string>
     <string name="msg_backend_error">حدث خطأ. حاول مرة أخرى.</string>
     <string name="msg_tool_proposed">تعرّفت على الأمر: %1$s. يصل التنفيذ في مرحلة لاحقة.</string>
+    <string name="notice_mic_denied">رُفضت صلاحية الميكروفون. يمكنك كتابة رسالتك بدلاً من ذلك.</string>
+    <string name="notice_no_speech">لم أسمع شيئاً. حاول مرة أخرى.</string>
+    <string name="notice_stt_error">تعذّر التعرف على الكلام. حاول مرة أخرى.</string>
+    <string name="notice_stt_missing">التعرف على الكلام بلغة %1$s غير متاح. نزّل حزمتها من إعدادات التعرف على الكلام (وهي لازمة للعمل دون إنترنت).</string>
+    <string name="notice_stt_not_local">قد لا يكون التعرف على الكلام على هذا الجهاز دون إنترنت بالكامل.</string>
+    <string name="notice_tts_missing">لا يوجد صوت بلغة %1$s. نزّله من إعدادات تحويل النص إلى كلام لتسمع الردود.</string>
     <string name="setting_name">اسمك</string>
     <string name="setting_self_number">رقمك (لمراسلة نفسك)</string>
     <string name="setting_country_code">رمز البلد (مثل 20)</string>
@@ -16,6 +26,7 @@
     <string name="lang_system">لغة النظام</string>
     <string name="lang_en">English</string>
     <string name="lang_ar">العربية</string>
+    <string name="setting_speak">نطق الردود</string>
     <string name="setting_model_enabled">استعمال النموذج المحلي عند توفره</string>
     <string name="setting_memory_tier">مستوى الذاكرة</string>
     <string name="tier_auto">تلقائي</string>
