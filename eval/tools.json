@@ -1,0 +1,20 @@
+[
+  {"name":"send_whatsapp_message","description":"Send a WhatsApp message.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"recipient_query","type":"string","required":true},{"name":"phone_number","type":"string","required":false},{"name":"message_body","type":"string","required":true},{"name":"is_business","type":"boolean","required":false}]},
+  {"name":"make_call","description":"Call a contact or number.","requires_confirmation":true,"one_of_required":["recipient_query","phone_number"],
+   "params":[{"name":"recipient_query","type":"string","required":false},{"name":"phone_number","type":"string","required":false}]},
+  {"name":"set_alarm","description":"Set an alarm.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"hour","type":"int","required":true,"min":0,"max":23},{"name":"minute","type":"int","required":true,"min":0,"max":59},{"name":"label","type":"string","required":true},{"name":"days","type":"int_list","required":false,"min":1,"max":7}]},
+  {"name":"set_timer","description":"Set a timer.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"seconds","type":"int","required":true,"min":1,"max":86400},{"name":"label","type":"string","required":true}]},
+  {"name":"open_app","description":"Open an app.","requires_confirmation":false,"one_of_required":[],
+   "params":[{"name":"app_name","type":"string","required":true}]},
+  {"name":"open_settings_panel","description":"Open a settings panel.","requires_confirmation":false,"one_of_required":[],
+   "params":[{"name":"panel","type":"string","required":true,"allowed":["wifi","internet","volume"]}]},
+  {"name":"navigate_to","description":"Navigate to a place.","requires_confirmation":false,"one_of_required":[],
+   "params":[{"name":"destination","type":"string","required":true}]},
+  {"name":"create_calendar_event","description":"Create a calendar event.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"title","type":"string","required":true},{"name":"start_iso","type":"string","required":true},{"name":"end_iso","type":"string","required":true},{"name":"location","type":"string","required":false}]},
+  {"name":"lookup_contact","description":"Look up a contact locally.","requires_confirmation":false,"one_of_required":[],
+   "params":[{"name":"query","type":"string","required":true}]}
+]

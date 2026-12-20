@@ -1,0 +1,102 @@
+{"id": 1, "lang": "ar", "dialect": "msa", "text": "اضبط منبهاً الساعة 7 صباحاً", "tool": "set_alarm", "args": {"hour": 7, "minute": 0}}
+{"id": 2, "lang": "ar", "dialect": "msa", "text": "منبه الساعة ٦:٣٠ مساءً", "tool": "set_alarm", "args": {"hour": 18, "minute": 30}}
+{"id": 3, "lang": "ar", "dialect": "msa", "text": "اضبط المنبه على الساعة الخامسة والنصف صباحاً", "tool": "set_alarm", "args": {"hour": 5, "minute": 30}}
+{"id": 4, "lang": "ar", "dialect": "msa", "text": "أيقظني الساعة ٨ صباحاً كل يوم", "tool": "set_alarm", "args": {"hour": 8, "minute": 0, "days": [1, 2, 3, 4, 5, 6, 7]}}
+{"id": 5, "lang": "ar", "dialect": "msa", "text": "اضبط منبهاً كل خميس الساعة 9 صباحاً", "tool": "set_alarm", "args": {"hour": 9, "minute": 0, "days": [5]}}
+{"id": 6, "lang": "ar", "dialect": "msa", "text": "مؤقت 5 دقائق", "tool": "set_timer", "args": {"seconds": 300}}
+{"id": 7, "lang": "ar", "dialect": "msa", "text": "اضبط مؤقتاً لمدة ساعة", "tool": "set_timer", "args": {"seconds": 3600}}
+{"id": 8, "lang": "ar", "dialect": "msa", "text": "مؤقت ثلاثين ثانية", "tool": "set_timer", "args": {"seconds": 30}}
+{"id": 9, "lang": "ar", "dialect": "msa", "text": "ابدأ العد التنازلي عشر دقائق", "tool": "set_timer", "args": {"seconds": 600}}
+{"id": 10, "lang": "ar", "dialect": "msa", "text": "اضبط منبهاً بعد ساعة", "tool": "set_timer", "args": {"seconds": 3600}}
+{"id": 11, "lang": "ar", "dialect": "msa", "text": "افتح إعدادات الواي فاي", "tool": "open_settings_panel", "args": {"panel": "wifi"}}
+{"id": 12, "lang": "ar", "dialect": "msa", "text": "افتح إعدادات الإنترنت", "tool": "open_settings_panel", "args": {"panel": "internet"}}
+{"id": 13, "lang": "ar", "dialect": "msa", "text": "افتح إعدادات الصوت", "tool": "open_settings_panel", "args": {"panel": "volume"}}
+{"id": 14, "lang": "ar", "dialect": "msa", "text": "افتح واتساب", "tool": "open_app", "args": {"app_name": ["واتساب"]}}
+{"id": 15, "lang": "ar", "dialect": "msa", "text": "افتح الكاميرا", "tool": "open_app", "args": {"app_name": ["الكاميرا", "كاميرا"]}}
+{"id": 16, "lang": "ar", "dialect": "msa", "text": "خذني إلى مطار القاهرة", "tool": "navigate_to", "args": {"destination": "مطار القاهرة"}}
+{"id": 17, "lang": "ar", "dialect": "msa", "text": "خذني إلى المعادي", "tool": "navigate_to", "args": {"destination": "المعادي"}}
+{"id": 18, "lang": "ar", "dialect": "msa", "text": "اتصل بأحمد", "tool": "make_call", "args": {"recipient_query": ["أحمد"]}}
+{"id": 19, "lang": "ar", "dialect": "msa", "text": "اتصل على 0123456789", "tool": "make_call", "args": {"phone_number": "0123456789"}}
+{"id": 20, "lang": "ar", "dialect": "msa", "text": "أرسل لأحمد مساء الخير", "tool": "send_whatsapp_message", "args": {"recipient_query": ["أحمد"], "message_body": "مساء الخير"}}
+{"id": 21, "lang": "ar", "dialect": "msa", "text": "أرسل رسالة واتساب إلى ليلى: سأتأخر نصف ساعة", "tool": "send_whatsapp_message", "args": {"recipient_query": ["ليلى"], "message_body": "سأتأخر نصف ساعة"}}
+{"id": 22, "lang": "ar", "dialect": "msa", "text": "أرسل إلى أمي: أنا في الطريق", "tool": "send_whatsapp_message", "args": {"recipient_query": ["أمي"], "message_body": "أنا في الطريق"}}
+{"id": 23, "lang": "ar", "dialect": "msa", "text": "أضف اجتماعاً مع المدير غداً من الساعة 3 إلى 4 عصراً", "tool": "create_calendar_event", "args": {"title": ["اجتماع مع المدير", "اجتماع المدير", "اجتماع"], "start_iso": "2026-12-21T15:00:00", "end_iso": "2026-12-21T16:00:00"}}
+{"id": 24, "lang": "ar", "dialect": "msa", "text": "ابحث عن جهة اتصال سارة", "tool": "lookup_contact", "args": {"query": "سارة"}}
+{"id": 25, "lang": "ar", "dialect": "msa", "text": "ابحث عن رقم محمود في جهات الاتصال", "tool": "lookup_contact", "args": {"query": "محمود"}}
+{"id": 26, "lang": "ar", "dialect": "eg", "text": "ظبطلي منبه الساعة 7 الصبح", "tool": "set_alarm", "args": {"hour": 7, "minute": 0}}
+{"id": 27, "lang": "ar", "dialect": "eg", "text": "صحيني الساعة سبعة الا ربع", "tool": "set_alarm", "args": {"hour": 6, "minute": 45}}
+{"id": 28, "lang": "ar", "dialect": "eg", "text": "ظبطلي منبه كل يوم الساعة 6 ونص الصبح", "tool": "set_alarm", "args": {"hour": 6, "minute": 30, "days": [1, 2, 3, 4, 5, 6, 7]}}
+{"id": 29, "lang": "ar", "dialect": "eg", "text": "عايز تايمر ربع ساعة", "tool": "set_timer", "args": {"seconds": 900}}
+{"id": 30, "lang": "ar", "dialect": "eg", "text": "ظبطلي تايمر تلت ساعة", "tool": "set_timer", "args": {"seconds": 1200}}
+{"id": 31, "lang": "ar", "dialect": "eg", "text": "اعملي تايمر 5 دقايق", "tool": "set_timer", "args": {"seconds": 300}}
+{"id": 32, "lang": "ar", "dialect": "eg", "text": "صحيني بعد ساعة", "tool": "set_timer", "args": {"seconds": 3600}}
+{"id": 33, "lang": "ar", "dialect": "eg", "text": "افتحلي النت", "tool": "open_settings_panel", "args": {"panel": "internet"}}
+{"id": 34, "lang": "ar", "dialect": "eg", "text": "افتحلي الصوت", "tool": "open_settings_panel", "args": {"panel": "volume"}}
+{"id": 35, "lang": "ar", "dialect": "eg", "text": "افتحلي يوتيوب", "tool": "open_app", "args": {"app_name": ["يوتيوب"]}}
+{"id": 36, "lang": "ar", "dialect": "eg", "text": "خدني على المعادي", "tool": "navigate_to", "args": {"destination": "المعادي"}}
+{"id": 37, "lang": "ar", "dialect": "eg", "text": "ازاي اروح مطار القاهرة", "tool": "navigate_to", "args": {"destination": "مطار القاهرة"}}
+{"id": 38, "lang": "ar", "dialect": "eg", "text": "كلملي أحمد", "tool": "make_call", "args": {"recipient_query": ["أحمد"]}}
+{"id": 39, "lang": "ar", "dialect": "eg", "text": "رنلي على ماما", "tool": "make_call", "args": {"recipient_query": ["ماما"]}}
+{"id": 40, "lang": "ar", "dialect": "eg", "text": "ابعت لأحمد: هتأخر شوية", "tool": "send_whatsapp_message", "args": {"recipient_query": ["أحمد"], "message_body": "هتأخر شوية"}}
+{"id": 41, "lang": "ar", "dialect": "eg", "text": "هات رقم سارة", "tool": "lookup_contact", "args": {"query": "سارة"}}
+{"id": 42, "lang": "ar", "dialect": "msa", "text": "ما هو المنبه؟", "tool": null, "args": {}}
+{"id": 43, "lang": "ar", "dialect": "msa", "text": "كم الساعة الآن؟", "tool": null, "args": {}}
+{"id": 44, "lang": "ar", "dialect": "msa", "text": "احكِ لي نكتة", "tool": null, "args": {}}
+{"id": 45, "lang": "ar", "dialect": "msa", "text": "اشرح لي الذكاء الاصطناعي", "tool": null, "args": {}}
+{"id": 46, "lang": "ar", "dialect": "msa", "text": "ما عاصمة فرنسا؟", "tool": null, "args": {}}
+{"id": 47, "lang": "ar", "dialect": "msa", "text": "شغّل لي أغنية", "tool": null, "args": {}}
+{"id": 48, "lang": "ar", "dialect": "msa", "text": "أطفئ المصباح", "tool": null, "args": {}}
+{"id": 49, "lang": "ar", "dialect": "eg", "text": "ازيك عامل ايه", "tool": null, "args": {}}
+{"id": 50, "lang": "ar", "dialect": "eg", "text": "ايه الفرق بين المنبه والتايمر", "tool": null, "args": {}}
+{"id": 51, "lang": "ar", "dialect": "eg", "text": "الواي فاي بطيء عندي", "tool": null, "args": {}}
+{"id": 52, "lang": "ar", "dialect": "eg", "text": "النت واقع من الصبح", "tool": null, "args": {}}
+{"id": 53, "lang": "ar", "dialect": "eg", "text": "مين كسب الماتش امبارح", "tool": null, "args": {}}
+{"id": 54, "lang": "en", "dialect": "en", "text": "Set an alarm for 7 am", "tool": "set_alarm", "args": {"hour": 7, "minute": 0}}
+{"id": 55, "lang": "en", "dialect": "en", "text": "set alarm at 6:30 pm", "tool": "set_alarm", "args": {"hour": 18, "minute": 30}}
+{"id": 56, "lang": "en", "dialect": "en", "text": "wake me up at 5:45 am", "tool": "set_alarm", "args": {"hour": 5, "minute": 45}}
+{"id": 57, "lang": "en", "dialect": "en", "text": "set an alarm every day at 7 am", "tool": "set_alarm", "args": {"hour": 7, "minute": 0, "days": [1, 2, 3, 4, 5, 6, 7]}}
+{"id": 58, "lang": "en", "dialect": "en", "text": "set an alarm every monday and wednesday at 8 am", "tool": "set_alarm", "args": {"hour": 8, "minute": 0, "days": [2, 4]}}
+{"id": 59, "lang": "en", "dialect": "en", "text": "set an alarm for half past six in the evening", "tool": "set_alarm", "args": {"hour": 18, "minute": 30}}
+{"id": 60, "lang": "en", "dialect": "en", "text": "alarm for 19:15", "tool": "set_alarm", "args": {"hour": 19, "minute": 15}}
+{"id": 61, "lang": "en", "dialect": "en", "text": "set an alarm at 5 pm every Sunday", "tool": "set_alarm", "args": {"hour": 17, "minute": 0, "days": [1]}}
+{"id": 62, "lang": "en", "dialect": "en", "text": "Timer for 5 minutes", "tool": "set_timer", "args": {"seconds": 300}}
+{"id": 63, "lang": "en", "dialect": "en", "text": "set a 10 second timer", "tool": "set_timer", "args": {"seconds": 10}}
+{"id": 64, "lang": "en", "dialect": "en", "text": "start a timer for an hour and a half", "tool": "set_timer", "args": {"seconds": 5400}}
+{"id": 65, "lang": "en", "dialect": "en", "text": "set a timer for two minutes", "tool": "set_timer", "args": {"seconds": 120}}
+{"id": 66, "lang": "en", "dialect": "en", "text": "set an alarm in 20 minutes", "tool": "set_timer", "args": {"seconds": 1200}}
+{"id": 67, "lang": "en", "dialect": "en", "text": "set a timer for 45 minutes", "tool": "set_timer", "args": {"seconds": 2700}}
+{"id": 68, "lang": "en", "dialect": "en", "text": "Open Wi-Fi settings", "tool": "open_settings_panel", "args": {"panel": "wifi"}}
+{"id": 69, "lang": "en", "dialect": "en", "text": "open internet settings", "tool": "open_settings_panel", "args": {"panel": "internet"}}
+{"id": 70, "lang": "en", "dialect": "en", "text": "open volume settings", "tool": "open_settings_panel", "args": {"panel": "volume"}}
+{"id": 71, "lang": "en", "dialect": "en", "text": "Open WhatsApp", "tool": "open_app", "args": {"app_name": ["WhatsApp"]}}
+{"id": 72, "lang": "en", "dialect": "en", "text": "open the camera", "tool": "open_app", "args": {"app_name": ["camera", "the camera"]}}
+{"id": 73, "lang": "en", "dialect": "en", "text": "launch Spotify", "tool": "open_app", "args": {"app_name": ["Spotify"]}}
+{"id": 74, "lang": "en", "dialect": "en", "text": "open Google Maps", "tool": "open_app", "args": {"app_name": ["Google Maps", "Maps"]}}
+{"id": 75, "lang": "en", "dialect": "en", "text": "open the Settings app", "tool": "open_app", "args": {"app_name": ["Settings", "the Settings app", "Settings app"]}}
+{"id": 76, "lang": "en", "dialect": "en", "text": "Navigate to Cairo Airport", "tool": "navigate_to", "args": {"destination": "Cairo Airport"}}
+{"id": 77, "lang": "en", "dialect": "en", "text": "take me to Nile Mall", "tool": "navigate_to", "args": {"destination": "Nile Mall"}}
+{"id": 78, "lang": "en", "dialect": "en", "text": "directions to Tahrir Square", "tool": "navigate_to", "args": {"destination": "Tahrir Square"}}
+{"id": 79, "lang": "en", "dialect": "en", "text": "Call Ahmed", "tool": "make_call", "args": {"recipient_query": ["Ahmed"]}}
+{"id": 80, "lang": "en", "dialect": "en", "text": "call my mom", "tool": "make_call", "args": {"recipient_query": ["mom", "my mom"]}}
+{"id": 81, "lang": "en", "dialect": "en", "text": "dial 0123456789", "tool": "make_call", "args": {"phone_number": "0123456789"}}
+{"id": 82, "lang": "en", "dialect": "en", "text": "phone Dr. Sara", "tool": "make_call", "args": {"recipient_query": ["Dr. Sara"]}}
+{"id": 83, "lang": "en", "dialect": "en", "text": "Send Ahmed a message saying good evening", "tool": "send_whatsapp_message", "args": {"recipient_query": ["Ahmed"], "message_body": "good evening"}}
+{"id": 84, "lang": "en", "dialect": "en", "text": "WhatsApp Sara that I'm running late", "tool": "send_whatsapp_message", "args": {"recipient_query": ["Sara"], "message_body": ["I'm running late", "I am running late"]}}
+{"id": 85, "lang": "en", "dialect": "en", "text": "text mom on WhatsApp: I'll call you later", "tool": "send_whatsapp_message", "args": {"recipient_query": ["mom"], "message_body": ["I'll call you later", "I will call you later"]}}
+{"id": 86, "lang": "en", "dialect": "en", "text": "send a WhatsApp message to Ali: see you at 5", "tool": "send_whatsapp_message", "args": {"recipient_query": ["Ali"], "message_body": "see you at 5"}}
+{"id": 87, "lang": "en", "dialect": "en", "text": "Add a meeting with the manager tomorrow from 3 pm to 4 pm", "tool": "create_calendar_event", "args": {"title": ["meeting with the manager", "Meeting with manager", "meeting with manager", "Meeting", "manager meeting"], "start_iso": "2026-12-21T15:00:00", "end_iso": "2026-12-21T16:00:00"}}
+{"id": 88, "lang": "en", "dialect": "en", "text": "Create an event dentist appointment on Monday from 10 to 11 am", "tool": "create_calendar_event", "args": {"title": ["dentist appointment", "Dentist appointment", "dentist"], "start_iso": "2026-12-21T10:00:00", "end_iso": "2026-12-21T11:00:00"}}
+{"id": 89, "lang": "en", "dialect": "en", "text": "Schedule lunch with Sara on Friday from 1 pm to 2 pm at Nile Cafe", "tool": "create_calendar_event", "args": {"title": ["lunch with Sara", "Lunch with Sara", "lunch"], "start_iso": "2026-12-25T13:00:00", "end_iso": "2026-12-25T14:00:00", "location": "Nile Cafe"}}
+{"id": 90, "lang": "en", "dialect": "en", "text": "Look up Sara in my contacts", "tool": "lookup_contact", "args": {"query": "Sara"}}
+{"id": 91, "lang": "en", "dialect": "en", "text": "what's Mahmoud's number", "tool": "lookup_contact", "args": {"query": "Mahmoud"}}
+{"id": 92, "lang": "en", "dialect": "en", "text": "find John in contacts", "tool": "lookup_contact", "args": {"query": "John"}}
+{"id": 93, "lang": "en", "dialect": "en", "text": "what is a timer", "tool": null, "args": {}}
+{"id": 94, "lang": "en", "dialect": "en", "text": "what's the weather like in Cairo", "tool": null, "args": {}}
+{"id": 95, "lang": "en", "dialect": "en", "text": "tell me a joke", "tool": null, "args": {}}
+{"id": 96, "lang": "en", "dialect": "en", "text": "who is the president of France", "tool": null, "args": {}}
+{"id": 97, "lang": "en", "dialect": "en", "text": "what is 15 times 12", "tool": null, "args": {}}
+{"id": 98, "lang": "en", "dialect": "en", "text": "play some music", "tool": null, "args": {}}
+{"id": 99, "lang": "en", "dialect": "en", "text": "turn on the flashlight", "tool": null, "args": {}}
+{"id": 100, "lang": "en", "dialect": "en", "text": "my alarm did not ring this morning", "tool": null, "args": {}}
+{"id": 101, "lang": "en", "dialect": "en", "text": "explain how WiFi works", "tool": null, "args": {}}
+{"id": 102, "lang": "en", "dialect": "en", "text": "how long does it take to fly to Cairo", "tool": null, "args": {}}

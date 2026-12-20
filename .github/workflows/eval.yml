@@ -1,0 +1,93 @@
+name: Model eval (phase 7)
+
+# Manual only. Not part of the APK build. Measures accuracy on the CPU of the runner; speed and memory are
+# measured on the phone (diagnostics screen, phase 8). Optional secret HF_TOKEN is only needed for gated repos.
+on:
+  workflow_dispatch:
+    inputs:
+      llama_cpp_ref:
+        description: "llama.cpp tag, branch or commit to build (the resolved commit is written to the report)"
+        default: "master"
+      candidates:
+        description: "Comma-separated candidate ids (empty = all). See eval/candidates.json"
+        default: ""
+      run_needle:
+        description: "Also evaluate Needle 3 (second engine; adopting it needs your approval)"
+        type: boolean
+        default: false
+      limit:
+        description: "Only the first N commands (0 = all); use 10 for a smoke test"
+        default: "0"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Self-checks (tools.json vs ToolSchemas.kt, command set, scorer)
+        run: |
+          python eval/check_tools_sync.py
+          python eval/selftest.py
+
+      - name: Build llama.cpp
+        run: |
+          git clone https://github.com/ggml-org/llama.cpp llama.cpp
+          git -C llama.cpp checkout "${{ inputs.llama_cpp_ref }}"
+          mkdir -p results
+          git -C llama.cpp rev-parse HEAD | tee results/llama_cpp_commit.txt
+          cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
+          cmake --build llama.cpp/build --config Release -j"$(nproc)"
+          SERVER="$(find llama.cpp/build -type f -name llama-server | head -1)"
+          test -n "$SERVER" || { echo "llama-server not found in build output:"; find llama.cpp/build -maxdepth 3 -type f -perm -u+x | head -30; exit 1; }
+          echo "LLAMA_SERVER=$PWD/$SERVER" >> "$GITHUB_ENV"
+
+      - name: Python dependencies
+        run: |
+          pip install huggingface_hub
+          if [ -z "${{ inputs.candidates }}" ] || echo "${{ inputs.candidates }}" | grep -q "aisa"; then
+            pip install -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          fi
+
+      - name: Download or convert candidates
+        run: python eval/fetch_models.py models --only "${{ inputs.candidates }}" --llama-cpp llama.cpp
+
+      - name: Run candidates
+        run: python eval/run_all.py --models models --out results --server "$LLAMA_SERVER" --limit "${{ inputs.limit }}"
+
+      - name: Needle 3 (optional)
+        if: ${{ inputs.run_needle }}
+        continue-on-error: true
+        run: |
+          pip install cactus-needle
+          python eval/needle_eval.py --out results
+          python - <<'PY'
+          import json, pathlib
+          pathlib.Path("models").mkdir(exist_ok=True)
+          pathlib.Path("models/needle3.json").write_text(json.dumps({"id": "needle3", "repo": "Cactus-Compute/needle3", "file": "needle3.cact", "url": "", "size": 29000000, "sha256": "", "license": "see model card (verify)"}))
+          PY
+
+      - name: Score and decide
+        run: |
+          python eval/score.py results --models models
+          cat results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-eval-report
+          path: |
+            results/report.md
+            results/report.json
+            results/models.proposed.json
+            results/llama_cpp_commit.txt
+            results/*.jsonl
+            results/*.server.log
+            models/*.json

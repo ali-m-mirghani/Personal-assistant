@@ -1,0 +1,143 @@
+{
+  "thresholds": {
+    "tool_name_min": 0.9,
+    "args_min": 0.8,
+    "false_call_max": 0.05
+  },
+  "notes": "Thresholds are the proposed values of SPEC 5 phase 7; adjust after the first run. Repo ids are tried in order; the first that has a file matching a pattern wins. Only some ids were seen on Hugging Face when this file was written (see HANDOFF.md); fetch_models.py reports the rest as unavailable instead of guessing.",
+  "candidates": [
+    {
+      "id": "functiongemma-270m",
+      "label": "FunctionGemma 270M (Google, GGUF by unsloth)",
+      "tiers": [
+        "S",
+        "M",
+        "L"
+      ],
+      "source": {
+        "type": "hf",
+        "repos": [
+          "unsloth/functiongemma-270m-it-GGUF"
+        ],
+        "patterns": [
+          "Q8_0",
+          "Q4_K_M",
+          "UD-Q4_K_XL"
+        ]
+      },
+      "modes": [
+        "native_tools",
+        "json_gbnf"
+      ],
+      "role": "tools"
+    },
+    {
+      "id": "aisa-ar-fc-270m",
+      "label": "AISA-AR-FunctionCall-FT (Arabic FunctionGemma 270M, converted in CI)",
+      "tiers": [
+        "S",
+        "M",
+        "L"
+      ],
+      "source": {
+        "type": "hf_convert",
+        "repo": "AISA-Framework/AISA-AR-FunctionCall-FT",
+        "outtype": "q8_0"
+      },
+      "modes": [
+        "native_tools",
+        "json_gbnf"
+      ],
+      "role": "tools"
+    },
+    {
+      "id": "qwen3-0.6b",
+      "label": "Qwen3 0.6B (Q4_K_M)",
+      "tiers": [
+        "M",
+        "L"
+      ],
+      "source": {
+        "type": "hf",
+        "repos": [
+          "unsloth/Qwen3-0.6B-GGUF",
+          "lmstudio-community/Qwen3-0.6B-GGUF",
+          "ggml-org/Qwen3-0.6B-GGUF"
+        ],
+        "patterns": [
+          "Q4_K_M",
+          "Q4_0"
+        ]
+      },
+      "modes": [
+        "json_gbnf"
+      ],
+      "role": "tools_chat"
+    },
+    {
+      "id": "gemma3-1b",
+      "label": "Gemma 3 1B instruct (Q4_K_M)",
+      "tiers": [
+        "M",
+        "L"
+      ],
+      "source": {
+        "type": "hf",
+        "repos": [
+          "unsloth/gemma-3-1b-it-GGUF",
+          "ggml-org/gemma-3-1b-it-GGUF"
+        ],
+        "patterns": [
+          "Q4_K_M",
+          "Q4_0"
+        ]
+      },
+      "modes": [
+        "json_gbnf"
+      ],
+      "role": "tools_chat"
+    },
+    {
+      "id": "qwen3-1.7b",
+      "label": "Qwen3 1.7B (Q4_K_M)",
+      "tiers": [
+        "L"
+      ],
+      "source": {
+        "type": "hf",
+        "repos": [
+          "unsloth/Qwen3-1.7B-GGUF",
+          "lmstudio-community/Qwen3-1.7B-GGUF",
+          "ggml-org/Qwen3-1.7B-GGUF"
+        ],
+        "patterns": [
+          "Q4_K_M",
+          "Q4_0"
+        ]
+      },
+      "modes": [
+        "json_gbnf"
+      ],
+      "role": "tools_chat"
+    },
+    {
+      "id": "needle3",
+      "label": "Needle 3 (Cactus Compute, second engine: needs your approval)",
+      "tiers": [
+        "S",
+        "M",
+        "L"
+      ],
+      "source": {
+        "type": "pip",
+        "package": "cactus-needle"
+      },
+      "modes": [
+        "needle"
+      ],
+      "role": "tools",
+      "needs_approval": true,
+      "order": 29000000
+    }
+  ]
+}
