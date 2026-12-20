@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,7 +86,7 @@ fun ChatScreen(
         if (last != null && !last.fromUser && last.body !is MessageBody.Notice && last.body !is MessageBody.ContactsFound && last.id > vm.lastSpokenId) {
             vm.lastSpokenId = last.id
             if (speak) {
-                val text = last.body.resolve(context)
+                val text = last.body.resolve(LocaleContext.forLanguage(context, last.lang))
                 val lang = LanguageDetector.detect(text, uiLang)
                 if (speechOutput.speak(text, lang) == SpeakResult.VOICE_MISSING) {
                     vm.addNoticeOnce(NoticeKind.TTS_MISSING, lang)
@@ -212,7 +213,15 @@ fun ChatScreen(
             }
         }
 
-        vm.pending?.let { PendingCard(it, vm::chooseContact, vm::confirmPending, vm::cancelPending) }
+        vm.pending?.let { card ->
+            val cardContext = LocaleContext.forLanguage(context, vm.pendingLang)
+            CompositionLocalProvider(
+                LocalContext provides cardContext,
+                LocalConfiguration provides cardContext.resources.configuration
+            ) {
+                PendingCard(card, vm::chooseContact, vm::confirmPending, vm::cancelPending)
+            }
+        }
 
         // Input card
         Surface(
@@ -286,7 +295,8 @@ fun ChatScreen(
 
 @Composable
 private fun MessageItem(message: ChatMessage) {
-    val context = LocalContext.current
+    val baseContext = LocalContext.current
+    val context = remember(baseContext, message.lang) { LocaleContext.forLanguage(baseContext, message.lang) }
     val colors = MaterialTheme.colorScheme
     val text = message.body.resolve(context)
     when {

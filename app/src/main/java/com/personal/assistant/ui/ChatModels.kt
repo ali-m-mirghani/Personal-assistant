@@ -45,7 +45,8 @@ sealed interface MessageBody {
     object InvalidTime : MessageBody
 }
 
-data class ChatMessage(val id: Long, val fromUser: Boolean, val body: MessageBody)
+/** [lang] is the language ("ar" or "en") the message is shown in; null follows the interface language. */
+data class ChatMessage(val id: Long, val fromUser: Boolean, val body: MessageBody, val lang: String? = null)
 
 /** A step that waits for the user before anything happens. Shown as a card above the input. */
 sealed interface PendingAction {

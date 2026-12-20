@@ -7,7 +7,9 @@
 | 2 الصوت (STT وTTS) وكشف اللغة | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
 | 3 جهات الاتصال وواتساب | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
 | 4 مساعد النظام | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
-| 5–10 | لم تبدأ | — | — |
+| 5 منفّذ مهام الجهاز | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
+| 6 الموجّه القاعدي والأوامر دون إنترنت | الشيفرة جاهزة، بانتظار بناء CI وتجربة الهاتف | 2026-12-20 | — |
+| 7–10 | لم تبدأ | — | — |
 
 ## ملفات المرحلة 2
 - voice: SpeechInput.kt, SpeechOutput.kt
@@ -35,3 +37,10 @@
 - MainActivity.kt (open وثلاث شاشات: محادثة، إعدادات، إعداد المساعد)، SettingsStore.kt (onboardingDone)، AndroidManifest.xml، strings.xml بنسختيه، build.gradle.kts (versionCode 5)
 - اختبار جديد: AssistantStatusTest (194 اختبار وحدة ناجحاً محلياً). الخدمات والواجهة لم تُترجَم محلياً؛ التحقق عبر CI والهاتف.
 - المسار الاحتياطي: AssistActivity تستقبل ASSIST وVOICE_COMMAND. إن لم تُفتح الواجهة بالضغط المطوّل على جهازك فدوّن ذلك هنا.
+
+## ملفات المرحلة 6
+- ai: TimeRules.kt (جديد: الساعة، والمدد، والتكرار)؛ DeviceRules.kt (أُعيدت كتابته وتوسيعه)؛ RuleRouter.kt (DefaultRuleRouter يحل محل BasicRuleRouter)؛ WhatsAppRules.kt (حُذف BasicRuleRouter منه فقط)
+- actions/DeviceFlow.kt: مطابقة الاسم تجرّب أيضاً حذف «ل» البادئة (مع «ب») في المكالمات
+- ui: ChatModels.kt (ChatMessage.lang)، LocaleContext.kt (forLanguage)، ChatViewModel.kt (replyLang وpendingLang)، ChatScreen.kt (الرسائل والبطاقات بلغة الأمر)
+- اختبار جديد: RuleRouterTest (18 اختباراً تغطي كل أداة بالعربية والإنجليزية بأكثر من 10 عبارات لكل منها، مع 34 حالة سلبية)
+- تحقق محلي: 212 اختبار وحدة ناجحاً. ملفات ui لم تُترجَم محلياً؛ التحقق عبر CI والهاتف.

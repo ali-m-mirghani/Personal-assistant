@@ -1,6 +1,6 @@
 package com.personal.assistant.actions
 
-import com.personal.assistant.ai.BasicRuleRouter
+import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.contacts.ContactEntry
 import com.personal.assistant.contacts.ContactSource
@@ -24,7 +24,7 @@ class WhatsAppFlowTest {
     )
 
     private fun run(text: String, contacts: Contacts, settings: Settings = Settings()): FlowOutcome {
-        val call = BasicRuleRouter.match(text) ?: error("no rule matched: $text")
+        val call = DefaultRuleRouter.match(text) ?: error("no rule matched: $text")
         val flow = WhatsAppFlow(settings, contacts)
         return flow.start(flow.requestFrom(call, true, text))
     }

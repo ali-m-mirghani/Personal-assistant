@@ -87,14 +87,14 @@ class DeviceFlow(
 
     /**
      * The whole spoken name first. If it is not found and its first word starts with the Arabic
-     * preposition "ب" ("اتصل بأحمد"), the same name without that letter. A real name that starts
+     * preposition "ب" or "ل" ("اتصل بأحمد", "اعملي مكالمة لأحمد"), the same name without that letter. A real name that starts
      * with ب ("بسام") is therefore found by the first try.
      */
     private fun queryVariants(query: String): List<String> {
         val words = query.split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return listOf(query)
         val first = words[0]
-        if (first.length > MIN_PREFIXED_WORD && first.startsWith("ب")) {
+        if (first.length > MIN_PREFIXED_WORD && (first.startsWith("ب") || first.startsWith("ل"))) {
             val stripped = (listOf(first.substring(1)) + words.drop(1)).joinToString(" ")
             return listOf(words.joinToString(" "), stripped)
         }

@@ -21,7 +21,7 @@ import com.personal.assistant.actions.WhatsAppLauncher
 import com.personal.assistant.actions.WhatsAppRequest
 import com.personal.assistant.ai.AgentClient
 import com.personal.assistant.ai.AgentResult
-import com.personal.assistant.ai.BasicRuleRouter
+import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.LlmMessage
 import com.personal.assistant.ai.NoModelBackend
 import com.personal.assistant.ai.Role
@@ -29,6 +29,7 @@ import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.contacts.ContactSource
 import com.personal.assistant.data.SettingsStore
+import com.personal.assistant.lang.LanguageDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,7 +44,7 @@ class ChatDeps(
 )
 
 class ChatViewModel : ViewModel() {
-    private val agent = AgentClient(BasicRuleRouter, NoModelBackend())
+    private val agent = AgentClient(DefaultRuleRouter, NoModelBackend())
     private var nextId = 0L
     private val shownNotices = mutableSetOf<String>()
     private var flow: WhatsAppFlow? = null
@@ -51,6 +52,13 @@ class ChatViewModel : ViewModel() {
     /** A direct call that waits for the CALL_PHONE answer. */
     private var waitingCall: DeviceCommand.Dial? = null
     private var deps: ChatDeps? = null
+
+    /** Language of the last user command ("ar" or "en"); null when it has no letters, then the interface language is used. */
+    private var replyLang: String? = null
+
+    /** Language of the card shown above the input (same as the command that produced it). */
+    var pendingLang by mutableStateOf<String?>(null)
+        private set
 
     /** A request that waits for the READ_CONTACTS answer. */
     private sealed interface Waiting {
@@ -92,6 +100,8 @@ class ChatViewModel : ViewModel() {
         pending = null
         waiting = null
         waitingCall = null
+        replyLang = LanguageDetector.detect(t, "").ifEmpty { null }
+        pendingLang = replyLang
         val history = messages.mapNotNull { m ->
             val plain = m.body as? MessageBody.Plain ?: return@mapNotNull null
             LlmMessage(if (m.fromUser) Role.USER else Role.ASSISTANT, plain.text)
@@ -102,7 +112,7 @@ class ChatViewModel : ViewModel() {
             try {
                 when (val result = agent.handle(t, history)) {
                     is AgentResult.ToolProposal -> handleProposal(result.call, result.source, t)
-                    else -> messages.add(ChatMessage(nextId++, false, result.toBody()))
+                    else -> messages.add(ChatMessage(nextId++, false, result.toBody(), replyLang))
                 }
             } finally {
                 busy = false
@@ -297,7 +307,7 @@ class ChatViewModel : ViewModel() {
     }
 
     private fun addAssistant(body: MessageBody) {
-        messages.add(ChatMessage(nextId++, false, body))
+        messages.add(ChatMessage(nextId++, false, body, replyLang))
     }
 
     private fun AgentResult.toBody(): MessageBody = when (this) {

@@ -13,7 +13,7 @@ data class MessageSplit(
 }
 
 /**
- * Narrow bilingual patterns for "send <person> <text>" (phase 3). Phase 6 widens the coverage.
+ * Bilingual patterns for "send <person> <text>" (phase 3). Used first by [DefaultRuleRouter].
  * The text is split into words, so the message body always keeps the user's own words.
  * When the cut between name and body is not marked (a colon, "saying", "تقول"), every cut
  * with a name of one to three words is returned and the caller chooses by looking in the contacts.
@@ -101,21 +101,4 @@ object WhatsAppRules {
     /** The order in which the contacts are searched: longest name first, the unchanged word before the stripped one. */
     fun searchOrder(splits: List<MessageSplit>): List<MessageSplit> =
         splits.sortedWith(compareByDescending<MessageSplit> { it.nameWords }.thenBy { it.strippedPrefix })
-}
-
-/**
- * Phase 3 and 5 router: the "send a WhatsApp message" command, then the small device patterns of
- * [DeviceRules]. Phase 6 replaces it with the full RuleRouter and keeps WhatsAppRules.
- */
-object BasicRuleRouter : RuleRouter {
-    override fun match(text: String): ToolCall? {
-        val first = WhatsAppRules.parse(text).firstOrNull()
-        if (first != null) {
-            return ToolCall(
-                "send_whatsapp_message",
-                mapOf("recipient_query" to first.recipient, "message_body" to first.body)
-            )
-        }
-        return DeviceRules.match(text)
-    }
 }

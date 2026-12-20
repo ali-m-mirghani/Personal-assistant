@@ -46,7 +46,7 @@ class WhatsAppRulesTest {
 
     // Representative call
     @Test fun routerProducesValidToolCall() {
-        val call = BasicRuleRouter.match("Send Ahmed good evening")
+        val call = DefaultRuleRouter.match("Send Ahmed good evening")
         assertNotNull(call)
         assertEquals("send_whatsapp_message", call!!.name)
         assertEquals("Ahmed", call.args["recipient_query"])
