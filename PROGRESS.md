@@ -10,7 +10,7 @@
 | 5 منفّذ مهام الجهاز | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
 | 6 الموجّه القاعدي والأوامر دون إنترنت | منتهية (أكّدها المستخدم: نجحت الاختبارات والتشغيل على الهاتف) | 2026-12-20 | — |
 | 7 مقارنة النماذج | منتهية: لا مرشح يبلغ العتبات؛ القرار: M=Qwen3 0.6B وL=Qwen3 1.7B مع تأكيد كل استدعاء من النموذج، وS بلا نموذج | 2026-12-20 | — |
-| 8 المحرك المحلي | لم تبدأ (التالية) | — | — |
+| 8 المحرك المحلي | الخطوة 1 (البناء الأصلي) كُتبت وفُحصت جزئياً؛ بانتظار نجاح CI قبل الخطوة 2 | 2026-12-21 | — |
 | 9–10 | لم تبدأ | — | — |
 
 ## ملفات المرحلة 2
@@ -53,3 +53,10 @@
 - app/src/main/assets/models.json (افتراضات مؤقتة بحقول فارغة حتى يُشغَّل التقييم)
 - لم يُعدَّل أي ملف من كود التطبيق ولا من اختباراته. لم تُعد المرحلة 6 للاختبار بطلب المستخدم.
 - التحقق هنا: selftest.py وcheck_tools_sync.py على مصادر المرحلة 6 الفعلية، واختبار run_eval.py على خادم وهمي. لم يُشغَّل llama.cpp ولا أي نموذج حقيقي (بيئة الوكيل لا تصل إلى Hugging Face).
+
+## ملفات المرحلة 8، الخطوة 1
+- app/src/main/cpp/CMakeLists.txt، app/src/main/cpp/llama_jni.cpp
+- app/src/main/java/com/personal/assistant/local/NativeLlama.kt، CpuFeatures.kt
+- app/src/test/java/com/personal/assistant/local/CpuFeaturesTest.kt
+- app/build.gradle.kts (معدَّل)، .github/workflows/build.yml (مستبدَل)، app/src/main/assets/models.json (assistant_prefix)
+- third_party/llama.cpp (submodule على 18e1bd7e513971330432b4d0f5b217cf5237dbc1): يُضاف بأوامر git لا بالأرشيف.

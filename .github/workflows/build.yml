@@ -1,5 +1,6 @@
 name: Build APK
 
+# Automatic on every push to main. Phase 8 step 1 added: submodules, NDK + CMake, and APK content checks.
 on:
   push:
     branches: [main]
@@ -8,35 +9,54 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Must equal ndkVersion in app/build.gradle.kts
+      NDK_VERSION: '26.1.10909125'
+      CMAKE_VERSION: '3.22.1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      # The SDK is preinstalled on the runner image (setup-android is not used).
+      - name: Install NDK and CMake
+        run: |
+          SDKM="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKM" || { echo "sdkmanager not found at $SDKM"; ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"; exit 1; }
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
       - name: Generate wrapper if missing
         run: test -f gradlew || gradle wrapper --gradle-version 8.7
-      - name: Upload wrapper files (commit them to the repo)
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-wrapper
-          path: |
-            gradlew
-            gradlew.bat
-            gradle/wrapper/
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
+
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace
+
+      - name: Check APK contents (native library present, no model inside)
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" | tee /tmp/apk-list.txt | grep -q "lib/arm64-v8a/libanvo_llama.so" \
+            || { echo "libanvo_llama.so is missing from the APK"; exit 1; }
+          if grep -qi "\.gguf" /tmp/apk-list.txt; then echo "A model file is inside the APK"; exit 1; fi
+          grep "lib/" /tmp/apk-list.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload build reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
