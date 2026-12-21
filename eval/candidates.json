@@ -48,7 +48,9 @@
         "native_tools",
         "json_gbnf"
       ],
-      "role": "tools"
+      "role": "tools",
+      "skip": true,
+      "skip_reason": "run 4: 36% name, 55-82% false calls, 95% invalid in native mode; its own call format is not what the eval prompts use. Name it in --only to re-run."
     },
     {
       "id": "qwen3-0.6b",

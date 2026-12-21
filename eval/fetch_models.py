@@ -52,6 +52,7 @@ def main():
     api = HfApi()
     for c in cands:
         if only and c["id"] not in only: continue
+        if c.get("skip") and c["id"] not in only: continue
         try:
             meta, dst = fetch_hf(api, c, out) if c["source"]["type"] == "hf" else fetch_convert(api, c, out, a.llama_cpp)
             meta.update(size=dst.stat().st_size, sha256=sha256(dst), id=c["id"])

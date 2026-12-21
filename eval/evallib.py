@@ -8,6 +8,17 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 NOW = "2026-12-20T10:00:00+02:00"   # fixed clock given to every model (Sunday)
+
+def calendar_block(now=NOW):
+    """Next 7 days with weekday names: small models cannot do date arithmetic, so the app (phase 8) must send this."""
+    d0 = datetime.date.fromisoformat(now[:10])
+    names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    out = []
+    for i in range(8):
+        d = d0 + datetime.timedelta(days=i)
+        tag = " (today)" if i == 0 else " (tomorrow)" if i == 1 else ""
+        out.append(f"{names[d.weekday()]} {d.isoformat()}{tag}")
+    return "; ".join(out)
 TOOLS = json.loads((HERE / "tools.json").read_text(encoding="utf-8"))
 BY_NAME = {t["name"]: t for t in TOOLS}
 
@@ -21,21 +32,25 @@ RULES = (
     "- 'in N minutes/hours' means set_timer, not set_alarm. set_timer seconds is the TOTAL in seconds: 1 minute = 60, 1 hour = 3600.\n"
     "- Only set days when the user names days or says every day; a one-off alarm has no days.\n"
     "- Dates are ISO 8601 without offset, e.g. 2026-12-21T15:00:00.\n"
-    f"- Current time: {NOW} (Sunday).\n"
+    f"- Current time: {NOW}. Calendar: {calendar_block()}.\n"
+    "- Do not invent optional parameters: add location, days, phone_number or is_business only if the user said them.\n"
+    "- A question, greeting, chit-chat, a request for facts, a joke or an explanation, or anything no tool can do, is NOT a command: answer with a short reply.\n"
     "- Reply in the language of the user's last message. Use Modern Standard Arabic for Arabic."
 )
 
 FEWSHOT = [
     ("اضبط منبه الساعة 9 مساءً", {"tool": "set_alarm", "args": {"hour": 21, "minute": 0, "label": "منبه"}}),
-    ("مؤقت 3 دقائق", {"tool": "set_timer", "args": {"seconds": 180, "label": "مؤقت"}}),
-    ("اتصل بخالد", {"tool": "make_call", "args": {"recipient_query": "خالد"}}),
+    ("المنبه الساعة السادسة والنصف صباحاً كل جمعة", {"tool": "set_alarm", "args": {"hour": 6, "minute": 30, "label": "منبه", "days": [6]}}),
+    ("مؤقت خمس عشرة دقيقة", {"tool": "set_timer", "args": {"seconds": 900, "label": "مؤقت"}}),
+    ("نبهني بعد ساعتين", {"tool": "set_timer", "args": {"seconds": 7200, "label": "مؤقت"}}),
     ("أرسل إلى منى: وصلت", {"tool": "send_whatsapp_message", "args": {"recipient_query": "منى", "message_body": "وصلت"}}),
-    ("ما عاصمة اليابان؟", {"reply": "طوكيو."}),
-    ("ظبطلي منبه الساعة 5 العصر", {"tool": "set_alarm", "args": {"hour": 17, "minute": 0, "label": "منبه"}}),
     ("ازاي اروح مول مصر", {"tool": "navigate_to", "args": {"destination": "مول مصر"}}),
-    ("set an alarm for 6 am every monday", {"tool": "set_alarm", "args": {"hour": 6, "minute": 0, "label": "Alarm", "days": [2]}}),
+    ("أضف موعد طبيب غداً من 5 إلى 6 مساءً", {"tool": "create_calendar_event", "args": {"title": "موعد طبيب", "start_iso": "2026-12-21T17:00:00", "end_iso": "2026-12-21T18:00:00"}}),
     ("timer for 2 hours", {"tool": "set_timer", "args": {"seconds": 7200, "label": "Timer"}}),
-    ("open Gmail", {"tool": "open_app", "args": {"app_name": "Gmail"}}),
+    ("set an alarm for 6 am every monday", {"tool": "set_alarm", "args": {"hour": 6, "minute": 0, "label": "Alarm", "days": [2]}}),
+    ("schedule dinner on Wednesday from 8 to 9 pm at Zamalek", {"tool": "create_calendar_event", "args": {"title": "dinner", "start_iso": "2026-12-23T20:00:00", "end_iso": "2026-12-23T21:00:00", "location": "Zamalek"}}),
+    ("ما عاصمة اليابان؟", {"reply": "طوكيو."}),
+    ("احكي لي قصة قصيرة", {"reply": "كان يا ما كان، في قرية صغيرة طفل يحب النجوم."}),
     ("what is a sonnet", {"reply": "A sonnet is a 14-line poem."}),
 ]
 

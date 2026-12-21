@@ -52,7 +52,7 @@ jobs:
       - name: Python dependencies
         run: |
           pip install huggingface_hub
-          if [ -z "${{ inputs.candidates }}" ] || echo "${{ inputs.candidates }}" | grep -q "aisa"; then
+          if echo "${{ inputs.candidates }}" | grep -q "aisa"; then
             pip install -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt --extra-index-url https://download.pytorch.org/whl/cpu
           fi
 

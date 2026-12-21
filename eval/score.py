@@ -18,7 +18,7 @@ def with_label(name, args):
     return args
 
 def score_variant(recs, rows):
-    S = {k: {"pos": 0, "name": 0, "args": 0, "neg": 0, "false": 0, "n": 0, "invalid": 0} for k in ("all", "ar", "en")}
+    S = {k: {"pos": 0, "name": 0, "args": 0, "core": 0, "neg": 0, "false": 0, "n": 0, "invalid": 0} for k in ("all", "ar", "en")}
     fails = []
     for rec in recs:
         row = rows[rec["id"]]; keys = ["all", row["lang"]]
@@ -38,6 +38,7 @@ def score_variant(recs, rows):
                 if kind == "call" and name == row["tool"]:
                     s["name"] += 1
                     if not bad and E.args_match(row["args"], args): s["args"] += 1
+                    if not bad and E.args_match(row["args"], {k: v for k, v in args.items() if not (k == "location" and "location" not in row["args"])}): s["core"] += 1
         ok = (kind == "none") if row["tool"] is None else (kind == "call" and name == row["tool"] and not bad and E.args_match(row["args"], args))
         if not ok:
             fails.append({"id": row["id"], "text": row["text"], "expected": [row["tool"], row["args"]],
@@ -46,7 +47,7 @@ def score_variant(recs, rows):
     out = {}
     for k, s in S.items():
         out[k] = {"commands": s["n"], "positives": s["pos"], "negatives": s["neg"],
-                  "tool_name": pct(s["name"], s["pos"]), "args": pct(s["args"], s["pos"]),
+                  "tool_name": pct(s["name"], s["pos"]), "args": pct(s["args"], s["pos"]), "args_core": pct(s["core"], s["pos"]),
                   "false_call": pct(s["false"], s["neg"]), "invalid": pct(s["invalid"], s["n"])}
     return out, fails
 
@@ -101,13 +102,13 @@ def main():
     (rd / "report.json").write_text(json.dumps({"thresholds": TH, "decisions": decisions, "variants": variants}, ensure_ascii=False, indent=1))
     (rd / "models.proposed.json").write_text(json.dumps(prop, ensure_ascii=False, indent=1))
     L = ["# Phase 7 model comparison", "", f"Commands: {len(rows)} | thresholds: name >= {TH['tool_name_min']:.0%}, args >= {TH['args_min']:.0%}, false calls <= {TH['false_call_max']:.0%}", "",
-         "| variant | size MB | name | args | false calls | invalid | name ar/en | args ar/en | pass |", "|---|---|---|---|---|---|---|---|---|"]
+         "| variant | size MB | name | args | args* | false calls | invalid | name ar/en | args ar/en | pass |", "|---|---|---|---|---|---|---|---|---|---|"]
     f = lambda x: "-" if x is None else f"{x:.0%}"
     for v in sorted(variants, key=lambda v: (v["size"] or 0, v["variant"])):
         m = v["metrics"]
-        L.append(f"| {v['variant']} | {'-' if not v['size'] else round(v['size']/1e6)} | {f(m['all']['tool_name'])} | {f(m['all']['args'])} | {f(m['all']['false_call'])} | {f(m['all']['invalid'])} | "
+        L.append(f"| {v['variant']} | {'-' if not v['size'] else round(v['size']/1e6)} | {f(m['all']['tool_name'])} | {f(m['all']['args'])} | {f(m['all']['args_core'])} | {f(m['all']['false_call'])} | {f(m['all']['invalid'])} | "
                  f"{f(m['ar']['tool_name'])}/{f(m['en']['tool_name'])} | {f(m['ar']['args'])}/{f(m['en']['args'])} | {'yes' if v['pass'] else 'no'} |")
-    L += ["", "## Decision per tier", ""]
+    L += ["", "args* = same as args but an invented optional `location` is ignored (the decision uses the strict `args`).", "", "## Decision per tier", ""]
     for t, d in decisions.items():
         L.append(f"- **{t}**: {d['decision']}" + (f" -> {d['variant']}" if d.get('variant') else "") + f". {d['reason']}." +
                  (f" Warning: {d['warning']}." if d.get("warning") else "") + (" REQUIRES YOUR APPROVAL (second engine, SPEC section 2)." if d.get("requires_user_approval") else "") + (f" Next: {d['next']}." if d.get("next") else ""))
