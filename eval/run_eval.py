@@ -26,6 +26,7 @@ def main():
     a = ap.parse_args()
     rows = [json.loads(l) for l in (E.HERE / "commands.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     if a.limit: rows = rows[:a.limit]
+    if not Path(a.gguf).is_file(): sys.exit(f"model file not found: {a.gguf}")
     cmd = find_server(a.server) + ["-m", a.gguf, "--port", str(a.port), "-c", "2048", "-t", str(a.threads), "--jinja"]
     Path(a.out).mkdir(parents=True, exist_ok=True)
     log = open(Path(a.out) / f"{a.variant}.server.log", "w")
@@ -33,7 +34,9 @@ def main():
     base = f"http://127.0.0.1:{a.port}"
     try:
         for _ in range(240):
-            if srv.poll() is not None: sys.exit(f"server exited early, see {a.variant}.server.log")
+            if srv.poll() is not None:
+                log.flush(); tail = Path(log.name).read_text(errors="replace").splitlines()[-40:]
+                sys.exit(f"server exited early (code {srv.returncode}); cmd: {' '.join(cmd)}\n" + "\n".join(tail))
             try:
                 urllib.request.urlopen(base + "/health", timeout=2); break
             except Exception: time.sleep(1)

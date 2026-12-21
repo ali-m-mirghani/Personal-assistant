@@ -3,7 +3,7 @@ Usage: score.py <results_dir> [--models <dir with <id>.json meta>]
 Metrics (SPEC 5 phase 7): tool-name accuracy, exact parameter accuracy, false calls on negatives, invalid-output rate.
 A call counts as correct only if it also passes the same validation ToolRouter applies (evallib.validate).
 `label` is free text and is not compared; a missing label is treated as filled by the app (see HANDOFF)."""
-import argparse, json
+import argparse, json, sys
 from pathlib import Path
 import evallib as E
 
@@ -70,6 +70,7 @@ def main():
         m, fails = score_variant(recs, rows)
         variants.append({"variant": f.stem, "candidate": cid, "mode": mode or "native_tools", "label": byid[cid]["label"],
                          "size": meta.get(cid, {}).get("size"), "metrics": m, "pass": passes(m["all"]), "failures": fails})
+    if not variants: sys.exit(f"no usable results in {rd} (nothing to score)")
     decisions = {}
     for tier in ("S", "M", "L"):
         pool = [v for v in variants if tier in byid[v["candidate"]]["tiers"]]
