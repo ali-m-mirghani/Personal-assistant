@@ -1,8 +1,13 @@
 {
-  "_status": "provisional: defaults of SPEC section 14.3 until the phase 7 run; take the measured values from results/models.proposed.json (eval.yml artifact). url/sha256/size stay empty until verified; the app must refuse a model whose sha256 is empty.",
+  "_status": "phase 7 result (2026-12-21). No candidate reached the thresholds; M and L are the best measured, S has no tools model. sha256/size come from real CI downloads. n_ctx per tier is a starting value to confirm on a phone in phase 8.",
+  "policy": {"confirm_all_model_tool_calls": true},
   "tiers": {
-    "S": {"name": "FunctionGemma 270M or the Arabic derivative", "role": "tools", "format": "functiongemma", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "", "n_ctx": 1024},
-    "M": {"name": "Qwen3 0.6B (Q4_K_M)", "role": "tools_chat", "format": "json_gbnf", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "Apache-2.0 (verify on the chosen repo)", "n_ctx": 2048},
-    "L": {"name": "Qwen3 1.7B (Q4_K_M)", "role": "tools_chat", "format": "json_gbnf", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "Apache-2.0 (verify on the chosen repo)", "n_ctx": 2048}
+    "S": {"name": "none (RuleRouter only)", "role": "none", "format": "none", "repo": "", "file": "", "url": "", "size_bytes": 0, "sha256": "", "license": "", "n_ctx": 0},
+    "M": {"name": "Qwen3 0.6B (Q4_K_M)", "role": "tools_chat", "format": "json_gbnf", "repo": "unsloth/Qwen3-0.6B-GGUF", "file": "Qwen3-0.6B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf", "size_bytes": 396705472,
+          "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", "license": "apache-2.0", "n_ctx": 2048},
+    "L": {"name": "Qwen3 1.7B (Q4_K_M)", "role": "tools_chat", "format": "json_gbnf", "repo": "unsloth/Qwen3-1.7B-GGUF", "file": "Qwen3-1.7B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf", "size_bytes": 1107409472,
+          "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", "license": "apache-2.0", "n_ctx": 2048}
   }
 }
