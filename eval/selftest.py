@@ -21,4 +21,9 @@ m, _ = score.score_variant(recs(lambda r: {"content": json.dumps({"tool": "open_
 assert m["all"]["false_call"] == 1 and m["all"]["tool_name"] < .3, "always-open_app model should fail"
 m, _ = score.score_variant(recs(lambda r: {"content": "nonsense"}), rows)
 assert m["all"]["invalid"] == 1, "garbage should be invalid"
+seen = {E.norm_text(r["text"]) for r in rows.values()}
+for u, o in E.FEWSHOT:
+    assert E.norm_text(u) not in seen, f"few-shot example leaks into the eval set: {u}"
+    if "tool" in o: assert E.validate(o["tool"], o["args"]) is None, f"invalid few-shot: {u}"
+assert "60" in E.system_json_gbnf() and "Examples:" in E.system_json_gbnf()
 print("selftest OK")

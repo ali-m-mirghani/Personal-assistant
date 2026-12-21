@@ -18,11 +18,26 @@ RULES = (
     "- Tool and parameter names are English. Text values (names, message, title, destination, app) stay in the "
     "user's language exactly as said, without the command words.\n"
     "- Hours use 24-hour time. days: 1=Sunday ... 7=Saturday; 'every day' means all seven days.\n"
-    "- 'in N minutes/hours' means set_timer, not set_alarm.\n"
+    "- 'in N minutes/hours' means set_timer, not set_alarm. set_timer seconds is the TOTAL in seconds: 1 minute = 60, 1 hour = 3600.\n"
+    "- Only set days when the user names days or says every day; a one-off alarm has no days.\n"
     "- Dates are ISO 8601 without offset, e.g. 2026-12-21T15:00:00.\n"
     f"- Current time: {NOW} (Sunday).\n"
     "- Reply in the language of the user's last message. Use Modern Standard Arabic for Arabic."
 )
+
+FEWSHOT = [
+    ("اضبط منبه الساعة 9 مساءً", {"tool": "set_alarm", "args": {"hour": 21, "minute": 0, "label": "منبه"}}),
+    ("مؤقت 3 دقائق", {"tool": "set_timer", "args": {"seconds": 180, "label": "مؤقت"}}),
+    ("اتصل بخالد", {"tool": "make_call", "args": {"recipient_query": "خالد"}}),
+    ("أرسل إلى منى: وصلت", {"tool": "send_whatsapp_message", "args": {"recipient_query": "منى", "message_body": "وصلت"}}),
+    ("ما عاصمة اليابان؟", {"reply": "طوكيو."}),
+    ("ظبطلي منبه الساعة 5 العصر", {"tool": "set_alarm", "args": {"hour": 17, "minute": 0, "label": "منبه"}}),
+    ("ازاي اروح مول مصر", {"tool": "navigate_to", "args": {"destination": "مول مصر"}}),
+    ("set an alarm for 6 am every monday", {"tool": "set_alarm", "args": {"hour": 6, "minute": 0, "label": "Alarm", "days": [2]}}),
+    ("timer for 2 hours", {"tool": "set_timer", "args": {"seconds": 7200, "label": "Timer"}}),
+    ("open Gmail", {"tool": "open_app", "args": {"app_name": "Gmail"}}),
+    ("what is a sonnet", {"reply": "A sonnet is a 14-line poem."}),
+]
 
 def _sig(t):
     parts = []
@@ -35,8 +50,10 @@ def _sig(t):
 
 def system_json_gbnf() -> str:
     tools = "\n".join(_sig(t) for t in TOOLS)
+    ex = "\n".join(f"User: {u}\nOutput: {json.dumps(o, ensure_ascii=False)}" for u, o in FEWSHOT)
     return (RULES + "\nTools:\n" + tools +
-            '\nOutput exactly one JSON object: {"tool": <name>, "args": {...}} or {"reply": <short text>} when no tool fits. /no_think')
+            '\nOutput exactly one JSON object: {"tool": <name>, "args": {...}} or {"reply": <short text>} when no tool fits.\n'
+            "Examples:\n" + ex + "\n/no_think")
 
 def system_native() -> str:
     return RULES

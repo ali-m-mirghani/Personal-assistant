@@ -49,7 +49,7 @@ def main():
                     "temperature": 0, "seed": 0, "max_tokens": 200, "cache_prompt": True,
                     "chat_template_kwargs": {"enable_thinking": False}}
             if grammar: body["grammar"] = grammar
-            else: body.update(tools=E.openai_tools(), tool_choice="auto")
+            else: body.update(tools=E.openai_tools(), tool_choice="auto", stop=["<end_function_call>"])
             rec = {"id": r["id"], "variant": a.variant, "mode": a.mode}
             t0 = time.time()
             try: rec["message"] = post(base + "/v1/chat/completions", body)["choices"][0]["message"]
