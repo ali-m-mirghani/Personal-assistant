@@ -66,3 +66,5 @@
 - معدّلة: ai/LLMBackend.kt (ModelIssue)، ai/AgentClient.kt (ModelUnavailable، ToolCallFixups)، data/SettingsStore.kt (allowMobileDownload)، ui/ChatModels.kt، ChatViewModel.kt، ChatScreen.kt (شارة)، MessageText.kt، PendingCards.kt، SettingsScreen.kt، MainActivity.kt (onTrimMemory وشاشة التشخيص)، AndroidManifest.xml (INTERNET وACCESS_NETWORK_STATE)، strings.xml بنسختيه، app/build.gradle.kts (versionCode 9 / 0.8.0)
 - اختبارات جديدة: MiniJsonTest، MemoryPolicyTest، ModelCatalogTest، ModelFilesTest، ModelDownloaderTest، GrammarBuilderTest، LocalPromptsTest، ToolCallParsersTest، ToolCallFixupsTest، LocalBackendTest؛ موارد ذهبية في app/src/test/resources/anvo/؛ eval/make_goldens.py
 - تحقق محلي: 307 اختبار وحدة ناجحاً. ملفات أندرويد/Compose لم تُترجَم هنا؛ التحقق عبر CI والهاتف.
+
+- إصلاح 1: app/src/test/java/com/personal/assistant/local/TestHttpServer.kt (جديد)، ModelDownloaderTest.kt (حُذف استيراد com.sun).
