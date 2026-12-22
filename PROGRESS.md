@@ -68,3 +68,6 @@
 - تحقق محلي: 307 اختبار وحدة ناجحاً. ملفات أندرويد/Compose لم تُترجَم هنا؛ التحقق عبر CI والهاتف.
 
 - إصلاح 1: app/src/test/java/com/personal/assistant/local/TestHttpServer.kt (جديد)، ModelDownloaderTest.kt (حُذف استيراد com.sun).
+
+## ملفات المرحلة 9
+- جديدة: ConfirmationGate.kt، ChatLog.kt، CrashMarker.kt، Phase9Test.kt، SafetyTest.kt

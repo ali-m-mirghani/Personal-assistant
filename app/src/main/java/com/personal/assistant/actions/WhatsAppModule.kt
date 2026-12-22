@@ -34,7 +34,7 @@ class WhatsAppModule(context: Context) : WhatsAppLauncher {
         true
     } catch (e: ActivityNotFoundException) {
         false
-    } catch (e: SecurityException) {
+    } catch (e: RuntimeException) { // includes SecurityException
         false
     }
 }

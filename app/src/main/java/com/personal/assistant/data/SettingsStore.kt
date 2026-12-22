@@ -63,6 +63,11 @@ class SettingsStore(context: Context) : FlowSettings {
         get() = secure.getBoolean("speak_replies", true)
         set(v) = secure.edit().putBoolean("speak_replies", v).apply()
 
+    /** Keep the conversation on this phone (off by default). */
+    var saveHistory: Boolean
+        get() = secure.getBoolean("save_history", false)
+        set(v) = secure.edit().putBoolean("save_history", v).apply()
+
     /** "auto", "S", "M" or "L". */
     var memoryTier: String
         get() = secure.getString("memory_tier", "auto") ?: "auto"

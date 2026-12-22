@@ -1,0 +1,34 @@
+package com.personal.assistant
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The checks of SPEC.md section 9 that can be read from the sources. */
+class SafetyTest {
+    private val main = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
+    private val sources = main.walkTopDown().filter { it.extension in setOf("kt", "cpp", "xml", "json") }.toList()
+
+    private fun matching(pattern: String) = sources.filter { Regex(pattern).containsMatchIn(it.readText()) }.map { it.name }
+
+    @Test fun onlyTheModelDownloaderUsesTheNetwork() = assertEquals(
+        listOf("ModelDownloader.kt"),
+        matching("""java\.net\.|okhttp|retrofit|io\.ktor|android\.webkit|<sys/socket\.h>""")
+    )
+
+    @Test fun noEmbeddedKeys() = assertEquals(
+        emptyList<String>(), matching("""\b(hf_|sk-|ghp_)[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{30,}""")
+    )
+
+    @Test fun noEmbeddedPhoneNumbers() = assertEquals(emptyList<String>(), matching(""""\+?\d{9,15}""""))
+
+    @Test fun noAccessibilityServiceOrSilentSending() =
+        assertEquals(emptyList<String>(), matching("""AccessibilityService|SmsManager|dispatchGesture"""))
+
+    @Test fun manifestKeepsDataOnThePhone() {
+        val manifest = File(main, "AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("""android:allowBackup="false""""))
+        assertTrue(manifest.contains("""android:usesCleartextTraffic="false""""))
+    }
+}

@@ -21,6 +21,7 @@ import com.personal.assistant.actions.WhatsAppLauncher
 import com.personal.assistant.actions.WhatsAppRequest
 import com.personal.assistant.ai.AgentClient
 import com.personal.assistant.ai.AgentResult
+import com.personal.assistant.ai.ConfirmationGate
 import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.LlmMessage
 import com.personal.assistant.ai.LLMBackend
@@ -29,8 +30,10 @@ import com.personal.assistant.ai.Role
 import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.contacts.ContactSource
+import com.personal.assistant.data.ChatLog
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.lang.LanguageDetector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,7 +48,11 @@ class ChatDeps(
     /** The model behind the rules: LocalModels.backend in the app. */
     val backend: LLMBackend = NoModelBackend(),
     /** policy.confirm_all_model_tool_calls of assets/models.json. */
-    val confirmModelCalls: Boolean = true
+    val confirmModelCalls: Boolean = true,
+    /** Null, or switched off in Settings: nothing is kept. */
+    val log: ChatLog? = null,
+    /** A message as the text the user saw, for the log. */
+    val render: (ChatMessage) -> String = { (it.body as? MessageBody.Plain)?.text.orEmpty() }
 )
 
 class ChatViewModel : ViewModel() {
@@ -98,6 +105,10 @@ class ChatViewModel : ViewModel() {
     fun attach(d: ChatDeps) {
         if (deps != null) return
         deps = d
+        if (d.settings.saveHistory) {
+            d.log?.load()?.forEach { messages.add(ChatMessage(nextId++, it.fromUser, MessageBody.Plain(it.text))) }
+            lastSpokenId = nextId - 1 // old answers are not read aloud again
+        }
         agent = AgentClient(DefaultRuleRouter, d.backend)
         flow = WhatsAppFlow(d.settings, d.contacts)
         deviceFlow = DeviceFlow(d.settings, d.contacts, d.apps, directCall = { d.settings.directCall })
@@ -116,30 +127,31 @@ class ChatViewModel : ViewModel() {
             val plain = m.body as? MessageBody.Plain ?: return@mapNotNull null
             LlmMessage(if (m.fromUser) Role.USER else Role.ASSISTANT, plain.text)
         }.takeLast(6)
-        messages.add(ChatMessage(nextId++, true, MessageBody.Plain(t)))
+        post(ChatMessage(nextId++, true, MessageBody.Plain(t)))
         busy = true
         viewModelScope.launch {
             try {
                 when (val result = agent.handle(t, history)) {
                     is AgentResult.ToolProposal -> handleProposal(result.call, result.source, t)
                     is AgentResult.Reply ->
-                        messages.add(ChatMessage(nextId++, false, result.toBody(), replyLang, Source.MODEL))
-                    else -> messages.add(ChatMessage(nextId++, false, result.toBody(), replyLang))
+                        post(ChatMessage(nextId++, false, result.toBody(), replyLang, Source.MODEL))
+                    else -> post(ChatMessage(nextId++, false, result.toBody(), replyLang))
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                addAssistant(MessageBody.UnexpectedError)
             } finally {
                 busy = false
             }
         }
     }
 
-    /** Calls that show a preview of their own; every other model call gets the generic preview first. */
-    private val ownPreview = setOf("send_whatsapp_message", "make_call", "set_alarm", "set_timer", "create_calendar_event")
-
     private suspend fun handleProposal(call: ToolCall, source: Source, userText: String, confirmed: Boolean = false) {
         requestSource = source
         val f = flow
         val df = deviceFlow
-        if (source == Source.MODEL && !confirmed && deps?.confirmModelCalls != false && call.name !in ownPreview) {
+        if (ConfirmationGate.needsModelPreview(call.name, source, deps?.confirmModelCalls != false, confirmed)) {
             pending = PendingAction.ConfirmModelCall(call, userText)
             return
         }
@@ -173,7 +185,9 @@ class ChatViewModel : ViewModel() {
         when (val o = withContext(Dispatchers.IO) { f.plan(call) }) {
             null -> addAssistant(MessageBody.NotUnderstood)
             is DeviceOutcome.Confirm -> pending = PendingAction.ConfirmDevice(o.command)
-            is DeviceOutcome.Run -> executeCommand(o.command)
+            is DeviceOutcome.Run ->
+                if (ConfirmationGate.mayRunUnconfirmed(o.command)) executeCommand(o.command)
+                else pending = PendingAction.ConfirmDevice(o.command)
             is DeviceOutcome.ChooseCall -> pending = PendingAction.ChooseContact(
                 o.options, "", false, o.onlyTransliterated, forCall = true
             )
@@ -270,6 +284,10 @@ class ChatViewModel : ViewModel() {
                     is Waiting.Lookup -> runLookup(f, w.query)
                     is Waiting.Device -> runDevice(df, w.call)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                addAssistant(MessageBody.UnexpectedError)
             } finally {
                 busy = false
             }
@@ -313,6 +331,10 @@ class ChatViewModel : ViewModel() {
                 viewModelScope.launch {
                     try {
                         handleProposal(p.call, Source.MODEL, p.userText, confirmed = true)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        addAssistant(MessageBody.UnexpectedError)
                     } finally {
                         busy = false
                     }
@@ -338,7 +360,16 @@ class ChatViewModel : ViewModel() {
     }
 
     private fun addAssistant(body: MessageBody, source: Source? = null) {
-        messages.add(ChatMessage(nextId++, false, body, replyLang, source ?: requestSource))
+        post(ChatMessage(nextId++, false, body, replyLang, source ?: requestSource))
+    }
+
+    private fun post(message: ChatMessage) {
+        messages.add(message)
+        val d = deps ?: return
+        // Contact search results hold other people's numbers, so they are never written down.
+        if (d.settings.saveHistory && message.body !is MessageBody.ContactsFound) {
+            d.log?.append(message.fromUser, d.render(message))
+        }
     }
 
     private fun AgentResult.toBody(): MessageBody = when (this) {

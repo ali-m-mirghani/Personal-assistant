@@ -25,6 +25,15 @@ class SpeechInput(context: Context) {
     private var cancelled = false
 
     fun start(language: String, listener: SpeechListener) {
+        try {
+            startRecognizer(language, listener)
+        } catch (e: RuntimeException) { // some vendors' recognizers throw instead of reporting an error
+            release()
+            listener.onError(SpeechError.GENERIC)
+        }
+    }
+
+    private fun startRecognizer(language: String, listener: SpeechListener) {
         cancel()
         cancelled = false
         val r: SpeechRecognizer

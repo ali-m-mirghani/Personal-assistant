@@ -24,6 +24,7 @@ import com.personal.assistant.actions.InstalledApps
 import com.personal.assistant.actions.WhatsAppModule
 import com.personal.assistant.contacts.ContactResolver
 import com.personal.assistant.assistant.AssistantSetup
+import com.personal.assistant.data.ChatLog
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.local.LocalModels
 import com.personal.assistant.ui.AnvoTheme
@@ -34,6 +35,8 @@ import com.personal.assistant.ui.ChatViewModel
 import com.personal.assistant.ui.DiagnosticsScreen
 import com.personal.assistant.ui.LocaleContext
 import com.personal.assistant.ui.SettingsScreen
+import com.personal.assistant.ui.resolve
+import java.io.File
 import com.personal.assistant.voice.SpeechInput
 import com.personal.assistant.voice.SpeechOutput
 
@@ -74,6 +77,7 @@ open class MainActivity : ComponentActivity() {
                     }
                     val models = remember { LocalModels.get(applicationContext, settings) }
                     val vm: ChatViewModel = viewModel()
+                    val log = remember { ChatLog(File(applicationContext.filesDir, "chat_log.txt")) }
                     vm.attach(
                         ChatDeps(
                             settings,
@@ -82,7 +86,13 @@ open class MainActivity : ComponentActivity() {
                             DeviceActions(applicationContext),
                             InstalledApps(applicationContext),
                             models.backend,
-                            models.catalog.confirmAllModelToolCalls
+                            models.catalog.confirmAllModelToolCalls,
+                            log,
+                            { m ->
+                                val context = m.lang?.let { LocaleContext.forLanguage(this@MainActivity, it) }
+                                    ?: this@MainActivity
+                                m.body.resolve(context)
+                            }
                         )
                     )
                     // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics. First run starts on the assistant setup
@@ -104,7 +114,8 @@ open class MainActivity : ComponentActivity() {
                             onLanguageChanged = { recreate() },
                             onOpenAssistantSetup = { screen = SCREEN_SETUP },
                             models = models,
-                            onOpenDiagnostics = { screen = SCREEN_DIAGNOSTICS }
+                            onOpenDiagnostics = { screen = SCREEN_DIAGNOSTICS },
+                            log = log
                         )
                         SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
                         else -> ChatScreen(

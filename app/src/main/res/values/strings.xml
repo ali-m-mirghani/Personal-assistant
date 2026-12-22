@@ -163,4 +163,8 @@
     <string name="diag_probe_run">Run on the model</string>
     <string name="diag_probe_running">Running...</string>
     <string name="diag_unload">Unload the model now</string>
+    <string name="msg_unexpected_error">Something went wrong. Nothing more was done; you can try again.</string>
+    <string name="msg_model_crashed">The system closed Anvo while the local model was working, most likely because memory was low. Direct commands still work.</string>
+    <string name="setting_save_history">Save conversation on this phone</string>
+    <string name="setting_clear_history">Clear saved conversation</string>
 </resources>

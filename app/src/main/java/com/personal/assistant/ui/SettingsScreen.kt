@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
+import com.personal.assistant.data.ChatLog
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.local.LocalModels
 
@@ -42,7 +43,8 @@ fun SettingsScreen(
     onLanguageChanged: () -> Unit,
     onOpenAssistantSetup: () -> Unit,
     models: LocalModels,
-    onOpenDiagnostics: () -> Unit
+    onOpenDiagnostics: () -> Unit,
+    log: ChatLog
 ) {
     var name by remember { mutableStateOf(settings.userName) }
     var selfNumber by remember { mutableStateOf(settings.selfNumber) }
@@ -52,6 +54,7 @@ fun SettingsScreen(
     var modelEnabled by remember { mutableStateOf(settings.modelEnabled) }
     var directCall by remember { mutableStateOf(settings.directCall) }
     var tier by remember { mutableStateOf(settings.memoryTier) }
+    var saveHistory by remember { mutableStateOf(settings.saveHistory) }
     val colors = MaterialTheme.colorScheme
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -112,6 +115,16 @@ fun SettingsScreen(
             SwitchRow(R.string.setting_speak, speak) { speak = it; settings.speakReplies = it }
             SwitchRow(R.string.setting_direct_call, directCall) { directCall = it; settings.directCall = it }
             SwitchRow(R.string.setting_model_enabled, modelEnabled) { modelEnabled = it; settings.modelEnabled = it }
+
+            SwitchRow(R.string.setting_save_history, saveHistory) {
+                saveHistory = it; settings.saveHistory = it
+                if (!it) log.clear() // switching it off removes what was kept
+            }
+            if (saveHistory) {
+                OutlinedButton(onClick = { log.clear() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.setting_clear_history))
+                }
+            }
 
             Text(stringResource(R.string.setting_memory_tier), style = MaterialTheme.typography.titleSmall)
             OptionRow(tier == "auto", R.string.tier_auto) { tier = "auto"; settings.memoryTier = "auto" }

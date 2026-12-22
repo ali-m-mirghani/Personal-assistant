@@ -10,7 +10,7 @@ enum class StopReason { END, TOOL_CALL, NO_MODEL, ERROR }
 
 /** Why no model answered. Shown to the user as a clear message while the rule router keeps working. */
 enum class ModelIssue {
-    NOT_DOWNLOADED, TIER_NO_MODEL, DISABLED, LOW_MEMORY, CPU_UNSUPPORTED, LOAD_FAILED, MODEL_CORRUPT
+    NOT_DOWNLOADED, TIER_NO_MODEL, DISABLED, LOW_MEMORY, CPU_UNSUPPORTED, LOAD_FAILED, MODEL_CORRUPT, CRASHED
 }
 
 data class LlmRequest(

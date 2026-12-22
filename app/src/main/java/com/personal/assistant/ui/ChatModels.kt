@@ -48,6 +48,7 @@ sealed interface MessageBody {
     data class DeviceFailed(val kind: DeviceKind, val reason: FailureReason) : MessageBody
     data class AppNotFound(val name: String) : MessageBody
     object InvalidTime : MessageBody
+    object UnexpectedError : MessageBody
 }
 
 /** [lang] is the language ("ar" or "en") the message is shown in; null follows the interface language. */

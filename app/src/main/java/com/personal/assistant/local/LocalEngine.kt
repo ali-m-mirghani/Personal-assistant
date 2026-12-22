@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import java.util.concurrent.Executors
 
 /** What the diagnostics screen shows: the numbers the user records in HANDOFF.md after the phone test. */
@@ -64,6 +65,11 @@ class LocalEngine(
     private val lock = Mutex()
 
     @Volatile private var loaded: Loaded? = null
+    private var crashMarker: CrashMarker? = null
+
+    @Synchronized
+    private fun marker(spec: ModelSpec): CrashMarker =
+        crashMarker ?: CrashMarker(File(manager.fileFor(spec).parentFile, "engine.running")).also { crashMarker = it }
     private var idleJob: Job? = null
 
     private val _report = MutableStateFlow(EngineReport())
@@ -84,6 +90,8 @@ class LocalEngine(
         if (candidates.isEmpty()) return Resolution.Unavailable(ModelIssue.TIER_NO_MODEL)
         val present = candidates.filter { manager.hasFile(it) }
         if (present.isEmpty()) return Resolution.Unavailable(ModelIssue.NOT_DOWNLOADED)
+
+        if (marker(present.first()).consumeCrash()) return Resolution.Unavailable(ModelIssue.CRASHED)
 
         val mem = probe.snapshot()
         val fits = present.firstOrNull { MemoryGuard.canLoad(mem.availMb, mem.lowMemory, it.sizeBytes, it.nCtx).allowed }
@@ -132,7 +140,7 @@ class LocalEngine(
     private fun generateBlocking(spec: ModelSpec, job: EngineJob): EngineOutcome {
         val tier = spec.tier
         try {
-            val llama = ensureLoaded(spec)
+            val llama = marker(spec).guard { ensureLoaded(spec) }
             val reduced = probe.reducedMode()
             val threads = MemoryPolicy.threads(tier, probe.cores(), reduced)
             var pieces = 0
@@ -146,10 +154,12 @@ class LocalEngine(
                     false
                 } else true
             }
-            val result = llama.generate(
-                job.messages, job.assistantPrefix, job.grammar,
-                job.maxTokens.coerceAtMost(MemoryPolicy.MAX_NEW_TOKENS), threads, sink,
-            )
+            val result = marker(spec).guard {
+                llama.generate(
+                    job.messages, job.assistantPrefix, job.grammar,
+                    job.maxTokens.coerceAtMost(MemoryPolicy.MAX_NEW_TOKENS), threads, sink,
+                )
+            }
             if (memoryAbort) {
                 unloadLocked()
                 note(ModelIssue.LOW_MEMORY, "free memory fell below ${MemoryPolicy.CRITICAL_FREE_MB} MB during generation")

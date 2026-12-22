@@ -163,4 +163,8 @@
     <string name="diag_probe_run">شغّل على النموذج</string>
     <string name="diag_probe_running">جارٍ التشغيل...</string>
     <string name="diag_unload">أفرغ النموذج الآن</string>
+    <string name="msg_unexpected_error">حدث خطأ غير متوقع. لم يُنفَّذ شيء إضافي ويمكنك المحاولة مجدداً.</string>
+    <string name="msg_model_crashed">أغلق النظام Anvo أثناء عمل النموذج المحلي، غالباً لقلة الذاكرة. الأوامر المباشرة ما زالت تعمل.</string>
+    <string name="setting_save_history">حفظ المحادثة على هذا الهاتف</string>
+    <string name="setting_clear_history">مسح المحادثة المحفوظة</string>
 </resources>

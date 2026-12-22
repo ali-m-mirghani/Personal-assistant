@@ -7,6 +7,7 @@ import com.personal.assistant.actions.FailureReason
 import com.personal.assistant.ai.ModelIssue
 
 fun MessageBody.resolve(context: Context): String = when (this) {
+    MessageBody.UnexpectedError -> context.getString(R.string.msg_unexpected_error)
     is MessageBody.Plain -> text
     is MessageBody.ToolProposed -> context.getString(R.string.msg_tool_proposed, summary)
     is MessageBody.Notice -> {
@@ -50,6 +51,7 @@ fun MessageBody.resolve(context: Context): String = when (this) {
             ModelIssue.CPU_UNSUPPORTED -> R.string.msg_model_cpu
             ModelIssue.LOAD_FAILED -> R.string.msg_model_load_failed
             ModelIssue.MODEL_CORRUPT -> R.string.msg_model_corrupt
+            ModelIssue.CRASHED -> R.string.msg_model_crashed
         }
     )
     MessageBody.NotUnderstood -> context.getString(R.string.msg_not_understood)
