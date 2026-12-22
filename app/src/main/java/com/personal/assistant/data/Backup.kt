@@ -14,14 +14,14 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * One encrypted file holding the user's own data: chats, memory, lists and tasks. API keys, settings and models
- * are left out. Layout: magic, salt, iv, then AES-GCM over a zip. A wrong password or a changed file fails.
+ * One encrypted file holding the user's own data: chats, memory, lists, tasks and people. API keys, settings and
+ * models are left out. Layout: magic, salt, iv, then AES-GCM over a zip. A wrong password or a changed file fails.
  */
 object Backup {
     private val MAGIC = "ANVOBK1".toByteArray()
     private const val SALT = 16
     private const val IV = 12
-    const val MAX_BYTES = 30 * 1024 * 1024
+    const val MAX_BYTES = 64 * 1024 * 1024
     const val MIN_PASSWORD = 6
 
     private val FILES = listOf(
@@ -30,7 +30,10 @@ object Backup {
     )
     private val CHAT = Regex("chats/\\d{1,19}\\.(chat|title)")
 
-    private fun allowed(name: String) = name in FILES || CHAT.matches(name)
+    /** People are encrypted on disk with a key of this phone, so their owner passes them in and takes them back. */
+    private val PERSONA = Regex("persona/(index|\\d{1,19}\\.json)")
+
+    private fun allowed(name: String) = name in FILES || CHAT.matches(name) || PERSONA.matches(name)
 
     private fun names(root: File): List<String> =
         FILES.filter { File(root, it).isFile } +
@@ -44,12 +47,21 @@ object Backup {
         }
     }
 
-    fun create(root: File, password: CharArray): ByteArray {
+    fun create(root: File, password: CharArray, extra: Map<String, ByteArray> = emptyMap()): ByteArray {
+        require(extra.keys.all { PERSONA.matches(it) })
+        // A backup that [open] would refuse is worse than none.
+        val size = names(root).sumOf { File(root, it).length() } + extra.values.sumOf { it.size.toLong() }
+        require(size <= MAX_BYTES) { "too large" }
         val plain = ByteArrayOutputStream()
         ZipOutputStream(plain).use { zip ->
             names(root).forEach {
                 zip.putNextEntry(ZipEntry(it))
                 zip.write(File(root, it).readBytes())
+                zip.closeEntry()
+            }
+            extra.forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
                 zip.closeEntry()
             }
         }
@@ -87,10 +99,10 @@ object Backup {
         return out
     }
 
-    /** Replaces the current data with the backup's. */
+    /** Replaces the current files with the backup's. People are not written here: see PersonaStore.restore. */
     fun restore(root: File, files: Map<String, ByteArray>) {
         names(root).forEach { File(root, it).delete() }
-        files.filterKeys(::allowed).forEach { (name, bytes) ->
+        files.filterKeys { allowed(it) && !PERSONA.matches(it) }.forEach { (name, bytes) ->
             val target = File(root, name)
             target.parentFile?.mkdirs()
             target.writeBytes(bytes)

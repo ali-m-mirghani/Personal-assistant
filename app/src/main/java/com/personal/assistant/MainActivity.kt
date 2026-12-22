@@ -17,6 +17,7 @@ import android.content.Context
 import android.os.Bundle
 import android.view.WindowManager
 import com.personal.assistant.ui.AppLock
+import com.personal.assistant.ui.PersonaScreen
 import com.personal.assistant.ui.LockScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -182,7 +183,7 @@ open class MainActivity : ComponentActivity() {
                             models.backend.partial
                         )
                     )
-                    // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory. First run starts on the assistant setup
+                    // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory, 5 people. First run starts on the assistant setup
                     // unless Anvo already is the default assistant.
                     var screen by rememberSaveable {
                         mutableStateOf(
@@ -229,7 +230,8 @@ open class MainActivity : ComponentActivity() {
                             models = models,
                             onOpenDiagnostics = { screen = SCREEN_DIAGNOSTICS },
                             log = log,
-                            onRestored = { vm.reloadChats() }
+                            onRestored = { vm.reloadChats() },
+                            onOpenPersona = { screen = SCREEN_PERSONA }
                         )
                         SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
                         SCREEN_MEMORY ->
@@ -238,6 +240,13 @@ open class MainActivity : ComponentActivity() {
                             } else {
                                 MemoryScreen(onBack = { screen = SCREEN_CHAT })
                             }
+                        SCREEN_PERSONA -> {
+                            // Drawn over, not instead of, so the file picker keeps its result after a relock.
+                            PersonaScreen(onBack = { screen = SCREEN_SETTINGS })
+                            if (settings.lockMode == 2 && !AppLock.unlocked && AppLock.possible(applicationContext)) {
+                                LockScreen(onBack = { screen = SCREEN_SETTINGS })
+                            }
+                        }
                         else -> ChatScreen(
                             vm = vm,
                             settings = settings,
@@ -260,6 +269,7 @@ open class MainActivity : ComponentActivity() {
         const val SCREEN_SETUP = 2
         const val SCREEN_DIAGNOSTICS = 3
         const val SCREEN_MEMORY = 4
+        const val SCREEN_PERSONA = 5
         const val KEY_INTENT = "intent_version"
     }
 }

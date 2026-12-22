@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.data.Backup
 import com.personal.assistant.data.SettingsStore
+import com.personal.assistant.persona.personaStore
 import com.personal.assistant.tasks.AndroidTaskScheduler
 import com.personal.assistant.tasks.taskStore
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ fun PrivacySection(settings: SettingsStore, onRestored: () -> Unit) {
             status = R.string.backup_working
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val data = Backup.create(context.filesDir, password.toCharArray())
+                    val data = Backup.create(context.filesDir, password.toCharArray(), personaStore(context).export())
                     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
                 }.isSuccess
             }
@@ -84,6 +85,7 @@ fun PrivacySection(settings: SettingsStore, onRestored: () -> Unit) {
                     val scheduler = AndroidTaskScheduler(context)
                     tasks.all().forEach { scheduler.cancel(it) }
                     try {
+                        personaStore(context).restore(files)
                         Backup.restore(context.filesDir, files)
                     } finally {
                         tasks.all().forEach { scheduler.schedule(it) }

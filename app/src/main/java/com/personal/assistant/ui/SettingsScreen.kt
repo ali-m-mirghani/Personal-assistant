@@ -49,7 +49,8 @@ fun SettingsScreen(
     models: LocalModels,
     onOpenDiagnostics: () -> Unit,
     log: Conversations,
-    onRestored: () -> Unit
+    onRestored: () -> Unit,
+    onOpenPersona: () -> Unit
 ) {
     var name by remember { mutableStateOf(settings.userName) }
     var selfNumber by remember { mutableStateOf(settings.selfNumber) }
@@ -130,6 +131,13 @@ fun SettingsScreen(
             }
 
             Section(R.string.section_online) { OnlineSettings() }
+
+            Section(R.string.section_persona) {
+            Text(stringResource(R.string.persona_hint), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onOpenPersona, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.persona_open))
+            }
+            }
 
             Section(R.string.section_history) {
             SwitchRow(R.string.setting_save_history, saveHistory) {
