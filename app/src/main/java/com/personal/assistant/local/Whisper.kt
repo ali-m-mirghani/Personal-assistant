@@ -4,7 +4,7 @@ package com.personal.assistant.local
 object WhisperBridge {
     external fun nativeReset()
     external fun nativeCancel()
-    external fun nativeTranscribe(path: ByteArray, pcm: FloatArray, language: ByteArray, threads: Int): ByteArray?
+    external fun nativeTranscribe(path: ByteArray, pcm: FloatArray, language: ByteArray, threads: Int, fast: Boolean): ByteArray?
 }
 
 /**

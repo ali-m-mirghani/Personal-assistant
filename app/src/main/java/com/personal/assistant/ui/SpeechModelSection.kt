@@ -18,6 +18,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +48,7 @@ fun SpeechModelSection(settings: SettingsStore, models: LocalModels) {
     val context = LocalContext.current
     val state by models.manager.state.collectAsState()
     val filesVersion by models.manager.filesVersion.collectAsState()
+    var fast by remember { mutableStateOf(settings.fastSpeech) }
     var chosen by remember { mutableStateOf(settings.speechModel) }
     val totalMb = remember { models.probe.snapshot().totalMb }
     val recommended = WhisperCatalog.recommended(totalMb)
@@ -73,6 +75,13 @@ fun SpeechModelSection(settings: SettingsStore, models: LocalModels) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.speech_section), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.speech_hint), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.speech_fast))
+                Text(stringResource(R.string.speech_fast_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = fast, onCheckedChange = { fast = it; settings.fastSpeech = it })
+        }
         Choice(chosen.isEmpty(), true, stringResource(R.string.speech_system)) { choose("") }
 
         val busySpec = when (val s = state) {

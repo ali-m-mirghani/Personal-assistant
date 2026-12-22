@@ -54,6 +54,16 @@ class SettingsStore(context: Context) : FlowSettings {
         get() = secure.getString("speech_model", "") ?: ""
         set(v) = secure.edit().putString("speech_model", v).apply()
 
+    /** Shorter Whisper encoding for short recordings: quicker, may be less accurate. */
+    var fastSpeech: Boolean
+        get() = secure.getBoolean("speech_fast", false)
+        set(v) = secure.edit().putBoolean("speech_fast", v).apply()
+
+    /** 0 no lock, 1 the whole app, 2 the memory screen only. */
+    var lockMode: Int
+        get() = secure.getInt("lock_mode", 0)
+        set(v) = secure.edit().putInt("lock_mode", v).apply()
+
     var modelEnabled: Boolean
         get() = secure.getBoolean("model_enabled", true)
         set(v) = secure.edit().putBoolean("model_enabled", v).apply()

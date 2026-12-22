@@ -45,6 +45,8 @@ import com.personal.assistant.features.Features
 import com.personal.assistant.notify.NotificationSource
 import com.personal.assistant.tasks.TaskScheduler
 import com.personal.assistant.tasks.TaskStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,7 +76,9 @@ class ChatDeps(
     val online: Online? = null,
     val services: Services? = null,
     /** A short title from the model, or null when it cannot give one. */
-    val titler: (suspend (List<ChatLog.Entry>) -> String?)? = null
+    val titler: (suspend (List<ChatLog.Entry>) -> String?)? = null,
+    /** The model's reply while it is being written. */
+    val partial: StateFlow<String>? = null
 )
 
 class ChatViewModel : ViewModel() {
@@ -229,6 +233,9 @@ class ChatViewModel : ViewModel() {
         deps?.memory, deps?.notifications, deps?.notes, deps?.tasks, deps?.scheduler, features = deps?.features
     )
 
+    val partialReply: StateFlow<String> get() = deps?.partial ?: noPartial
+    private val noPartial = MutableStateFlow("")
+
     private fun showSaved() {
         val d = deps ?: return
         if (!d.settings.saveHistory) return
@@ -245,7 +252,20 @@ class ChatViewModel : ViewModel() {
     }
 
     /** The saved conversations, newest first. */
-    fun chats(): List<Conversations.Summary> = deps?.takeIf { it.settings.saveHistory }?.log?.list().orEmpty()
+    fun chats(query: String = ""): List<Conversations.Summary> =
+        deps?.takeIf { it.settings.saveHistory }?.log?.list(query).orEmpty()
+
+    fun renameChat(id: String, title: String) {
+        val clean = title.replace(Regex("\\s+"), " ").trim().take(40)
+        if (clean.isNotEmpty()) deps?.log?.setTitle(id, clean)
+    }
+
+    /** After a restore: show what is on disk now. */
+    fun reloadChats() {
+        deps?.log?.reload()
+        resetScreen()
+        showSaved()
+    }
 
     // While an answer is on its way the conversation stays, so it cannot land in another one.
 
@@ -547,7 +567,7 @@ class ChatViewModel : ViewModel() {
         if (log.hasTitle(id) || !naming.add(id)) return
         viewModelScope.launch {
             try {
-                titler(log.entries(id))?.let { log.setTitle(id, it) }
+                titler(log.entries(id))?.let { if (!log.hasTitle(id)) log.setTitle(id, it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

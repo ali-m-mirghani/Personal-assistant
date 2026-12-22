@@ -48,7 +48,8 @@ fun SettingsScreen(
     onOpenAssistantSetup: () -> Unit,
     models: LocalModels,
     onOpenDiagnostics: () -> Unit,
-    log: Conversations
+    log: Conversations,
+    onRestored: () -> Unit
 ) {
     var name by remember { mutableStateOf(settings.userName) }
     var selfNumber by remember { mutableStateOf(settings.selfNumber) }
@@ -152,6 +153,7 @@ fun SettingsScreen(
 
             ModelSection(settings, models, onOpenDiagnostics)
             SpeechModelSection(settings, models)
+            PrivacySection(settings, onRestored)
             }
         }
     }

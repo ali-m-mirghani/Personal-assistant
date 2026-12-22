@@ -1,0 +1,99 @@
+package com.personal.assistant.data
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.SecureRandom
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * One encrypted file holding the user's own data: chats, memory, lists and tasks. API keys, settings and models
+ * are left out. Layout: magic, salt, iv, then AES-GCM over a zip. A wrong password or a changed file fails.
+ */
+object Backup {
+    private val MAGIC = "ANVOBK1".toByteArray()
+    private const val SALT = 16
+    private const val IV = 12
+    const val MAX_BYTES = 30 * 1024 * 1024
+    const val MIN_PASSWORD = 6
+
+    private val FILES = listOf(
+        "memory.txt", "notes.txt", "jots.txt", "shopping.txt", "expenses.txt", "routines.txt",
+        "city.txt", "feeds.txt", "tasks.txt", "chats/current",
+    )
+    private val CHAT = Regex("chats/\\d{1,19}\\.(chat|title)")
+
+    private fun allowed(name: String) = name in FILES || CHAT.matches(name)
+
+    private fun names(root: File): List<String> =
+        FILES.filter { File(root, it).isFile } +
+            File(root, "chats").list().orEmpty().map { "chats/$it" }.filter { CHAT.matches(it) }
+
+    private fun cipher(mode: Int, password: CharArray, salt: ByteArray, iv: ByteArray): Cipher {
+        val spec = PBEKeySpec(password, salt, 210_000, 256)
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        }
+    }
+
+    fun create(root: File, password: CharArray): ByteArray {
+        val plain = ByteArrayOutputStream()
+        ZipOutputStream(plain).use { zip ->
+            names(root).forEach {
+                zip.putNextEntry(ZipEntry(it))
+                zip.write(File(root, it).readBytes())
+                zip.closeEntry()
+            }
+        }
+        val random = SecureRandom()
+        val salt = ByteArray(SALT).also(random::nextBytes)
+        val iv = ByteArray(IV).also(random::nextBytes)
+        return MAGIC + salt + iv + cipher(Cipher.ENCRYPT_MODE, password, salt, iv).doFinal(plain.toByteArray())
+    }
+
+    /** Decrypts and checks everything before anything on disk is touched. Throws when the file is not usable. */
+    fun open(data: ByteArray, password: CharArray): Map<String, ByteArray> {
+        val head = MAGIC.size + SALT + IV
+        require(data.size > head && data.size <= MAX_BYTES && data.copyOf(MAGIC.size).contentEquals(MAGIC)) { "not a backup" }
+        val salt = data.copyOfRange(MAGIC.size, MAGIC.size + SALT)
+        val iv = data.copyOfRange(MAGIC.size + SALT, head)
+        val plain = cipher(Cipher.DECRYPT_MODE, password, salt, iv).doFinal(data, head, data.size - head)
+        val out = LinkedHashMap<String, ByteArray>()
+        var total = 0L
+        ZipInputStream(ByteArrayInputStream(plain)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                require(allowed(entry.name)) { "unexpected entry" }
+                val bytes = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val n = zip.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    require(total <= MAX_BYTES) { "too large" }
+                    bytes.write(buffer, 0, n)
+                }
+                out[entry.name] = bytes.toByteArray()
+            }
+        }
+        return out
+    }
+
+    /** Replaces the current data with the backup's. */
+    fun restore(root: File, files: Map<String, ByteArray>) {
+        names(root).forEach { File(root, it).delete() }
+        files.filterKeys(::allowed).forEach { (name, bytes) ->
+            val target = File(root, name)
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+        }
+    }
+}

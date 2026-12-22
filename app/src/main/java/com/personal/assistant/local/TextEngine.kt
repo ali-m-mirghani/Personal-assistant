@@ -8,6 +8,8 @@ data class EngineJob(
     val grammar: String,
     val assistantPrefix: String,
     val maxTokens: Int,
+    /** Receives everything generated so far, on the engine thread. */
+    val onPartial: ((String) -> Unit)? = null,
 )
 
 sealed interface EngineOutcome {

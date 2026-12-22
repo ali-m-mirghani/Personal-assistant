@@ -5,6 +5,8 @@ import com.personal.assistant.local.EngineOutcome
 import com.personal.assistant.local.Resolution
 import com.personal.assistant.local.TextEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.time.ZonedDateTime
 
 /**
@@ -20,7 +22,19 @@ class LocalBackend(
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) : LLMBackend {
 
-    override suspend fun complete(request: LlmRequest): LlmResponse {
+    private val partialText = MutableStateFlow("")
+
+    /** The reply being written right now; empty when there is none. */
+    val partial: StateFlow<String> get() = partialText
+
+    override suspend fun complete(request: LlmRequest): LlmResponse = try {
+        partialText.value = ""
+        answer(request)
+    } finally {
+        partialText.value = ""
+    }
+
+    private suspend fun answer(request: LlmRequest): LlmResponse {
         val spec = when (val r = engine.resolve()) {
             is Resolution.Unavailable -> return LlmResponse(stopReason = StopReason.NO_MODEL, issue = r.issue)
             is Resolution.Ready -> r.spec
@@ -34,7 +48,9 @@ class LocalBackend(
         val messages = LocalPrompts.chatMessages(
             system, request.messages, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
         )
-        val job = EngineJob(messages, GrammarBuilder.build(request.tools), spec.assistantPrefix, maxNew)
+        val job = EngineJob(messages, GrammarBuilder.build(request.tools), spec.assistantPrefix, maxNew) { raw ->
+            PartialReply.of(raw)?.let { partialText.value = it }
+        }
 
         val outcome = try {
             engine.generate(spec, job)

@@ -22,13 +22,13 @@ class WhisperRecognizer(private val models: LocalModels) {
 
     val active: Boolean get() = listener != null
 
-    fun start(spec: ModelSpec, language: String, listener: SpeechListener) {
+    fun start(spec: ModelSpec, language: String, fast: Boolean, listener: SpeechListener) {
         cancel()
         val mine = ++session
         val audio = AudioCapture()
         capture = audio
         this.listener = listener
-        worker.execute { run(mine, spec, language, audio, listener) }
+        worker.execute { run(mine, spec, language, fast, audio, listener) }
     }
 
     /** While recording: transcribe what was heard. While transcribing: give up. */
@@ -50,7 +50,7 @@ class WhisperRecognizer(private val models: LocalModels) {
         if (transcribing) WhisperBridge.nativeCancel()
     }
 
-    private fun run(mine: Int, spec: ModelSpec, language: String, audio: AudioCapture, out: SpeechListener) {
+    private fun run(mine: Int, spec: ModelSpec, language: String, fast: Boolean, audio: AudioCapture, out: SpeechListener) {
         fun deliver(action: () -> Unit) {
             main.post {
                 if (mine == session) {
@@ -76,7 +76,7 @@ class WhisperRecognizer(private val models: LocalModels) {
                     if (mine != session) return@withModelUnloaded ""
                     val threads = (models.probe.cores() / 2).coerceIn(1, 4)
                     WhisperBridge.nativeTranscribe(
-                        models.manager.fileFor(spec).absolutePath.toByteArray(), pcm, language.toByteArray(), threads,
+                        models.manager.fileFor(spec).absolutePath.toByteArray(), pcm, language.toByteArray(), threads, fast,
                     )?.toString(Charsets.UTF_8).orEmpty()
                 }
             }

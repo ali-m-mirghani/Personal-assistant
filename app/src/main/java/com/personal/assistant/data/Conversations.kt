@@ -99,12 +99,30 @@ class Conversations(
         startNew()
     }
 
-    /** Newest first; the title is the saved one, else the first thing the user said. */
-    fun list(): List<Summary> = files().sortedByDescending { it.lastModified() }.mapNotNull { f ->
+    /** Re-reads which conversation is open, after a restore. */
+    fun reload() {
+        dir.mkdirs()
+        currentId = runCatching { pointer.readText().trim() }.getOrNull()?.takeIf { it.toLongOrNull() != null }
+            ?: files().maxByOrNull { it.lastModified() }?.nameWithoutExtension
+            ?: freshId()
+    }
+
+    /** Ignores letter case and the usual Arabic spelling differences. */
+    private fun fold(text: String) = text.lowercase()
+        .replace(Regex("[\u064B-\u0652\u0640]"), "")
+        .replace(Regex("[أإآ]"), "ا").replace('ة', 'ه').replace('ى', 'ي')
+
+    /** Newest first; the title is the saved one, else the first thing the user said. [query] filters. */
+    fun list(query: String = ""): List<Summary> = files().sortedByDescending { it.lastModified() }.mapNotNull { f ->
         val entries = ChatLog(f).load()
         val first = entries.firstOrNull { it.fromUser } ?: entries.firstOrNull() ?: return@mapNotNull null
         val id = f.nameWithoutExtension
         val saved = runCatching { titleFile(id).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
-        Summary(id, saved ?: first.text.lineSequence().first().take(40))
+        val title = saved ?: first.text.lineSequence().first().take(40)
+        val wanted = fold(query.trim())
+        if (wanted.isNotEmpty() && !fold(title).contains(wanted) && entries.none { fold(it.text).contains(wanted) }) {
+            return@mapNotNull null
+        }
+        Summary(id, title)
     }
 }

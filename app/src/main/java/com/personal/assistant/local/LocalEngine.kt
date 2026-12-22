@@ -152,7 +152,12 @@ class LocalEngine(
             val threads = MemoryPolicy.threads(tier, probe.cores(), reduced)
             var pieces = 0
             var memoryAbort = false
-            val sink = TokenSink {
+            val written = java.io.ByteArrayOutputStream()
+            val sink = TokenSink { piece ->
+                job.onPartial?.let { listener ->
+                    written.write(piece)
+                    listener(written.toString("UTF-8"))
+                }
                 pieces++
                 if (pieces % MemoryPolicy.MEMORY_CHECK_EVERY_PIECES == 0 &&
                     MemoryGuard.shouldAbortGeneration(probe.availMb())

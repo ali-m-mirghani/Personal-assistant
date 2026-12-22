@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -203,7 +204,12 @@ fun ChatScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var sheetOpen by remember { mutableStateOf(false) }
+    val partial by vm.partialReply.collectAsState()
+    LaunchedEffect(partial.length) {
+        if (partial.isNotEmpty()) listState.scrollToItem(vm.messages.size, Int.MAX_VALUE / 2)
+    }
     var chatsVersion by remember { mutableStateOf(0) }
+    var chatQuery by rememberSaveable { mutableStateOf("") }
     val keys = remember { AndroidKeys.get(context) }
     var online by remember { mutableStateOf(keys.flag(Keys.ONLINE)) }
     fun setOnline(on: Boolean) {
@@ -219,7 +225,10 @@ fun ChatScreen(
             ChatDrawer(
                 userName = settings.userName,
                 // Read again each time the list opens or closes, and after a delete.
-                chats = remember(drawer.targetValue, chatsVersion, count) { vm.chats() },
+                chats = remember(drawer.targetValue, chatsVersion, count, chatQuery) { vm.chats(chatQuery) },
+                query = chatQuery,
+                onQuery = { chatQuery = it },
+                onRenameChat = { id, title -> vm.renameChat(id, title); chatsVersion++ },
                 onNewChat = { speechOutput.stop(); vm.newChat(); scope.launch { drawer.close() } },
                 onOpenChat = { speechOutput.stop(); vm.openChat(it); scope.launch { drawer.close() } },
                 onDeleteChat = { vm.deleteChat(it); chatsVersion++ },
@@ -274,6 +283,9 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(vm.messages, key = { it.id }) { MessageItem(it) }
+                if (partial.isNotEmpty()) {
+                    item(key = "partial") { Text(partial, style = MaterialTheme.typography.bodyLarge) }
+                }
             }
         }
 

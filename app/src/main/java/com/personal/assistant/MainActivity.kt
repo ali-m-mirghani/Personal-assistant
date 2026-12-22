@@ -14,6 +14,9 @@ import com.personal.assistant.features.Features
 import com.personal.assistant.notify.NotificationFormatter
 import android.content.Context
 import android.os.Bundle
+import android.view.WindowManager
+import com.personal.assistant.ui.AppLock
+import com.personal.assistant.ui.LockScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -62,6 +65,30 @@ import com.personal.assistant.voice.SpeechOutput
 
 open class MainActivity : ComponentActivity() {
 
+    /** Grows when a running activity gets a new intent (widget, quick settings button). */
+    private var intentVersion by mutableStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intentVersion++
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_INTENT, intentVersion)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLock.returned()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AppLock.left()
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleContext.wrap(newBase, SettingsStore.readUiLanguage(newBase)))
     }
@@ -74,6 +101,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        intentVersion = savedInstanceState?.getInt(KEY_INTENT) ?: 0
         setContent {
             AnvoTheme {
                 val bg = MaterialTheme.colorScheme.background
@@ -148,7 +176,8 @@ open class MainActivity : ComponentActivity() {
                                 HttpsTransport(), keys, Watches(applicationContext.filesDir),
                                 reschedule = { scheduleWatches(applicationContext) }
                             ),
-                            ChatTitler(models.engine)::title
+                            ChatTitler(models.engine)::title,
+                            models.backend.partial
                         )
                     )
                     // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory. First run starts on the assistant setup
@@ -160,8 +189,12 @@ open class MainActivity : ComponentActivity() {
                         )
                     }
                     // The home screen widget. Only fixed flags are read: other apps can start the assist activity.
-                    LaunchedEffect(Unit) {
-                        if (savedInstanceState == null) {
+                    // Nothing an intent asks for happens before the app lock is passed.
+                    val locked = settings.lockMode == 1 && !AppLock.unlocked && AppLock.possible(applicationContext)
+                    var handled by rememberSaveable { mutableStateOf(-1) }
+                    LaunchedEffect(locked, intentVersion) {
+                        if (!locked && handled != intentVersion) {
+                            handled = intentVersion
                             if (intent.action == Intent.ACTION_SEND) {
                                 intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let {
                                     screen = SCREEN_CHAT
@@ -176,6 +209,11 @@ open class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    SideEffect {
+                        // Keeps a locked app's content out of screenshots and the recent apps list.
+                        if (settings.lockMode != 0) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
                     when (screen) {
                         SCREEN_SETUP -> AssistantSetupScreen(
                             isFirstRun = !settings.onboardingDone,
@@ -188,10 +226,16 @@ open class MainActivity : ComponentActivity() {
                             onOpenAssistantSetup = { screen = SCREEN_SETUP },
                             models = models,
                             onOpenDiagnostics = { screen = SCREEN_DIAGNOSTICS },
-                            log = log
+                            log = log,
+                            onRestored = { vm.reloadChats() }
                         )
                         SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
-                        SCREEN_MEMORY -> MemoryScreen(onBack = { screen = SCREEN_CHAT })
+                        SCREEN_MEMORY ->
+                            if (settings.lockMode == 2 && !AppLock.unlocked && AppLock.possible(applicationContext)) {
+                                LockScreen(onBack = { screen = SCREEN_CHAT })
+                            } else {
+                                MemoryScreen(onBack = { screen = SCREEN_CHAT })
+                            }
                         else -> ChatScreen(
                             vm = vm,
                             settings = settings,
@@ -201,6 +245,8 @@ open class MainActivity : ComponentActivity() {
                             onOpenMemory = { screen = SCREEN_MEMORY }
                         )
                     }
+                    // Drawn over the screens, so a pending file picker keeps its result.
+                    if (locked) LockScreen()
                 }
             }
         }
@@ -212,5 +258,6 @@ open class MainActivity : ComponentActivity() {
         const val SCREEN_SETUP = 2
         const val SCREEN_DIAGNOSTICS = 3
         const val SCREEN_MEMORY = 4
+        const val KEY_INTENT = "intent_version"
     }
 }

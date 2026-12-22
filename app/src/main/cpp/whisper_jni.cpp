@@ -48,7 +48,7 @@ JNIEXPORT void JNICALL Java_com_personal_assistant_local_WhisperBridge_nativeCan
 }
 
 JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_WhisperBridge_nativeTranscribe(
-        JNIEnv* env, jobject, jbyteArray jpath, jfloatArray jpcm, jbyteArray jlang, jint threads) {
+        JNIEnv* env, jobject, jbyteArray jpath, jfloatArray jpcm, jbyteArray jlang, jint threads, jboolean fast) {
     try {
         const std::string path = to_string(env, jpath);
         const std::string lang = to_string(env, jlang);
@@ -70,6 +70,11 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_WhisperBridge_nat
 
         whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
         p.n_threads = threads > 0 ? threads : 1;
+        if (fast) {
+            // Encode only about as much as was recorded (50 frames per second plus a margin) instead of 30 s.
+            const int frames = static_cast<int>(pcm.size() * 50 / WHISPER_SAMPLE_RATE) + 128;
+            p.audio_ctx = frames < 384 ? 384 : (frames > 1500 ? 1500 : frames);
+        }
         p.language = lang.c_str();
         p.translate = false;
         p.no_context = true;

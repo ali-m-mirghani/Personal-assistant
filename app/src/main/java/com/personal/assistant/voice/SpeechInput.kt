@@ -44,7 +44,7 @@ class SpeechInput(context: Context) {
         if (!models.manager.isReady(spec)) return false
         cancel()
         val w = whisper ?: WhisperRecognizer(models).also { whisper = it }
-        w.start(spec, if (language == "ar") "ar" else "en", listener)
+        w.start(spec, if (language == "ar") "ar" else "en", settings.fastSpeech, listener)
         return true
     }
 
