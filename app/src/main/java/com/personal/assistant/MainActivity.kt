@@ -7,6 +7,7 @@ import com.personal.assistant.net.Watches
 import com.personal.assistant.net.scheduleWatches
 import com.personal.assistant.net.HttpsTransport
 import com.personal.assistant.net.Online
+import com.personal.assistant.net.WebSearch
 import android.content.Intent
 import com.personal.assistant.features.AndroidCalendarSource
 import com.personal.assistant.features.AndroidPhone
@@ -19,7 +20,7 @@ import com.personal.assistant.ui.AppLock
 import com.personal.assistant.ui.LockScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -105,7 +106,7 @@ open class MainActivity : ComponentActivity() {
         setContent {
             AnvoTheme {
                 val bg = MaterialTheme.colorScheme.background
-                val dark = isSystemInDarkTheme()
+                val dark = bg.luminance() < 0.5f
                 SideEffect {
                     window.statusBarColor = bg.toArgb()
                     window.navigationBarColor = bg.toArgb()
@@ -170,7 +171,8 @@ open class MainActivity : ComponentActivity() {
                                 enabled = { keys.flag(Keys.ONLINE) },
                                 searchKey = { keys.get(Keys.SEARCH_KEY) },
                                 savedCity = { features.savedCity() },
-                                feeds = { features.feeds() }
+                                feeds = { features.feeds() },
+                                web = WebSearch(HttpsTransport(), { keys.get(it.keyId) }, keys::get, keys::set)
                             ),
                             Services(
                                 HttpsTransport(), keys, Watches(applicationContext.filesDir),

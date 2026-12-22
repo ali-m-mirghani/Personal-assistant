@@ -78,6 +78,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Section(R.string.section_appearance) { AppearanceSection() }
             Section(R.string.section_profile) {
             OutlinedTextField(
                 value = name,

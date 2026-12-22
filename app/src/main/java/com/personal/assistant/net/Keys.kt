@@ -12,6 +12,16 @@ interface Keys {
         /** Off by default: nothing goes to the internet except the model download. */
         const val ONLINE = "online_mode"
         const val SEARCH_KEY = "search_key"
+        const val EXA_KEY = "exa_key"
+        const val BRAVE_KEY = "brave_key"
+        const val SERPER_KEY = "serper_key"
+        /** A [SearchProvider] name to try first; empty means automatic. */
+        const val SEARCH_PROVIDER = "search_provider"
+        const val SEARCH_NO_FALLBACK = "search_no_fallback"
+        /** A second cloud model, used when the first one fails. */
+        const val CLOUD2_URL = "cloud2_url"
+        const val CLOUD2_KEY = "cloud2_key"
+        const val CLOUD2_NAME = "cloud2_name"
         /** Separate consent: typed text leaves the phone to a cloud model. */
         const val CLOUD = "cloud_model"
         const val CLOUD_URL = "cloud_url"

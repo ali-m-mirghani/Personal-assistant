@@ -240,15 +240,35 @@ class Services(
         return reply.text
     }
 
+    /** The first cloud model; if it fails and a second one has a key, the second. */
     private fun complete(system: String, user: String): String {
-        val base = keys.get(Keys.CLOUD_URL).trim().ifEmpty { Keys.DEFAULT_CLOUD_URL }.trimEnd('/')
+        val first = {
+            completeWith(
+                system, user, keys.get(Keys.CLOUD_URL).trim().ifEmpty { Keys.DEFAULT_CLOUD_URL },
+                keys.get(Keys.CLOUD_KEY), keys.get(Keys.CLOUD_NAME).trim().ifEmpty { Keys.DEFAULT_CLOUD_NAME }
+            )
+        }
+        val url = keys.get(Keys.CLOUD2_URL).trim()
+        val key = keys.get(Keys.CLOUD2_KEY)
+        val name = keys.get(Keys.CLOUD2_NAME).trim()
+        if (url.isEmpty() || key.isBlank() || name.isEmpty()) return first()
+        return try {
+            first()
+        } catch (e: IOException) {
+            completeWith(system, user, url, key, name)
+        } catch (e: RuntimeException) {
+            completeWith(system, user, url, key, name)
+        }
+    }
+
+    private fun completeWith(system: String, user: String, url: String, key: String, model: String): String {
         val body = MiniJson.stringify(
             mapOf(
-                "model" to keys.get(Keys.CLOUD_NAME).trim().ifEmpty { Keys.DEFAULT_CLOUD_NAME },
+                "model" to model,
                 "messages" to listOf(mapOf("role" to "system", "content" to system), mapOf("role" to "user", "content" to user))
             )
         )
-        val answer = json(transport.fetch("$base/chat/completions", body, keys.get(Keys.CLOUD_KEY).trim()))
+        val answer = json(transport.fetch("${url.trimEnd('/')}/chat/completions", body, key.trim()))
         return map(map(list(answer["choices"]).firstOrNull())["message"])["content"] as String
     }
 

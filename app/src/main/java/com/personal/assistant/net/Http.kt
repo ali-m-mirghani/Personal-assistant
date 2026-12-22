@@ -50,7 +50,7 @@ class HttpsTransport : Transport {
                 val code = conn.responseCode
                 val location = conn.getHeaderField("Location")
                 // A redirect is followed only when no secret header would travel with it.
-                if (code in listOf(301, 302, 303, 307, 308) && location != null && headers.keys.none { it.equals("Authorization", true) }) {
+                if (code in listOf(301, 302, 303, 307, 308) && location != null && headers.keys.none { it.lowercase() in SECRET_HEADERS }) {
                     target = URL(URL(target), location).toString()
                     if (code <= 303) {
                         verb = "GET"
@@ -83,5 +83,6 @@ class HttpsTransport : Transport {
 
     private companion object {
         const val MAX_BYTES = 2 * 1024 * 1024
+        val SECRET_HEADERS = setOf("authorization", "x-api-key", "x-subscription-token")
     }
 }

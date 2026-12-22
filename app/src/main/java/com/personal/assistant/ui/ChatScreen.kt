@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -280,7 +281,7 @@ fun ChatScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(Appearance.look.spacing.dp)
             ) {
                 items(vm.messages, key = { it.id }) { MessageItem(it) }
                 if (partial.isNotEmpty()) {
@@ -444,6 +445,9 @@ private fun MessageItem(message: ChatMessage) {
     val baseContext = LocalContext.current
     val context = remember(baseContext, message.lang) { LocaleContext.forLanguage(baseContext, message.lang) }
     val colors = MaterialTheme.colorScheme
+    val look = Appearance.look
+    val bubble = if (!look.userBubble) Color.Transparent
+    else Look.color(look.bubble)?.let { Color(it) } ?: colors.surfaceVariant
     val text = message.body.resolve(context)
     when {
         message.body is MessageBody.Notice -> Text(
@@ -456,8 +460,10 @@ private fun MessageItem(message: ChatMessage) {
 
         message.fromUser -> Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = colors.surfaceVariant,
+                shape = RoundedCornerShape(look.corner.dp),
+                color = bubble,
+                contentColor = if (bubble == Color.Transparent || look.bubble.isEmpty()) colors.onSurface
+                else if (bubble.luminance() > 0.4f) Color.Black else Color.White,
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
                 SelectionContainer {
@@ -477,8 +483,12 @@ private fun MessageItem(message: ChatMessage) {
                     text = text,
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = FontFamily.Serif,
-                        lineHeight = 26.sp,
+                        fontFamily = when (look.responseFont) {
+                            1 -> family(look.font)
+                            2 -> FontFamily.Monospace
+                            else -> FontFamily.Serif
+                        },
+                        lineHeight = (26 * look.linePercent / 100f).sp,
                         textDirection = TextDirection.Content
                     )
                 )

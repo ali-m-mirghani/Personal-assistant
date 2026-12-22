@@ -27,7 +27,9 @@ class Online(
     private val enabled: () -> Boolean,
     private val searchKey: () -> String,
     private val savedCity: () -> City?,
-    private val feeds: () -> List<String>
+    private val feeds: () -> List<String>,
+    /** All search services with their settings; without it only Tavily with [searchKey] is used. */
+    private val web: WebSearch = WebSearch(transport, { if (it == SearchProvider.TAVILY) searchKey() else "" })
 ) {
     fun parse(text: String): OnlineRequest? {
         val t = westernDigits(text).trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
@@ -60,9 +62,9 @@ class Online(
         return try {
             when (request) {
                 is OnlineRequest.Search -> webSearch(request)
-                is OnlineRequest.Wiki -> wikipedia(request)
+                is OnlineRequest.Wiki -> orElse({ wikipedia(request) }) { webSearch(OnlineRequest.Search(request.query, ar)) }
                 is OnlineRequest.Weather -> weatherReport(request)
-                is OnlineRequest.Money -> exchange(request)
+                is OnlineRequest.Money -> orElse({ exchange(request) }) { exchangeBackup(request) }
                 is OnlineRequest.News -> headlines(request)
             }
         } catch (e: HttpStatusException) {
@@ -75,21 +77,34 @@ class Online(
         }
     }
 
+    /** The second source answers when the first fails; with no usable second one, the first failure is reported. */
+    private fun orElse(first: () -> String, second: () -> String): String = try {
+        first()
+    } catch (e: Exception) {
+        try {
+            second()
+        } catch (other: Exception) {
+            throw e
+        }
+    }
+
     private fun map(value: Any?) = value as? Map<*, *> ?: emptyMap<Any?, Any?>()
     private fun list(value: Any?) = value as? List<*> ?: emptyList<Any?>()
     private fun json(text: String) = map(MiniJson.parse(text))
 
     private fun webSearch(r: OnlineRequest.Search): String {
-        val key = searchKey().trim()
-        if (key.isEmpty()) {
-            return if (r.arabic) "أضف مفتاح Tavily المجاني في الإعدادات أولاً." else "Add your free Tavily key in Settings first."
+        val found = web.search(r.query) ?: return if (r.arabic) {
+            "أضف مفتاح بحث مجاني (Tavily أو Exa أو Brave أو Serper) في الإعدادات أولاً."
+        } else {
+            "Add a free search key (Tavily, Exa, Brave or Serper) in Settings first."
         }
-        val body = MiniJson.stringify(mapOf("query" to r.query, "max_results" to 5L))
-        val results = list(json(transport.fetch("https://api.tavily.com/search", body, key))["results"]).map { map(it) }
-        if (results.isEmpty()) return if (r.arabic) "لا نتائج." else "No results."
-        return results.joinToString("\n\n") {
-            "${it["title"]}\n${(it["content"] as? String).orEmpty().take(200)}\n${it["url"]}"
-        }
+        val skipped = found.failed.joinToString("، ") { it.title }
+        // Named only when it is worth knowing: a service other than the usual one answered.
+        val note = if (skipped.isEmpty() && found.provider == SearchProvider.TAVILY) "" else
+            (if (r.arabic) "المصدر: " else "Source: ") + found.provider.title +
+                if (skipped.isEmpty()) "" else if (r.arabic) " (تعذّر: $skipped)" else " (failed: $skipped)"
+        if (found.hits.isEmpty()) return (if (r.arabic) "لا نتائج." else "No results.") + if (note.isEmpty()) "" else "\n" + note
+        return found.hits.joinToString("\n\n") { "${it.title}\n${it.snippet.take(200)}\n${it.url}" } + if (note.isEmpty()) "" else "\n\n" + note
     }
 
     private fun wikipedia(r: OnlineRequest.Wiki): String {
@@ -123,6 +138,10 @@ class Online(
             lat = (place["latitude"] as Number).toDouble()
             lng = (place["longitude"] as Number).toDouble()
         }
+        return orElse({ openMeteo(name, lat, lng, r.arabic) }) { wttr(name, lat, lng, r.arabic) }
+    }
+
+    private fun openMeteo(name: String, lat: Double, lng: Double, arabic: Boolean): String {
         val data = json(
             transport.fetch(
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&timezone=auto&forecast_days=1" +
@@ -133,16 +152,29 @@ class Online(
         val now = map(data["current"])
         val day = map(data["daily"])
         fun n(v: Any?) = (v as? Number)?.let { number(it.toDouble()) } ?: "—"
-        val sky = sky((now["weather_code"] as? Number)?.toInt() ?: -1, r.arabic)
+        val sky = sky((now["weather_code"] as? Number)?.toInt() ?: -1, arabic)
         val max = n(list(day["temperature_2m_max"]).firstOrNull())
         val min = n(list(day["temperature_2m_min"]).firstOrNull())
-        return if (r.arabic) {
+        return if (arabic) {
             "$name: ${n(now["temperature_2m"])}° ($sky)، المحسوسة ${n(now["apparent_temperature"])}°\n" +
                 "العظمى $max° والصغرى $min°، الرياح ${n(now["wind_speed_10m"])} كم/س\nالمصدر: Open-Meteo"
         } else {
             "$name: ${n(now["temperature_2m"])}° ($sky), feels like ${n(now["apparent_temperature"])}°\n" +
                 "High $max°, low $min°, wind ${n(now["wind_speed_10m"])} km/h\nSource: Open-Meteo"
         }
+    }
+
+    private fun wttr(name: String, lat: Double, lng: Double, arabic: Boolean): String {
+        val data = json(transport.fetch("https://wttr.in/$lat,$lng?format=j1"))
+        val now = map(list(data["current_condition"]).first())
+        val day = map(list(data["weather"]).first())
+        val t = now["temp_C"] as String
+        val feels = now["FeelsLikeC"] as String
+        val wind = now["windspeedKmph"] as String
+        val max = day["maxtempC"] as String
+        val min = day["mintempC"] as String
+        return if (arabic) "$name: $t°، المحسوسة $feels°\nالعظمى $max° والصغرى $min°، الرياح $wind كم/س\nالمصدر: wttr.in"
+        else "$name: $t°, feels like $feels°\nHigh $max°, low $min°, wind $wind km/h\nSource: wttr.in"
     }
 
     private fun sky(code: Int, ar: Boolean): String {
@@ -165,6 +197,15 @@ class Online(
         val date = data["date"] as? String ?: ""
         return if (r.arabic) "$line\nسعر رسمي متوسط بتاريخ $date، وقد يختلف عن سعر السوق.\nالمصدر: Frankfurter"
         else "$line\nOfficial mid rate of $date; the street rate may differ.\nSource: Frankfurter"
+    }
+
+    private fun exchangeBackup(r: OnlineRequest.Money): String {
+        val data = json(transport.fetch("https://open.er-api.com/v6/latest/${r.from}"))
+        val rate = (map(data["rates"])[r.to] as Number).toDouble()
+        val line = "${number(r.amount)} ${r.from} = ${number(r.amount * rate)} ${r.to}"
+        val date = (data["time_last_update_utc"] as? String).orEmpty().take(16)
+        return if (r.arabic) "$line\nسعر تقريبي بتاريخ $date، وقد يختلف عن سعر السوق.\nRates By Exchange Rate API https://www.exchangerate-api.com"
+        else "$line\nIndicative rate of $date; the street rate may differ.\nRates By Exchange Rate API https://www.exchangerate-api.com"
     }
 
     private fun headlines(r: OnlineRequest.News): String {

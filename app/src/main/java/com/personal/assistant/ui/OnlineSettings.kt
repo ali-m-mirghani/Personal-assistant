@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.net.AndroidKeys
 import com.personal.assistant.net.Keys
+import com.personal.assistant.net.SearchProvider
 
 /** The content of the "Online" card: the two consents, then one foldable group per service. */
 @Composable
@@ -33,12 +35,16 @@ fun OnlineSettings() {
     Consent(keys, Keys.ONLINE, R.string.setting_online)
     Text(stringResource(R.string.setting_online_hint), style = MaterialTheme.typography.bodySmall)
 
-    Group(R.string.setting_search_key) { KeyField(keys, Keys.SEARCH_KEY, R.string.setting_search_key, secret = true) }
+    Group(R.string.setting_search_key) { SearchSettings(keys) }
     Group(R.string.menu_cloud) {
         Consent(keys, Keys.CLOUD, R.string.setting_cloud)
         KeyField(keys, Keys.CLOUD_URL, R.string.setting_cloud_url, hint = Keys.DEFAULT_CLOUD_URL)
         KeyField(keys, Keys.CLOUD_KEY, R.string.setting_cloud_key, secret = true)
         KeyField(keys, Keys.CLOUD_NAME, R.string.setting_cloud_name, hint = Keys.DEFAULT_CLOUD_NAME)
+        Text(stringResource(R.string.cloud_backup), style = MaterialTheme.typography.bodySmall)
+        KeyField(keys, Keys.CLOUD2_URL, R.string.setting_cloud_url)
+        KeyField(keys, Keys.CLOUD2_KEY, R.string.setting_cloud_key, secret = true)
+        KeyField(keys, Keys.CLOUD2_NAME, R.string.setting_cloud_name)
     }
     Service("Google") {
         KeyField(keys, Keys.GOOGLE_URL, R.string.setting_script_url, secret = true)
@@ -67,6 +73,30 @@ fun OnlineSettings() {
 }
 
 @Composable
+private fun SearchSettings(keys: Keys) {
+    var chosen by remember { mutableStateOf(keys.get(Keys.SEARCH_PROVIDER)) }
+    Text(stringResource(R.string.search_use), style = MaterialTheme.typography.bodySmall)
+    (listOf("" to stringResource(R.string.search_auto)) + SearchProvider.entries.map { it.name to it.title }).forEach { (id, title) ->
+        val pick = { chosen = id; keys.set(Keys.SEARCH_PROVIDER, id) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable(onClick = pick)) {
+            RadioButton(selected = chosen == id, onClick = pick)
+            Text(title)
+        }
+    }
+    if (chosen.isNotEmpty()) {
+        var fallback by remember { mutableStateOf(!keys.flag(Keys.SEARCH_NO_FALLBACK)) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.search_fallback), modifier = Modifier.weight(1f))
+            Switch(checked = fallback, onCheckedChange = { fallback = it; keys.flag(Keys.SEARCH_NO_FALLBACK, !it) })
+        }
+    }
+    SearchProvider.entries.forEach { p ->
+        KeyField(keys, p.keyId, R.string.setting_token, secret = true, name = p.title)
+    }
+    Text(stringResource(R.string.search_free_hint), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
 private fun Group(title: Int, content: @Composable () -> Unit) = Service(stringResource(title), content)
 
 @Composable
@@ -90,12 +120,12 @@ private fun Consent(keys: Keys, id: String, label: Int) {
 }
 
 @Composable
-private fun KeyField(keys: Keys, id: String, label: Int, secret: Boolean = false, hint: String = "") {
+private fun KeyField(keys: Keys, id: String, label: Int, secret: Boolean = false, hint: String = "", name: String = "") {
     var value by remember { mutableStateOf(keys.get(id)) }
     OutlinedTextField(
         value = value,
         onValueChange = { value = it; keys.set(id, it) },
-        label = { Text(stringResource(label)) },
+        label = { Text(if (name.isEmpty()) stringResource(label) else "$name · " + stringResource(label)) },
         placeholder = { if (hint.isNotEmpty()) Text(hint) },
         singleLine = true,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
