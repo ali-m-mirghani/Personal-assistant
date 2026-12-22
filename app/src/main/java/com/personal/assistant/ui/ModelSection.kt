@@ -108,7 +108,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                 )
                 is ModelState.Verifying -> if (st.spec == spec) Text(stringResource(R.string.model_verifying))
                 is ModelState.Failed -> if (st.spec == spec) Text(
-                    errorText(st.error, st.detail),
+                    modelErrorText(st.error, st.detail),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -134,7 +134,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                     OutlinedButton(onClick = { models.manager.discard(spec) }) { Text(stringResource(R.string.model_cancel)) }
                 } else {
                     if (fileState == FileState.NONE || fileState == FileState.PARTIAL) {
-                        Button(onClick = download) {
+                        Button(onClick = download, enabled = state !is ModelState.Downloading && state !is ModelState.Verifying) {
                             Text(stringResource(if (fileState == FileState.PARTIAL) R.string.model_resume else R.string.model_download))
                         }
                     }
@@ -150,6 +150,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
             if (!busyHere && (fileState == FileState.NONE || fileState == FileState.PARTIAL)) {
                 OutlinedButton(
                     onClick = { picker.launch(arrayOf("*/*")) },
+                    enabled = state !is ModelState.Downloading && state !is ModelState.Verifying,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.model_import)) }
             }
@@ -165,7 +166,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
 }
 
 @Composable
-private fun errorText(error: ManagerError, detail: String): String = when (error) {
+internal fun modelErrorText(error: ManagerError, detail: String): String = when (error) {
     ManagerError.OFFLINE -> stringResource(R.string.model_err_offline)
     ManagerError.NEED_WIFI -> stringResource(R.string.model_err_need_wifi)
     ManagerError.NO_SPACE -> stringResource(R.string.model_err_no_space)

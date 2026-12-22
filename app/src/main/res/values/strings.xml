@@ -282,4 +282,12 @@
     <string name="setting_page">Page id</string>
     <string name="setting_script_url">Script link (/exec)</string>
     <string name="setting_secret">Secret</string>
+    <string name="speech_section">Speech recognition</string>
+    <string name="speech_hint">Whisper works without internet. Download a model once, then select it. The accuracy on your voice is not measured yet: compare before deleting anything.</string>
+    <string name="speech_system">System recognizer (default)</string>
+    <string name="speech_recommended">Recommended for this phone</string>
+    <string name="speech_heavy">May be too heavy for this phone.</string>
+    <string name="speech_delete">Delete</string>
+    <string name="speech_processing">Converting speech to text… tap the microphone to cancel</string>
+    <string name="notice_stt_low_memory">Not enough free memory for this speech model. Close other apps or choose a smaller model.</string>
 </resources>

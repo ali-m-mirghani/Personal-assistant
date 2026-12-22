@@ -49,6 +49,11 @@ class SettingsStore(context: Context) : FlowSettings {
         get() = secure.getBoolean("direct_call", false)
         set(v) = secure.edit().putBoolean("direct_call", v).apply()
 
+    /** File name of the chosen Whisper model; empty means the system recognizer. */
+    var speechModel: String
+        get() = secure.getString("speech_model", "") ?: ""
+        set(v) = secure.edit().putString("speech_model", v).apply()
+
     var modelEnabled: Boolean
         get() = secure.getBoolean("model_enabled", true)
         set(v) = secure.edit().putBoolean("model_enabled", v).apply()

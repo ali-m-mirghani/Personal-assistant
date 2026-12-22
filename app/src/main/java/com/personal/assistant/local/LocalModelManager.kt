@@ -102,6 +102,7 @@ class LocalModelManager(
 
     /** Stops a running download or import and throws the partial file away. */
     fun discard(spec: ModelSpec) {
+        if (busy && !isCurrent(spec)) return
         discarding = true
         cancelled = true
         if (!busy) {
@@ -113,12 +114,25 @@ class LocalModelManager(
 
     /** Removes the model and any partial file. The caller unloads the model first. */
     fun delete(spec: ModelSpec) {
-        discarding = true
-        cancelled = true
+        // Deleting one model must not stop the download of another.
+        val current = isCurrent(spec)
+        if (current) {
+            discarding = true
+            cancelled = true
+        }
         ModelFiles.deleteWithMarker(fileFor(spec))
         partFor(spec).delete()
-        _state.value = ModelState.Idle
+        if (current) _state.value = ModelState.Idle
         bump()
+    }
+
+    /** True when the state shown now belongs to [spec]. */
+    private fun isCurrent(spec: ModelSpec): Boolean = when (val s = _state.value) {
+        is ModelState.Downloading -> s.spec == spec
+        is ModelState.Paused -> s.spec == spec
+        is ModelState.Verifying -> s.spec == spec
+        is ModelState.Failed -> s.spec == spec
+        ModelState.Idle -> false
     }
 
     fun clearError() {

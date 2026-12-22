@@ -151,6 +151,7 @@ fun SettingsScreen(
             OptionRow(tier == "L", R.string.tier_l) { tier = "L"; settings.memoryTier = "L" }
 
             ModelSection(settings, models, onOpenDiagnostics)
+            SpeechModelSection(settings, models)
             }
         }
     }

@@ -24,7 +24,7 @@ data class ModelSpec(
      */
     val usable: Boolean
         get() = role != "none" && url.startsWith("https://") && SAFE_FILE.matches(file) &&
-            file.endsWith(".gguf") && sizeBytes > 0 && SHA256.matches(sha256)
+            (file.endsWith(".gguf") || (role == "stt" && file.endsWith(".bin"))) && sizeBytes > 0 && SHA256.matches(sha256)
 
     val sizeMb: Long get() = MemoryPolicy.fileMb(sizeBytes)
 

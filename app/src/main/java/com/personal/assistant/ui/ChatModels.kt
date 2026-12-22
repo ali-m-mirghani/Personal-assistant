@@ -8,7 +8,7 @@ import com.personal.assistant.ai.ModelIssue
 import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 
-enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING }
+enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING, STT_LOW_MEMORY }
 
 /** Assistant messages are stored as kinds, not text, so they follow the interface language. */
 sealed interface MessageBody {

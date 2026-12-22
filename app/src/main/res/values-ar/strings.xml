@@ -282,4 +282,12 @@
     <string name="setting_page">معرّف الصفحة</string>
     <string name="setting_script_url">رابط السكربت (/exec)</string>
     <string name="setting_secret">كلمة السر</string>
+    <string name="speech_section">التعرف على الكلام</string>
+    <string name="speech_hint">يعمل ويسبر دون إنترنت. نزّل نموذجاً مرة واحدة ثم اختره. دقته على صوتك لم تُقَس بعد، فقارن قبل حذف أي نموذج.</string>
+    <string name="speech_system">تعرف النظام (الافتراضي)</string>
+    <string name="speech_recommended">المقترح لهذا الهاتف</string>
+    <string name="speech_heavy">قد يكون ثقيلاً على هذا الهاتف.</string>
+    <string name="speech_delete">حذف</string>
+    <string name="speech_processing">جارٍ تحويل الكلام إلى نص… اضغط الميكروفون للإلغاء</string>
+    <string name="notice_stt_low_memory">الذاكرة الحرة لا تكفي لنموذج الكلام هذا. أغلق تطبيقات أخرى أو اختر نموذجاً أصغر.</string>
 </resources>

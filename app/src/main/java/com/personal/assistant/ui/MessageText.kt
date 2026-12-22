@@ -39,6 +39,7 @@ fun MessageBody.resolve(context: Context): String = when (this) {
             NoticeKind.STT_ERROR -> context.getString(R.string.notice_stt_error)
             NoticeKind.STT_MISSING -> context.getString(R.string.notice_stt_missing, name)
             NoticeKind.STT_NOT_LOCAL -> context.getString(R.string.notice_stt_not_local)
+            NoticeKind.STT_LOW_MEMORY -> context.getString(R.string.notice_stt_low_memory)
             NoticeKind.TTS_MISSING -> context.getString(R.string.notice_tts_missing, name)
         }
     }

@@ -79,3 +79,6 @@
 - AppShortcut.kt، ReminderRules.kt، AnvoWidget.kt وموارده، Phase10RulesTest.kt
 
 - notify/Notifications.kt، AnvoNotificationListener.kt، NotificationsTest.kt. المؤجل للمرحلة 11: whisper.cpp
+
+## المرحلة 12 (ويسبر)
+الشيفرة مكتوبة (2026-12-22)، بانتظار CI وتجربة الهاتف. التفاصيل في HANDOFF.md.

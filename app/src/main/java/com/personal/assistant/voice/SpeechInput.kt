@@ -7,8 +7,12 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.personal.assistant.data.SettingsStore
+import com.personal.assistant.local.LocalModels
+import com.personal.assistant.local.NativeLlama
+import com.personal.assistant.local.WhisperCatalog
 
-enum class SpeechError { RECOGNIZER_MISSING, LANGUAGE_UNAVAILABLE, NO_SPEECH, PERMISSION, GENERIC }
+enum class SpeechError { RECOGNIZER_MISSING, LANGUAGE_UNAVAILABLE, NO_SPEECH, PERMISSION, LOW_MEMORY, GENERIC }
 
 interface SpeechListener {
     fun onPartial(text: String)
@@ -16,16 +20,37 @@ interface SpeechListener {
     fun onError(error: SpeechError)
     /** Called when only a recognizer that may use the network is available. */
     fun onNotLocal()
+
+    /** Recording ended and the text is being worked out (Whisper only). */
+    fun onProcessing() {}
+
+    /** The user gave up while the text was being worked out. */
+    fun onCancelled() {}
 }
 
-/** Speech to text. Prefers the on-device recognizer. Call every method on the main thread. */
+/** Speech to text. Uses Whisper when the user chose a downloaded model, else the on-device recognizer. Call every method on the main thread. */
 class SpeechInput(context: Context) {
     private val app = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
     private var cancelled = false
+    private val settings by lazy { SettingsStore(app) }
+    private var whisper: WhisperRecognizer? = null
+
+    /** Starts Whisper when a chosen model is ready. False means: use the system recognizer. */
+    private fun startWhisper(language: String, listener: SpeechListener): Boolean {
+        val spec = WhisperCatalog.byFile(settings.speechModel) ?: return false
+        if (NativeLlama.availability() != null) return false
+        val models = LocalModels.get(app, settings)
+        if (!models.manager.isReady(spec)) return false
+        cancel()
+        val w = whisper ?: WhisperRecognizer(models).also { whisper = it }
+        w.start(spec, if (language == "ar") "ar" else "en", listener)
+        return true
+    }
 
     fun start(language: String, listener: SpeechListener) {
         try {
+            if (startWhisper(language, listener)) return
             startRecognizer(language, listener)
         } catch (e: RuntimeException) { // some vendors' recognizers throw instead of reporting an error
             release()
@@ -80,12 +105,14 @@ class SpeechInput(context: Context) {
 
     /** Ends listening and delivers what was heard so far. */
     fun stop() {
-        recognizer?.stopListening()
+        val w = whisper
+        if (w != null && w.active) w.stop() else recognizer?.stopListening()
     }
 
     /** Drops the session without a result. */
     fun cancel() {
         cancelled = true
+        whisper?.cancel()
         release()
     }
 

@@ -44,7 +44,9 @@ class DownloadService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, texts.getString(R.string.channel_download), NotificationManager.IMPORTANCE_LOW)
         )
-        val target = (models.manager.state.value as? ModelState.Downloading)?.spec ?: spec ?: models.specInUse()
+        val target = (models.manager.state.value as? ModelState.Downloading)?.spec ?: spec
+            ?: intent?.getStringExtra(EXTRA_FILE)?.let { WhisperCatalog.byFile(it) }
+            ?: models.specInUse()
         spec = target
         // Android requires the notification right away, whatever the action.
         show(build(texts.getString(R.string.channel_download), null, 0, emptyList()))
@@ -109,7 +111,7 @@ class DownloadService : Service() {
 
     private fun action(name: String, label: Int): Notification.Action {
         val pending = PendingIntent.getForegroundService(
-            this, name.hashCode(), Intent(this, DownloadService::class.java).setAction(name),
+            this, name.hashCode(), Intent(this, DownloadService::class.java).setAction(name).putExtra(EXTRA_FILE, spec?.file),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Action.Builder(null, texts.getString(label), pending).build()
@@ -152,6 +154,7 @@ class DownloadService : Service() {
     companion object {
         private const val CHANNEL = "download"
         private const val ID = 41
+        private const val EXTRA_FILE = "file"
         private const val ACTION_PAUSE = "com.personal.assistant.download.PAUSE"
         private const val ACTION_RESUME = "com.personal.assistant.download.RESUME"
         private const val ACTION_CANCEL = "com.personal.assistant.download.CANCEL"

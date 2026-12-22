@@ -87,6 +87,7 @@ fun ChatScreen(
     val inputState = rememberSaveable { mutableStateOf("") }
     var voiceLang by rememberSaveable { mutableStateOf(uiLang) }
     var listening by remember { mutableStateOf(false) }
+    var processing by remember { mutableStateOf(false) }
     var speak by remember { mutableStateOf(settings.speakReplies) }
     val listState = rememberLazyListState()
     val count = vm.messages.size
@@ -126,6 +127,14 @@ fun ChatScreen(
                 listening = false
             }
 
+            override fun onProcessing() {
+                processing = true
+            }
+
+            override fun onCancelled() {
+                listening = false
+            }
+
             override fun onError(error: SpeechError) {
                 listening = false
                 when (error) {
@@ -134,6 +143,7 @@ fun ChatScreen(
                     SpeechError.RECOGNIZER_MISSING,
                     SpeechError.LANGUAGE_UNAVAILABLE -> vm.addNotice(NoticeKind.STT_MISSING, voiceLang)
                     SpeechError.GENERIC -> vm.addNotice(NoticeKind.STT_ERROR)
+                    SpeechError.LOW_MEMORY -> vm.addNotice(NoticeKind.STT_LOW_MEMORY)
                 }
             }
 
@@ -146,6 +156,7 @@ fun ChatScreen(
     val startListening: () -> Unit = {
         speechOutput.stop()
         listening = true
+        processing = false
         speechInput.start(voiceLang, listener)
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -286,6 +297,14 @@ fun ChatScreen(
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Column(modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
+                if (listening && processing) {
+                    Text(
+                        text = stringResource(R.string.speech_processing),
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary
+                    )
+                }
                 if (vm.searchMode) {
                     Text(
                         text = stringResource(R.string.search_mode_on),

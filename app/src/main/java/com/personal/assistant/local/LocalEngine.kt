@@ -135,6 +135,13 @@ class LocalEngine(
         }
     }
 
+    /** Frees the model (after a running answer finishes) and keeps it unloaded while [block] runs. */
+    suspend fun <T> withModelUnloaded(block: suspend () -> T): T = lock.withLock {
+        idleJob?.cancel()
+        unloadLocked()
+        block()
+    }
+
     // ------------------------------------------------------------------ on the engine thread
 
     private fun generateBlocking(spec: ModelSpec, job: EngineJob): EngineOutcome {
