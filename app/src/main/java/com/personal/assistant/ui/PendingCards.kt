@@ -55,6 +55,7 @@ fun PendingCard(
                 is PendingAction.ChooseContact -> ChooseContent(pending, onChoose, onCancel)
                 is PendingAction.ConfirmWhatsApp -> ConfirmContent(pending, onConfirm, onCancel)
                 is PendingAction.ConfirmDevice -> ConfirmDeviceContent(pending.command, onConfirm, onCancel)
+                is PendingAction.ConfirmModelCall -> ConfirmModelContent(pending, onConfirm, onCancel)
             }
         }
     }
@@ -226,3 +227,31 @@ private fun ConfirmDeviceContent(command: DeviceCommand, onConfirm: () -> Unit, 
     }
 }
 
+
+/** Generic preview of a model-chosen call: the exact tool name and arguments that will run. */
+@Composable
+private fun ConfirmModelContent(p: PendingAction.ConfirmModelCall, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(stringResource(R.string.card_model_title), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(10.dp))
+    Text(stringResource(R.string.card_model_action), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = p.call.name + "(" + p.call.args.entries.joinToString { "${it.key}=${it.value}" } + ")",
+            modifier = Modifier.padding(12.dp),
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr)
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.card_hint_model),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
+        Spacer(Modifier.padding(4.dp))
+        Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm_run)) }
+    }
+}

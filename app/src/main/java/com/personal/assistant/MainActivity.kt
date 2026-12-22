@@ -25,11 +25,13 @@ import com.personal.assistant.actions.WhatsAppModule
 import com.personal.assistant.contacts.ContactResolver
 import com.personal.assistant.assistant.AssistantSetup
 import com.personal.assistant.data.SettingsStore
+import com.personal.assistant.local.LocalModels
 import com.personal.assistant.ui.AnvoTheme
 import com.personal.assistant.ui.AssistantSetupScreen
 import com.personal.assistant.ui.ChatDeps
 import com.personal.assistant.ui.ChatScreen
 import com.personal.assistant.ui.ChatViewModel
+import com.personal.assistant.ui.DiagnosticsScreen
 import com.personal.assistant.ui.LocaleContext
 import com.personal.assistant.ui.SettingsScreen
 import com.personal.assistant.voice.SpeechInput
@@ -39,6 +41,12 @@ open class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleContext.wrap(newBase, SettingsStore.readUiLanguage(newBase)))
+    }
+
+    /** The model is big: free it when the system asks for memory (SPEC.md section 7). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        LocalModels.peek()?.onTrimMemory(level)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +72,7 @@ open class MainActivity : ComponentActivity() {
                             speechOutput.shutdown()
                         }
                     }
+                    val models = remember { LocalModels.get(applicationContext, settings) }
                     val vm: ChatViewModel = viewModel()
                     vm.attach(
                         ChatDeps(
@@ -71,10 +80,12 @@ open class MainActivity : ComponentActivity() {
                             ContactResolver(applicationContext),
                             WhatsAppModule(applicationContext),
                             DeviceActions(applicationContext),
-                            InstalledApps(applicationContext)
+                            InstalledApps(applicationContext),
+                            models.backend,
+                            models.catalog.confirmAllModelToolCalls
                         )
                     )
-                    // 0 chat, 1 settings, 2 assistant setup. First run starts on the assistant setup
+                    // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics. First run starts on the assistant setup
                     // unless Anvo already is the default assistant.
                     var screen by rememberSaveable {
                         mutableStateOf(
@@ -91,8 +102,11 @@ open class MainActivity : ComponentActivity() {
                             settings = settings,
                             onBack = { screen = SCREEN_CHAT },
                             onLanguageChanged = { recreate() },
-                            onOpenAssistantSetup = { screen = SCREEN_SETUP }
+                            onOpenAssistantSetup = { screen = SCREEN_SETUP },
+                            models = models,
+                            onOpenDiagnostics = { screen = SCREEN_DIAGNOSTICS }
                         )
+                        SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
                         else -> ChatScreen(
                             vm = vm,
                             settings = settings,
@@ -110,5 +124,6 @@ open class MainActivity : ComponentActivity() {
         const val SCREEN_CHAT = 0
         const val SCREEN_SETTINGS = 1
         const val SCREEN_SETUP = 2
+        const val SCREEN_DIAGNOSTICS = 3
     }
 }

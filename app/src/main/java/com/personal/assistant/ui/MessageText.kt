@@ -4,6 +4,7 @@ import android.content.Context
 import com.personal.assistant.R
 import com.personal.assistant.actions.DeviceKind
 import com.personal.assistant.actions.FailureReason
+import com.personal.assistant.ai.ModelIssue
 
 fun MessageBody.resolve(context: Context): String = when (this) {
     is MessageBody.Plain -> text
@@ -40,6 +41,17 @@ fun MessageBody.resolve(context: Context): String = when (this) {
     is MessageBody.AppNotFound -> context.getString(R.string.msg_app_not_found, name)
     MessageBody.InvalidTime -> context.getString(R.string.msg_invalid_time)
     MessageBody.NoModel -> context.getString(R.string.msg_no_model)
+    is MessageBody.ModelUnavailable -> context.getString(
+        when (issue) {
+            ModelIssue.NOT_DOWNLOADED -> R.string.msg_no_model
+            ModelIssue.TIER_NO_MODEL -> R.string.msg_model_tier_s
+            ModelIssue.DISABLED -> R.string.msg_model_disabled
+            ModelIssue.LOW_MEMORY -> R.string.msg_model_low_memory
+            ModelIssue.CPU_UNSUPPORTED -> R.string.msg_model_cpu
+            ModelIssue.LOAD_FAILED -> R.string.msg_model_load_failed
+            ModelIssue.MODEL_CORRUPT -> R.string.msg_model_corrupt
+        }
+    )
     MessageBody.NotUnderstood -> context.getString(R.string.msg_not_understood)
     MessageBody.BackendError -> context.getString(R.string.msg_backend_error)
 }

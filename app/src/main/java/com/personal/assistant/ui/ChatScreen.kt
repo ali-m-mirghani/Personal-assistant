@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.personal.assistant.R
+import com.personal.assistant.ai.Source
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.lang.LanguageDetector
 import com.personal.assistant.voice.SpeakResult
@@ -322,14 +323,24 @@ private fun MessageItem(message: ChatMessage) {
             }
         }
 
-        else -> Text(
-            text = text,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = FontFamily.Serif,
-                lineHeight = 26.sp,
-                textDirection = TextDirection.Content
+        else -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Text(
+                text = text,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = FontFamily.Serif,
+                    lineHeight = 26.sp,
+                    textDirection = TextDirection.Content
+                )
             )
-        )
+            message.source?.let { src ->
+                Text(
+                    text = context.getString(if (src == Source.MODEL) R.string.badge_model else R.string.badge_rule),
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+        }
     }
 }

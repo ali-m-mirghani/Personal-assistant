@@ -53,6 +53,11 @@ class SettingsStore(context: Context) : FlowSettings {
         get() = secure.getBoolean("model_enabled", true)
         set(v) = secure.edit().putBoolean("model_enabled", v).apply()
 
+    /** Download the model over mobile data too (default false: Wi-Fi or any unmetered network only). */
+    var allowMobileDownload: Boolean
+        get() = secure.getBoolean("allow_mobile_download", false)
+        set(v) = secure.edit().putBoolean("allow_mobile_download", v).apply()
+
     /** Whether replies are spoken aloud. */
     var speakReplies: Boolean
         get() = secure.getBoolean("speak_replies", true)

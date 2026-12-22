@@ -23,6 +23,7 @@ import com.personal.assistant.ai.AgentClient
 import com.personal.assistant.ai.AgentResult
 import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.LlmMessage
+import com.personal.assistant.ai.LLMBackend
 import com.personal.assistant.ai.NoModelBackend
 import com.personal.assistant.ai.Role
 import com.personal.assistant.ai.Source
@@ -40,11 +41,15 @@ class ChatDeps(
     val contacts: ContactSource,
     val whatsapp: WhatsAppLauncher,
     val device: ActionExecutor,
-    val apps: InstalledAppsSource
+    val apps: InstalledAppsSource,
+    /** The model behind the rules: LocalModels.backend in the app. */
+    val backend: LLMBackend = NoModelBackend(),
+    /** policy.confirm_all_model_tool_calls of assets/models.json. */
+    val confirmModelCalls: Boolean = true
 )
 
 class ChatViewModel : ViewModel() {
-    private val agent = AgentClient(DefaultRuleRouter, NoModelBackend())
+    private var agent = AgentClient(DefaultRuleRouter, NoModelBackend())
     private var nextId = 0L
     private val shownNotices = mutableSetOf<String>()
     private var flow: WhatsAppFlow? = null
@@ -52,6 +57,9 @@ class ChatViewModel : ViewModel() {
     /** A direct call that waits for the CALL_PHONE answer. */
     private var waitingCall: DeviceCommand.Dial? = null
     private var deps: ChatDeps? = null
+
+    /** Where the action of the current request came from; the answers that follow carry it as a badge. */
+    private var requestSource: Source? = null
 
     /** Language of the last user command ("ar" or "en"); null when it has no letters, then the interface language is used. */
     private var replyLang: String? = null
@@ -90,6 +98,7 @@ class ChatViewModel : ViewModel() {
     fun attach(d: ChatDeps) {
         if (deps != null) return
         deps = d
+        agent = AgentClient(DefaultRuleRouter, d.backend)
         flow = WhatsAppFlow(d.settings, d.contacts)
         deviceFlow = DeviceFlow(d.settings, d.contacts, d.apps, directCall = { d.settings.directCall })
     }
@@ -101,6 +110,7 @@ class ChatViewModel : ViewModel() {
         waiting = null
         waitingCall = null
         replyLang = LanguageDetector.detect(t, "").ifEmpty { null }
+        requestSource = null
         pendingLang = replyLang
         val history = messages.mapNotNull { m ->
             val plain = m.body as? MessageBody.Plain ?: return@mapNotNull null
@@ -112,6 +122,8 @@ class ChatViewModel : ViewModel() {
             try {
                 when (val result = agent.handle(t, history)) {
                     is AgentResult.ToolProposal -> handleProposal(result.call, result.source, t)
+                    is AgentResult.Reply ->
+                        messages.add(ChatMessage(nextId++, false, result.toBody(), replyLang, Source.MODEL))
                     else -> messages.add(ChatMessage(nextId++, false, result.toBody(), replyLang))
                 }
             } finally {
@@ -120,9 +132,17 @@ class ChatViewModel : ViewModel() {
         }
     }
 
-    private suspend fun handleProposal(call: ToolCall, source: Source, userText: String) {
+    /** Calls that show a preview of their own; every other model call gets the generic preview first. */
+    private val ownPreview = setOf("send_whatsapp_message", "make_call", "set_alarm", "set_timer", "create_calendar_event")
+
+    private suspend fun handleProposal(call: ToolCall, source: Source, userText: String, confirmed: Boolean = false) {
+        requestSource = source
         val f = flow
         val df = deviceFlow
+        if (source == Source.MODEL && !confirmed && deps?.confirmModelCalls != false && call.name !in ownPreview) {
+            pending = PendingAction.ConfirmModelCall(call, userText)
+            return
+        }
         when {
             f != null && call.name == "send_whatsapp_message" ->
                 runSend(f, f.requestFrom(call, source == Source.RULE, userText))
@@ -287,6 +307,17 @@ class ChatViewModel : ViewModel() {
                 pending = null
                 executeCommand(p.command)
             }
+            is PendingAction.ConfirmModelCall -> {
+                pending = null
+                busy = true
+                viewModelScope.launch {
+                    try {
+                        handleProposal(p.call, Source.MODEL, p.userText, confirmed = true)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
             else -> Unit
         }
     }
@@ -306,8 +337,8 @@ class ChatViewModel : ViewModel() {
         if (shownNotices.add("$kind:$lang")) addNotice(kind, lang)
     }
 
-    private fun addAssistant(body: MessageBody) {
-        messages.add(ChatMessage(nextId++, false, body, replyLang))
+    private fun addAssistant(body: MessageBody, source: Source? = null) {
+        messages.add(ChatMessage(nextId++, false, body, replyLang, source ?: requestSource))
     }
 
     private fun AgentResult.toBody(): MessageBody = when (this) {
@@ -315,6 +346,7 @@ class ChatViewModel : ViewModel() {
         is AgentResult.ToolProposal ->
             MessageBody.ToolProposed("${call.name}(${call.args.entries.joinToString { "${it.key}=${it.value}" }})")
         AgentResult.NoModel -> MessageBody.NoModel
+        is AgentResult.ModelUnavailable -> MessageBody.ModelUnavailable(issue)
         AgentResult.NotUnderstood -> MessageBody.NotUnderstood
         AgentResult.BackendError -> MessageBody.BackendError
     }

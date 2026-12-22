@@ -4,6 +4,9 @@ import com.personal.assistant.actions.ContactChoice
 import com.personal.assistant.actions.DeviceCommand
 import com.personal.assistant.actions.DeviceKind
 import com.personal.assistant.actions.FailureReason
+import com.personal.assistant.ai.ModelIssue
+import com.personal.assistant.ai.Source
+import com.personal.assistant.ai.ToolCall
 
 enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING }
 
@@ -14,6 +17,8 @@ sealed interface MessageBody {
     /** A small system hint (voice problems). Never spoken and never sent to the model. */
     data class Notice(val kind: NoticeKind, val lang: String = "") : MessageBody
     object NoModel : MessageBody
+    /** The model exists but cannot answer now; [issue] picks the message. Rules still work. */
+    data class ModelUnavailable(val issue: ModelIssue) : MessageBody
     object NotUnderstood : MessageBody
     object BackendError : MessageBody
 
@@ -46,7 +51,14 @@ sealed interface MessageBody {
 }
 
 /** [lang] is the language ("ar" or "en") the message is shown in; null follows the interface language. */
-data class ChatMessage(val id: Long, val fromUser: Boolean, val body: MessageBody, val lang: String? = null)
+/** [source] is set on answers that came from the rules or from the on-device model (shown as a small badge). */
+data class ChatMessage(
+    val id: Long,
+    val fromUser: Boolean,
+    val body: MessageBody,
+    val lang: String? = null,
+    val source: Source? = null
+)
 
 /** A step that waits for the user before anything happens. Shown as a card above the input. */
 sealed interface PendingAction {
@@ -69,4 +81,10 @@ sealed interface PendingAction {
 
     /** Preview of a sensitive device task (call, alarm, timer, calendar event). Confirming runs [command]. */
     data class ConfirmDevice(val command: DeviceCommand) : PendingAction
+
+    /**
+     * Preview of a tool call chosen by the model that has no preview of its own (open app, settings panel,
+     * navigation, contact lookup). Confirming runs it through the normal flow. See policy.confirm_all_model_tool_calls.
+     */
+    data class ConfirmModelCall(val call: ToolCall, val userText: String) : PendingAction
 }

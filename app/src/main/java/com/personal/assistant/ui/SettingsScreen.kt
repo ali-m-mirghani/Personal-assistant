@@ -33,13 +33,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.data.SettingsStore
+import com.personal.assistant.local.LocalModels
 
 @Composable
 fun SettingsScreen(
     settings: SettingsStore,
     onBack: () -> Unit,
     onLanguageChanged: () -> Unit,
-    onOpenAssistantSetup: () -> Unit
+    onOpenAssistantSetup: () -> Unit,
+    models: LocalModels,
+    onOpenDiagnostics: () -> Unit
 ) {
     var name by remember { mutableStateOf(settings.userName) }
     var selfNumber by remember { mutableStateOf(settings.selfNumber) }
@@ -115,6 +118,8 @@ fun SettingsScreen(
             OptionRow(tier == "S", R.string.tier_s) { tier = "S"; settings.memoryTier = "S" }
             OptionRow(tier == "M", R.string.tier_m) { tier = "M"; settings.memoryTier = "M" }
             OptionRow(tier == "L", R.string.tier_l) { tier = "L"; settings.memoryTier = "L" }
+
+            ModelSection(settings, models, onOpenDiagnostics)
         }
     }
 }

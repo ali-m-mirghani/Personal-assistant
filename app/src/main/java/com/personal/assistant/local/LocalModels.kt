@@ -1,0 +1,71 @@
+package com.personal.assistant.local
+
+import android.content.Context
+import com.personal.assistant.ai.LocalBackend
+import com.personal.assistant.ai.LlmMessage
+import com.personal.assistant.ai.LlmRequest
+import com.personal.assistant.ai.LlmResponse
+import com.personal.assistant.ai.Role
+import com.personal.assistant.ai.ToolSchemas
+import com.personal.assistant.data.SettingsStore
+
+/**
+ * The app-wide holder of everything about the on-device model: catalog, files, engine and backend.
+ * One instance per process (the model is big and must be loaded once), created on first use.
+ */
+class LocalModels private constructor(context: Context, val settings: SettingsStore) {
+    private val app = context.applicationContext
+
+    /** Non-empty when assets/models.json could not be read; shown on the diagnostics screen. */
+    val catalogError: String
+    val catalog: ModelCatalog
+
+    init {
+        var err = ""
+        catalog = try {
+            ModelCatalog.parse(app.assets.open("models.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+        } catch (e: Exception) {
+            err = e.message ?: e.javaClass.simpleName
+            ModelCatalog.EMPTY
+        }
+        catalogError = err
+    }
+
+    val probe = MemoryProbe(app)
+    val manager = LocalModelManager(app)
+    val engine = LocalEngine(settings, catalog, manager, probe)
+    val backend = LocalBackend(engine)
+
+    /** The tier in use now (the user's choice, or the one detected from this phone's memory). */
+    fun effectiveTier(): Tier = engine.effectiveTier()
+
+    /** The model of the tier in use, or null for tier S or an incomplete catalog row. */
+    fun specInUse(): ModelSpec? = catalog.specFor(effectiveTier())
+
+    /** Frees the model's memory. Called when the app is trimmed or leaves the foreground. */
+    fun onTrimMemory(level: Int) {
+        if (MemoryGuard.shouldUnloadOnTrim(level)) engine.unload()
+    }
+
+    suspend fun deleteModel(spec: ModelSpec) {
+        engine.unloadAndWait()
+        manager.delete(spec)
+    }
+
+    /** Diagnostics: send one command straight to the model, skipping the rule router. */
+    suspend fun probeModel(command: String): LlmResponse = backend.complete(
+        LlmRequest("", listOf(LlmMessage(Role.USER, command)), ToolSchemas.all)
+    )
+
+    companion object {
+        @Volatile private var instance: LocalModels? = null
+
+        /** The instance if it exists already; trimming memory must not create the engine just to free it. */
+        fun peek(): LocalModels? = instance
+
+        fun get(context: Context, settings: SettingsStore): LocalModels =
+            instance ?: synchronized(this) {
+                instance ?: LocalModels(context, settings).also { instance = it }
+            }
+    }
+}

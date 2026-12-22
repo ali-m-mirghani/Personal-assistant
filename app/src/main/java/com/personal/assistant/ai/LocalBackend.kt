@@ -1,0 +1,57 @@
+package com.personal.assistant.ai
+
+import com.personal.assistant.local.EngineJob
+import com.personal.assistant.local.EngineOutcome
+import com.personal.assistant.local.Resolution
+import com.personal.assistant.local.TextEngine
+import kotlinx.coroutines.CancellationException
+import java.time.ZonedDateTime
+
+/**
+ * LLMBackend for the on-device model (SPEC.md 14.1 and 14.2). It builds the local prompt and grammar from the
+ * request's tools, asks the engine, and turns the JSON the model wrote into a tool call or a reply.
+ *
+ * It ignores [LlmRequest.system]: the local prompt is the phase-7 one (see [LocalPrompts]), generated from the
+ * tools and the real clock. Output the model got wrong is not repaired here: an unreadable reply comes back as
+ * an empty answer, AgentClient asks once more, and after the second failure the user sees "not understood".
+ */
+class LocalBackend(
+    private val engine: TextEngine,
+    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+) : LLMBackend {
+
+    override suspend fun complete(request: LlmRequest): LlmResponse {
+        val spec = when (val r = engine.resolve()) {
+            is Resolution.Unavailable -> return LlmResponse(stopReason = StopReason.NO_MODEL, issue = r.issue)
+            is Resolution.Ready -> r.spec
+        }
+        // Only the json_gbnf format is wired to llama.cpp for now: FunctionGemma needs tools in the chat template.
+        if (spec.format != ToolCallParsers.FORMAT_JSON_GBNF || request.messages.isEmpty()) {
+            return LlmResponse(stopReason = StopReason.ERROR)
+        }
+        val maxNew = engine.maxNewTokens()
+        val system = LocalPrompts.systemJsonGbnf(request.tools, clock())
+        val messages = LocalPrompts.chatMessages(
+            system, request.messages, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
+        )
+        val job = EngineJob(messages, GrammarBuilder.build(request.tools), spec.assistantPrefix, maxNew)
+
+        val outcome = try {
+            engine.generate(spec, job)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return LlmResponse(stopReason = StopReason.ERROR)
+        }
+        return when (outcome) {
+            is EngineOutcome.Unavailable -> LlmResponse(stopReason = StopReason.NO_MODEL, issue = outcome.issue)
+            is EngineOutcome.Failed -> LlmResponse(stopReason = StopReason.ERROR)
+            is EngineOutcome.Text -> when (val p = ToolCallParsers.parse(spec.format, outcome.text, request.tools)) {
+                is ParsedModelOutput.Call ->
+                    LlmResponse(toolCalls = listOf(ToolCall(p.name, p.args)), stopReason = StopReason.TOOL_CALL)
+                is ParsedModelOutput.Reply -> LlmResponse(text = p.text)
+                is ParsedModelOutput.Invalid -> LlmResponse(text = null)
+            }
+        }
+    }
+}

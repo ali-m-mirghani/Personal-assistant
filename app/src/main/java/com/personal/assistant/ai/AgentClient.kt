@@ -8,6 +8,8 @@ sealed interface AgentResult {
     data class Reply(val text: String) : AgentResult
     data class ToolProposal(val call: ToolCall, val source: Source) : AgentResult
     object NoModel : AgentResult
+    /** The model exists but cannot answer now (low memory, unsupported CPU, damaged file...). Rules still work. */
+    data class ModelUnavailable(val issue: ModelIssue) : AgentResult
     object NotUnderstood : AgentResult
     object BackendError : AgentResult
 }
@@ -46,12 +48,16 @@ class AgentClient(
             }
 
             when (response.stopReason) {
-                StopReason.NO_MODEL -> return AgentResult.NoModel
+                StopReason.NO_MODEL -> {
+                    val issue = response.issue
+                    return if (issue == null || issue == ModelIssue.NOT_DOWNLOADED) AgentResult.NoModel
+                    else AgentResult.ModelUnavailable(issue)
+                }
                 StopReason.ERROR -> return AgentResult.BackendError
                 else -> Unit
             }
 
-            val call = response.toolCalls.firstOrNull()
+            val call = response.toolCalls.firstOrNull()?.let { ToolCallFixups.apply(it, userText) }
             val text = response.text?.trim()
             if (call != null) {
                 when (val v = toolRouter.validate(call)) {

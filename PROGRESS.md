@@ -60,3 +60,9 @@
 - app/src/test/java/com/personal/assistant/local/CpuFeaturesTest.kt
 - app/build.gradle.kts (معدَّل)، .github/workflows/build.yml (مستبدَل)، app/src/main/assets/models.json (assistant_prefix)
 - third_party/llama.cpp (submodule على 18e1bd7e513971330432b4d0f5b217cf5237dbc1): يُضاف بأوامر git لا بالأرشيف.
+
+## ملفات المرحلة 8، الخطوة 2
+- جديدة (main): data/MiniJson.kt؛ ai/GrammarBuilder.kt، LocalPrompts.kt، ToolCallParsers.kt، ToolCallFixups.kt، LocalBackend.kt؛ local/MemoryPolicy.kt، TextEngine.kt، ModelCatalog.kt، ModelFiles.kt، ModelDownloader.kt، MemoryProbe.kt، LocalModelManager.kt، LocalEngine.kt، LocalModels.kt؛ ui/ModelSection.kt، DiagnosticsScreen.kt
+- معدّلة: ai/LLMBackend.kt (ModelIssue)، ai/AgentClient.kt (ModelUnavailable، ToolCallFixups)، data/SettingsStore.kt (allowMobileDownload)، ui/ChatModels.kt، ChatViewModel.kt، ChatScreen.kt (شارة)، MessageText.kt، PendingCards.kt، SettingsScreen.kt، MainActivity.kt (onTrimMemory وشاشة التشخيص)، AndroidManifest.xml (INTERNET وACCESS_NETWORK_STATE)، strings.xml بنسختيه، app/build.gradle.kts (versionCode 9 / 0.8.0)
+- اختبارات جديدة: MiniJsonTest، MemoryPolicyTest، ModelCatalogTest، ModelFilesTest، ModelDownloaderTest، GrammarBuilderTest، LocalPromptsTest، ToolCallParsersTest، ToolCallFixupsTest، LocalBackendTest؛ موارد ذهبية في app/src/test/resources/anvo/؛ eval/make_goldens.py
+- تحقق محلي: 307 اختبار وحدة ناجحاً. ملفات أندرويد/Compose لم تُترجَم هنا؛ التحقق عبر CI والهاتف.

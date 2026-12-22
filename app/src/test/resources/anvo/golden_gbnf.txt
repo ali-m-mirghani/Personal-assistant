@@ -1,0 +1,17 @@
+root ::= call | reply
+ws ::= [ \t\n]{0,8}
+string ::= "\"" ([^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}))* "\"" 
+int ::= "-"? [0-9]{1,6}
+bool ::= "true" | "false"
+intlist ::= "[" ws int (ws "," ws int){0,6} ws "]"
+reply ::= "{" ws "\"reply\"" ws ":" ws string ws "}"
+c-send-whatsapp-message ::= "{" ws "\"tool\"" ws ":" ws "\"send_whatsapp_message\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"recipient_query\"" ws ":" ws string ws "," ws "\"message_body\"" ws ":" ws string (ws "," ws "\"phone_number\"" ws ":" ws string)? (ws "," ws "\"is_business\"" ws ":" ws bool)? ws "}" ws "}"
+c-make-call ::= "{" ws "\"tool\"" ws ":" ws "\"make_call\"" ws "," ws "\"args\"" ws ":" ws "{" ws ("\"recipient_query\"" ws ":" ws string (ws "," ws "\"phone_number\"" ws ":" ws string)? | "\"phone_number\"" ws ":" ws string) ws "}" ws "}"
+c-set-alarm ::= "{" ws "\"tool\"" ws ":" ws "\"set_alarm\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"hour\"" ws ":" ws int ws "," ws "\"minute\"" ws ":" ws int ws "," ws "\"label\"" ws ":" ws string (ws "," ws "\"days\"" ws ":" ws intlist)? ws "}" ws "}"
+c-set-timer ::= "{" ws "\"tool\"" ws ":" ws "\"set_timer\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"seconds\"" ws ":" ws int ws "," ws "\"label\"" ws ":" ws string ws "}" ws "}"
+c-open-app ::= "{" ws "\"tool\"" ws ":" ws "\"open_app\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"app_name\"" ws ":" ws string ws "}" ws "}"
+c-open-settings-panel ::= "{" ws "\"tool\"" ws ":" ws "\"open_settings_panel\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"panel\"" ws ":" ws ("\"wifi\"" | "\"internet\"" | "\"volume\"") ws "}" ws "}"
+c-navigate-to ::= "{" ws "\"tool\"" ws ":" ws "\"navigate_to\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"destination\"" ws ":" ws string ws "}" ws "}"
+c-create-calendar-event ::= "{" ws "\"tool\"" ws ":" ws "\"create_calendar_event\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"title\"" ws ":" ws string ws "," ws "\"start_iso\"" ws ":" ws string ws "," ws "\"end_iso\"" ws ":" ws string (ws "," ws "\"location\"" ws ":" ws string)? ws "}" ws "}"
+c-lookup-contact ::= "{" ws "\"tool\"" ws ":" ws "\"lookup_contact\"" ws "," ws "\"args\"" ws ":" ws "{" ws "\"query\"" ws ":" ws string ws "}" ws "}"
+call ::= c-send-whatsapp-message | c-make-call | c-set-alarm | c-set-timer | c-open-app | c-open-settings-panel | c-navigate-to | c-create-calendar-event | c-lookup-contact

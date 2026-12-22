@@ -1,0 +1,255 @@
+package com.personal.assistant.local
+
+import com.personal.assistant.ai.ModelIssue
+import com.personal.assistant.data.SettingsStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.Executors
+
+/** What the diagnostics screen shows: the numbers the user records in HANDOFF.md after the phone test. */
+data class EngineReport(
+    val tier: Tier? = null,
+    val modelName: String = "",
+    val loaded: Boolean = false,
+    val loadMs: Double = 0.0,
+    val freeBeforeLoadMb: Long = -1,
+    val freeAfterLoadMb: Long = -1,
+    val freeAfterUnloadMb: Long = -1,
+    val promptTokens: Int = 0,
+    val promptMs: Double = 0.0,
+    val generatedTokens: Int = 0,
+    val tokensPerSecond: Double = 0.0,
+    val lastIssue: ModelIssue? = null,
+    val lastError: String = "",
+    val generations: Int = 0,
+)
+
+/**
+ * The real [TextEngine]: llama.cpp behind the memory rules of SPEC.md section 7.
+ *
+ * - The model is loaded on first use (never at app start) only if [MemoryGuard] allows it, on one dedicated thread.
+ * - During generation free memory is checked every few pieces; below the critical level the generation is
+ *   cancelled and the model unloaded at once.
+ * - After each answer an idle timer unloads the model (15 s on S, 60 s on M, 120 s on L).
+ * - [unload] is called when the app is trimmed (see MainActivity.onTrimMemory).
+ * - If the chosen tier does not fit in memory, a smaller downloaded model is used instead.
+ * Every failure becomes a [ModelIssue]; nothing here throws to the caller except coroutine cancellation.
+ */
+class LocalEngine(
+    private val settings: SettingsStore,
+    private val catalog: ModelCatalog,
+    private val manager: LocalModelManager,
+    private val probe: MemoryProbe,
+) : TextEngine {
+    private class Loaded(val spec: ModelSpec, val llama: NativeLlama)
+
+    /** Carries a [ModelIssue] out of the load path. */
+    private class Blocked(val issue: ModelIssue, message: String) : Exception(message)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val dispatcher = Executors.newSingleThreadExecutor { r -> Thread(r, "anvo-llama") }.asCoroutineDispatcher()
+    private val lock = Mutex()
+
+    @Volatile private var loaded: Loaded? = null
+    private var idleJob: Job? = null
+
+    private val _report = MutableStateFlow(EngineReport())
+    val report: StateFlow<EngineReport> = _report.asStateFlow()
+
+    fun effectiveTier(): Tier = MemoryPolicy.effectiveTier(settings.memoryTier, probe.detectedTier())
+
+    // ------------------------------------------------------------------ TextEngine
+
+    override fun resolve(): Resolution {
+        if (!settings.modelEnabled) return Resolution.Unavailable(ModelIssue.DISABLED)
+        NativeLlama.availability()?.let { return Resolution.Unavailable(ModelIssue.CPU_UNSUPPORTED) }
+
+        val tier = effectiveTier()
+        // The chosen tier first, then smaller ones that have a downloaded file (S has no model).
+        val candidates = Tier.entries.filter { it.ordinal <= tier.ordinal }.reversed()
+            .mapNotNull { t -> catalog.specFor(t) }
+        if (candidates.isEmpty()) return Resolution.Unavailable(ModelIssue.TIER_NO_MODEL)
+        val present = candidates.filter { manager.hasFile(it) }
+        if (present.isEmpty()) return Resolution.Unavailable(ModelIssue.NOT_DOWNLOADED)
+
+        val mem = probe.snapshot()
+        val fits = present.firstOrNull { MemoryGuard.canLoad(mem.availMb, mem.lowMemory, it.sizeBytes, it.nCtx).allowed }
+            // the model that is already loaded costs no new memory
+            ?: present.firstOrNull { loaded?.spec?.file == it.file }
+        return if (fits != null) Resolution.Ready(fits) else Resolution.Unavailable(ModelIssue.LOW_MEMORY)
+    }
+
+    override fun maxNewTokens(): Int = MemoryPolicy.maxNewTokens(probe.reducedMode())
+
+    override suspend fun generate(spec: ModelSpec, job: EngineJob): EngineOutcome = coroutineScope {
+        lock.withLock {
+            idleJob?.cancel()
+            val work = async(dispatcher) { generateBlocking(spec, job) }
+            try {
+                work.await()
+            } catch (e: CancellationException) {
+                loaded?.llama?.cancel() // the native call cannot be interrupted any other way
+                throw e
+            }
+        }
+    }
+
+    /** Unloads the model now (app trimmed, model deleted, user asked). A running generation is cancelled first. */
+    fun unload() {
+        loaded?.llama?.cancel()
+        scope.launch {
+            lock.withLock {
+                idleJob?.cancel()
+                unloadLocked()
+            }
+        }
+    }
+
+    /** Same, but returns only when the model is gone (used before deleting the file). */
+    suspend fun unloadAndWait() {
+        loaded?.llama?.cancel()
+        lock.withLock {
+            idleJob?.cancel()
+            unloadLocked()
+        }
+    }
+
+    // ------------------------------------------------------------------ on the engine thread
+
+    private fun generateBlocking(spec: ModelSpec, job: EngineJob): EngineOutcome {
+        val tier = spec.tier
+        try {
+            val llama = ensureLoaded(spec)
+            val reduced = probe.reducedMode()
+            val threads = MemoryPolicy.threads(tier, probe.cores(), reduced)
+            var pieces = 0
+            var memoryAbort = false
+            val sink = TokenSink {
+                pieces++
+                if (pieces % MemoryPolicy.MEMORY_CHECK_EVERY_PIECES == 0 &&
+                    MemoryGuard.shouldAbortGeneration(probe.availMb())
+                ) {
+                    memoryAbort = true
+                    false
+                } else true
+            }
+            val result = llama.generate(
+                job.messages, job.assistantPrefix, job.grammar,
+                job.maxTokens.coerceAtMost(MemoryPolicy.MAX_NEW_TOKENS), threads, sink,
+            )
+            if (memoryAbort) {
+                unloadLocked()
+                note(ModelIssue.LOW_MEMORY, "free memory fell below ${MemoryPolicy.CRITICAL_FREE_MB} MB during generation")
+                return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+            }
+            val s = result.stats
+            _report.value = _report.value.copy(
+                promptTokens = s.promptTokens, promptMs = s.promptMs, generatedTokens = s.generatedTokens,
+                tokensPerSecond = s.tokensPerSecond, lastIssue = null, lastError = "",
+                generations = _report.value.generations + 1,
+            )
+            scheduleIdleUnload(tier)
+            return EngineOutcome.Text(result.text, s)
+        } catch (b: Blocked) {
+            note(b.issue, b.message ?: "")
+            return EngineOutcome.Unavailable(b.issue)
+        } catch (e: NativeLlamaException) {
+            if (e.kind == NativeFailure.OUT_OF_MEMORY) {
+                unloadLocked()
+                note(ModelIssue.LOW_MEMORY, e.message ?: "")
+                return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+            }
+            note(null, "${e.kind}: ${e.message}")
+            return EngineOutcome.Failed(e.message ?: e.kind.name)
+        } catch (e: OutOfMemoryError) {
+            unloadLocked()
+            note(ModelIssue.LOW_MEMORY, "out of memory")
+            return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+        } catch (e: Exception) {
+            note(null, e.message ?: e.javaClass.simpleName)
+            return EngineOutcome.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private fun ensureLoaded(spec: ModelSpec): NativeLlama {
+        loaded?.let {
+            if (it.spec.file == spec.file) return it.llama
+            unloadLocked() // a different model was asked for
+        }
+        val file = manager.fileFor(spec)
+        if (!ModelFiles.isVerified(file, spec)) {
+            when (ModelFiles.verify(file, spec)) {
+                FileCheck.OK -> Unit
+                FileCheck.MISSING -> throw Blocked(ModelIssue.NOT_DOWNLOADED, "model file is missing")
+                else -> {
+                    ModelFiles.deleteWithMarker(file) // a file that fails the check is never loaded, and is removed
+                    throw Blocked(ModelIssue.MODEL_CORRUPT, "SHA-256 or size does not match")
+                }
+            }
+        }
+        val mem = probe.snapshot()
+        val decision = MemoryGuard.canLoad(mem.availMb, mem.lowMemory, spec.sizeBytes, spec.nCtx)
+        if (!decision.allowed) {
+            throw Blocked(ModelIssue.LOW_MEMORY, "refused: ${decision.refusal}, free after load would be ${decision.freeAfterMb} MB")
+        }
+        val reduced = probe.reducedMode()
+        val threads = MemoryPolicy.threads(spec.tier, probe.cores(), reduced)
+        val t0 = System.nanoTime()
+        val llama = try {
+            NativeLlama.load(file.absolutePath, spec.nCtx, threads)
+        } catch (e: NativeLlamaException) {
+            throw when (e.kind) {
+                NativeFailure.CPU_UNSUPPORTED, NativeFailure.UNAVAILABLE -> Blocked(ModelIssue.CPU_UNSUPPORTED, e.message ?: "")
+                NativeFailure.OUT_OF_MEMORY -> Blocked(ModelIssue.LOW_MEMORY, e.message ?: "")
+                else -> Blocked(ModelIssue.LOAD_FAILED, e.message ?: e.kind.name)
+            }
+        }
+        val loadMs = (System.nanoTime() - t0) / 1e6
+        loaded = Loaded(spec, llama)
+        _report.value = _report.value.copy(
+            tier = spec.tier, modelName = spec.name, loaded = true, loadMs = loadMs,
+            freeBeforeLoadMb = mem.availMb, freeAfterLoadMb = probe.availMb(), lastIssue = null, lastError = "",
+        )
+        return llama
+    }
+
+    private fun unloadLocked() {
+        val l = loaded ?: return
+        loaded = null
+        try {
+            l.llama.close()
+        } catch (e: Exception) {
+            note(null, "unload: ${e.message}")
+        }
+        _report.value = _report.value.copy(loaded = false, freeAfterUnloadMb = probe.availMb())
+        scope.launch { // the kernel needs a moment to give the pages back; measure again
+            delay(1_500)
+            if (loaded == null) _report.value = _report.value.copy(freeAfterUnloadMb = probe.availMb())
+        }
+    }
+
+    private fun scheduleIdleUnload(tier: Tier) {
+        idleJob?.cancel()
+        idleJob = scope.launch {
+            delay(MemoryPolicy.idleUnloadSeconds(tier) * 1_000L)
+            lock.withLock { unloadLocked() }
+        }
+    }
+
+    private fun note(issue: ModelIssue?, error: String) {
+        _report.value = _report.value.copy(lastIssue = issue, lastError = error)
+    }
+}
