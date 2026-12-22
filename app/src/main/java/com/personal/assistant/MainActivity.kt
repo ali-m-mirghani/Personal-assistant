@@ -36,6 +36,7 @@ import com.personal.assistant.actions.InstalledApps
 import com.personal.assistant.actions.WhatsAppModule
 import com.personal.assistant.contacts.ContactResolver
 import com.personal.assistant.assistant.AssistantSetup
+import com.personal.assistant.ai.ChatTitler
 import com.personal.assistant.data.Conversations
 import com.personal.assistant.ui.MemoryScreen
 import com.personal.assistant.data.SettingsStore
@@ -146,7 +147,8 @@ open class MainActivity : ComponentActivity() {
                             Services(
                                 HttpsTransport(), keys, Watches(applicationContext.filesDir),
                                 reschedule = { scheduleWatches(applicationContext) }
-                            )
+                            ),
+                            ChatTitler(models.engine)::title
                         )
                     )
                     // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory. First run starts on the assistant setup

@@ -28,6 +28,27 @@ class Conversations(
 
     private fun file(id: String) = File(dir, "$id.chat")
 
+    private fun titleFile(id: String) = File(dir, "$id.title")
+
+    private fun remove(id: String) {
+        file(id).delete()
+        titleFile(id).delete()
+    }
+
+    fun entries(id: String): List<ChatLog.Entry> = ChatLog(file(id)).load()
+
+    fun hasTitle(id: String): Boolean = titleFile(id).isFile
+
+    /** Ignored when the conversation was deleted while the title was being written. */
+    fun setTitle(id: String, title: String) {
+        if (!file(id).isFile) return
+        try {
+            titleFile(id).writeText(title)
+        } catch (e: IOException) {
+            // the first message stays as the title
+        }
+    }
+
     private fun files(): List<File> = dir.listFiles { f -> f.name.endsWith(".chat") }?.toList().orEmpty()
 
     private fun freshId(): String {
@@ -52,7 +73,7 @@ class Conversations(
         if (isNew) {
             remember()
             files().sortedByDescending { it.lastModified() }.drop(maxChats)
-                .filter { it.nameWithoutExtension != currentId }.forEach { it.delete() }
+                .filter { it.nameWithoutExtension != currentId }.forEach { remove(it.nameWithoutExtension) }
         }
     }
 
@@ -69,19 +90,21 @@ class Conversations(
     }
 
     fun delete(id: String) {
-        file(id).delete()
+        remove(id)
         if (id == currentId) startNew()
     }
 
     fun clearAll() {
-        files().forEach { it.delete() }
+        files().forEach { remove(it.nameWithoutExtension) }
         startNew()
     }
 
-    /** Newest first; the title is the first thing the user said. */
+    /** Newest first; the title is the saved one, else the first thing the user said. */
     fun list(): List<Summary> = files().sortedByDescending { it.lastModified() }.mapNotNull { f ->
         val entries = ChatLog(f).load()
         val first = entries.firstOrNull { it.fromUser } ?: entries.firstOrNull() ?: return@mapNotNull null
-        Summary(f.nameWithoutExtension, first.text.lineSequence().first().take(40))
+        val id = f.nameWithoutExtension
+        val saved = runCatching { titleFile(id).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        Summary(id, saved ?: first.text.lineSequence().first().take(40))
     }
 }

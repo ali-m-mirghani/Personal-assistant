@@ -36,6 +36,7 @@ import com.personal.assistant.ai.RuleRouter
 import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.contacts.ContactSource
+import com.personal.assistant.data.ChatLog
 import com.personal.assistant.data.Conversations
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.lang.LanguageDetector
@@ -71,7 +72,9 @@ class ChatDeps(
     val scheduler: TaskScheduler? = null,
     val features: Features? = null,
     val online: Online? = null,
-    val services: Services? = null
+    val services: Services? = null,
+    /** A short title from the model, or null when it cannot give one. */
+    val titler: (suspend (List<ChatLog.Entry>) -> String?)? = null
 )
 
 class ChatViewModel : ViewModel() {
@@ -530,6 +533,28 @@ class ChatViewModel : ViewModel() {
             message.body !is MessageBody.NotificationList
         ) {
             d.log?.append(message.fromUser, d.render(message))
+            if (!message.fromUser) nameChat()
+        }
+    }
+
+    private val naming = mutableSetOf<String>()
+
+    /** Names the open conversation once, after its first answer. Skipped silently without a model. */
+    private fun nameChat() {
+        val log = deps?.log ?: return
+        val titler = deps?.titler ?: return
+        val id = log.currentId
+        if (log.hasTitle(id) || !naming.add(id)) return
+        viewModelScope.launch {
+            try {
+                titler(log.entries(id))?.let { log.setTitle(id, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // a title is a nicety; the first message is shown instead
+            } finally {
+                naming.remove(id)
+            }
         }
     }
 
