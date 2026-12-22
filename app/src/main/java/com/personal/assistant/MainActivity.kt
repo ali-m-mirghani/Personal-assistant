@@ -36,7 +36,8 @@ import com.personal.assistant.actions.InstalledApps
 import com.personal.assistant.actions.WhatsAppModule
 import com.personal.assistant.contacts.ContactResolver
 import com.personal.assistant.assistant.AssistantSetup
-import com.personal.assistant.data.ChatLog
+import com.personal.assistant.data.Conversations
+import com.personal.assistant.ui.MemoryScreen
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.local.LocalModels
 import androidx.compose.runtime.LaunchedEffect
@@ -108,7 +109,12 @@ open class MainActivity : ComponentActivity() {
                     val models = remember { LocalModels.get(applicationContext, settings) }
                     val keys = remember { AndroidKeys.get(applicationContext) }
                     val vm: ChatViewModel = viewModel()
-                    val log = remember { ChatLog(File(applicationContext.filesDir, "chat_log.txt")) }
+                    val log = remember {
+                        Conversations(
+                            File(applicationContext.filesDir, "chats"),
+                            File(applicationContext.filesDir, "chat_log.txt")
+                        )
+                    }
                     vm.attach(
                         ChatDeps(
                             settings,
@@ -143,7 +149,7 @@ open class MainActivity : ComponentActivity() {
                             )
                         )
                     )
-                    // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics. First run starts on the assistant setup
+                    // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory. First run starts on the assistant setup
                     // unless Anvo already is the default assistant.
                     var screen by rememberSaveable {
                         mutableStateOf(
@@ -183,12 +189,14 @@ open class MainActivity : ComponentActivity() {
                             log = log
                         )
                         SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
+                        SCREEN_MEMORY -> MemoryScreen(onBack = { screen = SCREEN_CHAT })
                         else -> ChatScreen(
                             vm = vm,
                             settings = settings,
                             speechInput = speechInput,
                             speechOutput = speechOutput,
-                            onOpenSettings = { screen = SCREEN_SETTINGS }
+                            onOpenSettings = { screen = SCREEN_SETTINGS },
+                            onOpenMemory = { screen = SCREEN_MEMORY }
                         )
                     }
                 }
@@ -201,5 +209,6 @@ open class MainActivity : ComponentActivity() {
         const val SCREEN_SETTINGS = 1
         const val SCREEN_SETUP = 2
         const val SCREEN_DIAGNOSTICS = 3
+        const val SCREEN_MEMORY = 4
     }
 }

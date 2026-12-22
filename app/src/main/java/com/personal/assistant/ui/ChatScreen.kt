@@ -80,7 +80,8 @@ fun ChatScreen(
     settings: SettingsStore,
     speechInput: SpeechInput,
     speechOutput: SpeechOutput,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenMemory: () -> Unit
 ) {
     val context = LocalContext.current
     val uiLang = if (LocalConfiguration.current.locales[0].language == "ar") "ar" else "en"
@@ -202,6 +203,7 @@ fun ChatScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var sheetOpen by remember { mutableStateOf(false) }
+    var chatsVersion by remember { mutableStateOf(0) }
     val keys = remember { AndroidKeys.get(context) }
     var online by remember { mutableStateOf(keys.flag(Keys.ONLINE)) }
     fun setOnline(on: Boolean) {
@@ -216,7 +218,12 @@ fun ChatScreen(
         drawerContent = {
             ChatDrawer(
                 userName = settings.userName,
-                onNewChat = { speechOutput.stop(); vm.clearChat(); scope.launch { drawer.close() } },
+                // Read again each time the list opens or closes, and after a delete.
+                chats = remember(drawer.targetValue, chatsVersion, count) { vm.chats() },
+                onNewChat = { speechOutput.stop(); vm.newChat(); scope.launch { drawer.close() } },
+                onOpenChat = { speechOutput.stop(); vm.openChat(it); scope.launch { drawer.close() } },
+                onDeleteChat = { vm.deleteChat(it); chatsVersion++ },
+                onMemory = onOpenMemory,
                 onCommand = { vm.send(it); scope.launch { drawer.close() } },
                 onSettings = onOpenSettings
             )

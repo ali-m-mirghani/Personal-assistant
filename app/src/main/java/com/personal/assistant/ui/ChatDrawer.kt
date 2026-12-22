@@ -1,6 +1,8 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
@@ -18,16 +20,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
+import com.personal.assistant.data.Conversations
 
-/** The side list, in the style of the Claude app: new chat, shortcuts, and settings at the bottom. */
+/** The side list, in the style of the Claude app: new chat, shortcuts, earlier chats, and settings at the bottom. */
 @Composable
-fun ChatDrawer(userName: String, onNewChat: () -> Unit, onCommand: (String) -> Unit, onSettings: () -> Unit) {
-    var confirmNew by remember { mutableStateOf(false) }
+fun ChatDrawer(
+    userName: String,
+    chats: List<Conversations.Summary>,
+    onNewChat: () -> Unit,
+    onOpenChat: (String) -> Unit,
+    onDeleteChat: (String) -> Unit,
+    onMemory: () -> Unit,
+    onCommand: (String) -> Unit,
+    onSettings: () -> Unit
+) {
+    var deleting by remember { mutableStateOf<Conversations.Summary?>(null) }
     val tasks = stringResource(R.string.command_tasks)
     val notes = stringResource(R.string.command_notes)
     val shopping = stringResource(R.string.command_shopping)
@@ -41,12 +54,27 @@ fun ChatDrawer(userName: String, onNewChat: () -> Unit, onCommand: (String) -> U
                 modifier = Modifier.padding(start = 16.dp, bottom = 16.dp)
             )
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                DrawerItem(stringResource(R.string.drawer_new_chat)) { confirmNew = true }
+                DrawerItem(stringResource(R.string.drawer_new_chat), onNewChat)
+                DrawerItem(stringResource(R.string.memory_title), onMemory)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 DrawerItem(tasks) { onCommand(tasks) }
                 DrawerItem(notes) { onCommand(notes) }
                 DrawerItem(shopping) { onCommand(shopping) }
                 DrawerItem(morning) { onCommand(morning) }
+                if (chats.isNotEmpty()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Text(
+                        stringResource(R.string.drawer_chats),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
+                    )
+                    chats.forEach { chat ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.weight(1f)) { DrawerItem(chat.title) { onOpenChat(chat.id) } }
+                            TextButton(onClick = { deleting = chat }) { Text("✕") }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.padding(4.dp))
             HorizontalDivider()
@@ -58,15 +86,15 @@ fun ChatDrawer(userName: String, onNewChat: () -> Unit, onCommand: (String) -> U
         }
     }
 
-    if (confirmNew) {
+    deleting?.let { chat ->
         AlertDialog(
-            onDismissRequest = { confirmNew = false },
-            title = { Text(stringResource(R.string.drawer_new_chat)) },
-            text = { Text(stringResource(R.string.drawer_new_chat_warning)) },
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.memory_delete)) },
+            text = { Text(chat.title) },
             confirmButton = {
-                TextButton(onClick = { confirmNew = false; onNewChat() }) { Text(stringResource(R.string.drawer_clear)) }
+                TextButton(onClick = { deleting = null; onDeleteChat(chat.id) }) { Text(stringResource(R.string.memory_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text(stringResource(R.string.card_cancel)) } }
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.card_cancel)) } }
         )
     }
 }

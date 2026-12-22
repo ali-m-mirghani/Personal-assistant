@@ -36,7 +36,7 @@ import com.personal.assistant.ai.RuleRouter
 import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.contacts.ContactSource
-import com.personal.assistant.data.ChatLog
+import com.personal.assistant.data.Conversations
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.lang.LanguageDetector
 import com.personal.assistant.memory.PersonalMemory
@@ -61,7 +61,7 @@ class ChatDeps(
     /** policy.confirm_all_model_tool_calls of assets/models.json. */
     val confirmModelCalls: Boolean = true,
     /** Null, or switched off in Settings: nothing is kept. */
-    val log: ChatLog? = null,
+    val log: Conversations? = null,
     /** A message as the text the user saw, for the log. */
     val render: (ChatMessage) -> String = { (it.body as? MessageBody.Plain)?.text.orEmpty() },
     val memory: PersonalMemory? = null,
@@ -127,10 +127,7 @@ class ChatViewModel : ViewModel() {
     fun attach(d: ChatDeps) {
         if (deps != null) return
         deps = d
-        if (d.settings.saveHistory) {
-            d.log?.load()?.forEach { messages.add(ChatMessage(nextId++, it.fromUser, MessageBody.Plain(it.text))) }
-            lastSpokenId = nextId - 1 // old answers are not read aloud again
-        }
+        showSaved()
         val rules = RuleRouter { text -> DefaultRuleRouter.match(text) ?: AppShortcut.match(text) { d.apps.launchableApps() } }
         agent = AgentClient(rules, d.backend)
         flow = WhatsAppFlow(d.settings, d.contacts)
@@ -229,13 +226,45 @@ class ChatViewModel : ViewModel() {
         deps?.memory, deps?.notifications, deps?.notes, deps?.tasks, deps?.scheduler, features = deps?.features
     )
 
-    /** A new chat: the messages on screen and the saved history go. */
-    fun clearChat() {
+    private fun showSaved() {
+        val d = deps ?: return
+        if (!d.settings.saveHistory) return
+        d.log?.load()?.forEach { messages.add(ChatMessage(nextId++, it.fromUser, MessageBody.Plain(it.text))) }
+        lastSpokenId = nextId - 1 // old answers are not read aloud again
+    }
+
+    private fun resetScreen() {
         messages.clear()
         pending = null
         waiting = null
         waitingCall = null
-        deps?.log?.clear()
+        shownNotices.clear()
+    }
+
+    /** The saved conversations, newest first. */
+    fun chats(): List<Conversations.Summary> = deps?.takeIf { it.settings.saveHistory }?.log?.list().orEmpty()
+
+    // While an answer is on its way the conversation stays, so it cannot land in another one.
+
+    /** A new conversation; the earlier one stays saved. */
+    fun newChat() {
+        if (busy) return
+        resetScreen()
+        deps?.log?.startNew()
+    }
+
+    fun openChat(id: String) {
+        if (busy) return
+        resetScreen()
+        deps?.log?.open(id)
+        showSaved()
+    }
+
+    fun deleteChat(id: String) {
+        if (busy) return
+        val log = deps?.log ?: return
+        if (id == log.currentId) resetScreen()
+        log.delete(id)
     }
 
     /** Text from the share sheet of another app. */

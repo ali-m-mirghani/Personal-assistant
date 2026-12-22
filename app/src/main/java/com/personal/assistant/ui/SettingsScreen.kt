@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
-import com.personal.assistant.data.ChatLog
+import com.personal.assistant.data.Conversations
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.local.LocalModels
 
@@ -48,7 +48,7 @@ fun SettingsScreen(
     onOpenAssistantSetup: () -> Unit,
     models: LocalModels,
     onOpenDiagnostics: () -> Unit,
-    log: ChatLog
+    log: Conversations
 ) {
     var name by remember { mutableStateOf(settings.userName) }
     var selfNumber by remember { mutableStateOf(settings.selfNumber) }
@@ -132,10 +132,10 @@ fun SettingsScreen(
             Section(R.string.section_history) {
             SwitchRow(R.string.setting_save_history, saveHistory) {
                 saveHistory = it; settings.saveHistory = it
-                if (!it) log.clear() // switching it off removes what was kept
+                if (!it) log.clearAll() // switching it off removes what was kept
             }
             if (saveHistory) {
-                OutlinedButton(onClick = { log.clear() }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { log.clearAll() }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.setting_clear_history))
                 }
             }

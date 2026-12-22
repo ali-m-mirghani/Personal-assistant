@@ -290,4 +290,16 @@
     <string name="speech_delete">Delete</string>
     <string name="speech_processing">Converting speech to text… tap the microphone to cancel</string>
     <string name="notice_stt_low_memory">Not enough free memory for this speech model. Close other apps or choose a smaller model.</string>
+    <string name="drawer_chats">Chats</string>
+    <string name="memory_title">Memory</string>
+    <string name="memory_empty">Nothing is saved yet. Try: remember that mom is Fatima</string>
+    <string name="memory_people">People</string>
+    <string name="memory_facts">Facts</string>
+    <string name="memory_tasks">Tasks</string>
+    <string name="memory_notes">Notes</string>
+    <string name="memory_shopping">Shopping list</string>
+    <string name="memory_expenses">Expenses</string>
+    <string name="memory_routines">Routines</string>
+    <string name="memory_delete">Delete</string>
+    <string name="memory_back">Back</string>
 </resources>

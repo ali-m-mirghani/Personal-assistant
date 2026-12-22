@@ -290,4 +290,16 @@
     <string name="speech_delete">حذف</string>
     <string name="speech_processing">جارٍ تحويل الكلام إلى نص… اضغط الميكروفون للإلغاء</string>
     <string name="notice_stt_low_memory">الذاكرة الحرة لا تكفي لنموذج الكلام هذا. أغلق تطبيقات أخرى أو اختر نموذجاً أصغر.</string>
+    <string name="drawer_chats">المحادثات</string>
+    <string name="memory_title">الذاكرة</string>
+    <string name="memory_empty">لا يوجد شيء محفوظ بعد. جرّب: تذكر أن أمي هي فاطمة</string>
+    <string name="memory_people">الأشخاص</string>
+    <string name="memory_facts">معلومات</string>
+    <string name="memory_tasks">المهام</string>
+    <string name="memory_notes">الملاحظات</string>
+    <string name="memory_shopping">قائمة التسوق</string>
+    <string name="memory_expenses">المصاريف</string>
+    <string name="memory_routines">الروتينات</string>
+    <string name="memory_delete">حذف</string>
+    <string name="memory_back">رجوع</string>
 </resources>
