@@ -1,5 +1,9 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.net.AndroidKeys
+import com.personal.assistant.net.Keys
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalUriHandler
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -95,7 +99,7 @@ fun ChatScreen(
     // Speak each new assistant reply once, in the language of the reply.
     val last = vm.messages.lastOrNull()
     LaunchedEffect(last?.id) {
-        if (last != null && !last.fromUser && last.body !is MessageBody.Notice && last.body !is MessageBody.ContactsFound && last.id > vm.lastSpokenId) {
+        if (last != null && !last.fromUser && last.body !is MessageBody.Notice && last.body !is MessageBody.ContactsFound && last.body !is MessageBody.Web && last.id > vm.lastSpokenId) {
             vm.lastSpokenId = last.id
             if (speak) {
                 val text = last.body.resolve(LocaleContext.forLanguage(context, last.lang))
@@ -187,6 +191,13 @@ fun ChatScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var sheetOpen by remember { mutableStateOf(false) }
+    val keys = remember { AndroidKeys.get(context) }
+    var online by remember { mutableStateOf(keys.flag(Keys.ONLINE)) }
+    fun setOnline(on: Boolean) {
+        online = on
+        keys.flag(Keys.ONLINE, on)
+        if (!on) vm.searchMode = false
+    }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
     ModalNavigationDrawer(
@@ -262,7 +273,8 @@ fun ChatScreen(
             open = sheetOpen,
             onClose = { sheetOpen = false },
             onCommand = { vm.send(it) },
-            onSaveText = vm::offerShared
+            onSaveText = vm::offerShared,
+            onFill = { inputState.value = it }
         )
 
         // Input card
@@ -274,6 +286,14 @@ fun ChatScreen(
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Column(modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
+                if (vm.searchMode) {
+                    Text(
+                        text = stringResource(R.string.search_mode_on),
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary
+                    )
+                }
                 TextField(
                     value = inputState.value,
                     onValueChange = { inputState.value = it },
@@ -315,6 +335,21 @@ fun ChatScreen(
                             color = colors.onSurfaceVariant
                         )
                     }
+                    Spacer(Modifier.padding(4.dp))
+                    CircleButton(
+                        background = if (online) colors.primary else colors.surfaceVariant,
+                        description = stringResource(if (online) R.string.cd_online_on else R.string.cd_online_off),
+                        onClick = { setOnline(!online) }
+                    ) { GlobeIcon(if (online) colors.onPrimary else colors.onSurfaceVariant) }
+                    Spacer(Modifier.padding(4.dp))
+                    CircleButton(
+                        background = if (vm.searchMode) colors.primary else colors.surfaceVariant,
+                        description = stringResource(R.string.cd_search_mode),
+                        onClick = {
+                            if (!vm.searchMode) setOnline(true) // searching needs the connection
+                            vm.searchMode = !vm.searchMode
+                        }
+                    ) { SearchIcon(if (vm.searchMode) colors.onPrimary else colors.onSurfaceVariant) }
                     Spacer(Modifier.weight(1f))
                     CircleButton(
                         background = if (listening) colors.primary else colors.surfaceVariant,
@@ -339,6 +374,17 @@ fun ChatScreen(
             }
         }
     }
+    }
+}
+
+/** The https links of a web answer, as buttons that open the browser. */
+@Composable
+private fun WebLinks(text: String) {
+    val uriHandler = LocalUriHandler.current
+    Regex("https://\\S+").findAll(text).map { it.value }.distinct().take(8).toList().forEach { url ->
+        TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) {
+            Text(url.removePrefix("https://").take(45), maxLines = 1)
+        }
     }
 }
 
@@ -399,6 +445,7 @@ private fun MessageItem(message: ChatMessage) {
                     )
                 )
             }
+            (message.body as? MessageBody.Web)?.let { WebLinks(it.text) }
             CopyButton(text)
             message.source?.let { src ->
                 Text(

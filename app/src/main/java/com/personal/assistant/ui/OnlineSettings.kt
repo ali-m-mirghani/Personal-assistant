@@ -1,0 +1,104 @@
+package com.personal.assistant.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.personal.assistant.R
+import com.personal.assistant.net.AndroidKeys
+import com.personal.assistant.net.Keys
+
+/** The content of the "Online" card: the two consents, then one foldable group per service. */
+@Composable
+fun OnlineSettings() {
+    val context = LocalContext.current
+    val keys = remember { AndroidKeys.get(context) }
+
+    Consent(keys, Keys.ONLINE, R.string.setting_online)
+    Text(stringResource(R.string.setting_online_hint), style = MaterialTheme.typography.bodySmall)
+
+    Group(R.string.setting_search_key) { KeyField(keys, Keys.SEARCH_KEY, R.string.setting_search_key, secret = true) }
+    Group(R.string.menu_cloud) {
+        Consent(keys, Keys.CLOUD, R.string.setting_cloud)
+        KeyField(keys, Keys.CLOUD_URL, R.string.setting_cloud_url, hint = Keys.DEFAULT_CLOUD_URL)
+        KeyField(keys, Keys.CLOUD_KEY, R.string.setting_cloud_key, secret = true)
+        KeyField(keys, Keys.CLOUD_NAME, R.string.setting_cloud_name, hint = Keys.DEFAULT_CLOUD_NAME)
+    }
+    Service("Google") {
+        KeyField(keys, Keys.GOOGLE_URL, R.string.setting_script_url, secret = true)
+        KeyField(keys, Keys.GOOGLE_SECRET, R.string.setting_secret, secret = true)
+    }
+    Service("Telegram") {
+        KeyField(keys, Keys.TELEGRAM_TOKEN, R.string.setting_token, secret = true)
+        KeyField(keys, Keys.TELEGRAM_CHAT, R.string.setting_chat_id)
+    }
+    Service("Home Assistant") {
+        KeyField(keys, Keys.HA_URL, R.string.setting_server)
+        KeyField(keys, Keys.HA_TOKEN, R.string.setting_token, secret = true)
+    }
+    Service("GitHub") {
+        KeyField(keys, Keys.GITHUB_REPO, R.string.setting_repo)
+        KeyField(keys, Keys.GITHUB_TOKEN, R.string.setting_token, secret = true)
+    }
+    Service("Notion") {
+        KeyField(keys, Keys.NOTION_PAGE, R.string.setting_page)
+        KeyField(keys, Keys.NOTION_TOKEN, R.string.setting_token, secret = true)
+    }
+    Service("MCP") {
+        KeyField(keys, Keys.MCP_URL, R.string.setting_server)
+        KeyField(keys, Keys.MCP_TOKEN, R.string.setting_token, secret = true)
+    }
+}
+
+@Composable
+private fun Group(title: Int, content: @Composable () -> Unit) = Service(stringResource(title), content)
+
+@Composable
+private fun Service(title: String, content: @Composable () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Text(
+        text = (if (open) "▾ " else "▸ ") + title,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp)
+    )
+    if (open) content()
+}
+
+@Composable
+private fun Consent(keys: Keys, id: String, label: Int) {
+    var on by remember { mutableStateOf(keys.flag(id)) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(label), modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = { on = it; keys.flag(id, it) })
+    }
+}
+
+@Composable
+private fun KeyField(keys: Keys, id: String, label: Int, secret: Boolean = false, hint: String = "") {
+    var value by remember { mutableStateOf(keys.get(id)) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { value = it; keys.set(id, it) },
+        label = { Text(stringResource(label)) },
+        placeholder = { if (hint.isNotEmpty()) Text(hint) },
+        singleLine = true,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        modifier = Modifier.fillMaxWidth()
+    )
+}

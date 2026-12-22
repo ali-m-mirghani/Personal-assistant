@@ -12,8 +12,8 @@ class SafetyTest {
 
     private fun matching(pattern: String) = sources.filter { Regex(pattern).containsMatchIn(it.readText()) }.map { it.name }
 
-    @Test fun onlyTheModelDownloaderUsesTheNetwork() = assertEquals(
-        listOf("ModelDownloader.kt"),
+    @Test fun onlyTheDownloaderAndHttpUseTheNetwork() = assertEquals(
+        listOf("Http.kt", "ModelDownloader.kt"),
         matching("""java\.net\.|okhttp|retrofit|io\.ktor|android\.webkit|<sys/socket\.h>""")
     )
 

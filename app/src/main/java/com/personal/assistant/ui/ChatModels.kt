@@ -57,6 +57,8 @@ sealed interface MessageBody {
     data class MemoryList(val lines: List<String>) : MessageBody
     /** An offline feature's answer, already worded. Not sent to the model. */
     data class Local(val text: String) : MessageBody
+    /** Text fetched from the internet: shown with its links, never spoken and never sent to the model. */
+    data class Web(val text: String) : MessageBody
     data class FactSaved(val key: String, val value: String) : MessageBody
     data class FactAnswer(val key: String, val value: String) : MessageBody
     /** [canNotify] false: notifications are off for Anvo, so the user is told to allow them. */

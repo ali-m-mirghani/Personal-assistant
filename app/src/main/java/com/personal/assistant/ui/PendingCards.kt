@@ -244,6 +244,7 @@ private fun ConfirmLocalContent(p: PendingAction.ConfirmLocal, onConfirm: () -> 
         "run_routine" -> R.string.card_routine_title
         "morning_summary" -> R.string.card_morning_title
         "save_shared" -> R.string.card_shared_title
+        "online_action" -> R.string.card_online_title
         else -> R.string.card_notifications_title
     }
     Text(stringResource(title), style = MaterialTheme.typography.titleSmall)

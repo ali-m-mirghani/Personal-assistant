@@ -15,6 +15,7 @@ fun MessageBody.resolve(context: Context): String = when (this) {
     is MessageBody.Forgotten ->
         context.getString(if (found) R.string.msg_forgotten else R.string.msg_not_remembered, alias)
     is MessageBody.Local -> text
+    is MessageBody.Web -> text
     is MessageBody.FactSaved -> context.getString(R.string.msg_fact_saved, key, value)
     is MessageBody.FactAnswer -> "$key: $value"
     is MessageBody.TaskScheduled ->

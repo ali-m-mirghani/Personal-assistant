@@ -187,3 +187,23 @@ fun PlusIcon(color: Color, modifier: Modifier = Modifier.size(20.dp)) = Canvas(m
     drawLine(color, Offset(w * 0.5f, w * 0.15f), Offset(w * 0.5f, w * 0.85f), w * 0.1f, StrokeCap.Round)
     drawLine(color, Offset(w * 0.15f, w * 0.5f), Offset(w * 0.85f, w * 0.5f), w * 0.1f, StrokeCap.Round)
 }
+
+/** Online mode. */
+@Composable
+fun GlobeIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) = Canvas(modifier) {
+    val w = size.width
+    val h = size.height
+    val line = Stroke(w * 0.08f)
+    drawCircle(color, radius = w * 0.4f, style = line)
+    drawOval(color, topLeft = Offset(w * 0.31f, h * 0.1f), size = Size(w * 0.38f, h * 0.8f), style = line)
+    drawLine(color, Offset(w * 0.1f, h * 0.5f), Offset(w * 0.9f, h * 0.5f), w * 0.08f)
+}
+
+/** Web search mode. */
+@Composable
+fun SearchIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) = Canvas(modifier) {
+    val w = size.width
+    val h = size.height
+    drawCircle(color, radius = w * 0.27f, center = Offset(w * 0.43f, h * 0.43f), style = Stroke(w * 0.1f))
+    drawLine(color, Offset(w * 0.63f, h * 0.63f), Offset(w * 0.86f, h * 0.86f), w * 0.1f, StrokeCap.Round)
+}

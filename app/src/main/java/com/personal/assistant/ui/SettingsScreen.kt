@@ -127,6 +127,8 @@ fun SettingsScreen(
             SwitchRow(R.string.setting_direct_call, directCall) { directCall = it; settings.directCall = it }
             }
 
+            Section(R.string.section_online) { OnlineSettings() }
+
             Section(R.string.section_history) {
             SwitchRow(R.string.setting_save_history, saveHistory) {
                 saveHistory = it; settings.saveHistory = it

@@ -24,6 +24,10 @@ object LocalToolSchemas {
         ToolSchema("run_routine", "Run several phone controls.", listOf(str("steps")), requiresConfirmation = true),
         ToolSchema("morning_summary", "Morning summary.", listOf(str("lang")), requiresConfirmation = true),
         ToolSchema("save_shared", "Save shared text.", listOf(str("text")), requiresConfirmation = true),
+        ToolSchema(
+            "online_action", "Send or change something online.",
+            listOf(str("service"), str("a"), str("b", required = false), str("lang")), requiresConfirmation = true
+        ),
         ToolSchema(REPLY, "Reply to a notification.", listOf(str("key"), str("text")), requiresConfirmation = true)
     )
 }

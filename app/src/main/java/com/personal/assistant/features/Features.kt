@@ -50,6 +50,7 @@ class Features(
     private val expenses = Lines(File(directory, "expenses.txt"), max = 5000)
     private val routines = Lines(File(directory, "routines.txt"), max = 30)
     private val cityFile = Lines(File(directory, "city.txt"), max = 3)
+    private val feedFile = Lines(File(directory, "feeds.txt"), max = 3)
 
     private fun n(text: String) = TextNormalizer.normalize(text)
 
@@ -101,12 +102,30 @@ class Features(
     private val sleepNames = phrases("وضع النوم", "sleep mode")
     private val sleepSteps = listOf(Control.PAUSE, Control.MUTE, Control.TORCH_OFF, Control.DND_SETTINGS)
 
+    /** For the online features: the city the user saved, and their news sources. */
+    fun savedCity(): City? = city()
+    fun feeds(): List<String> = feedFile.all()
+
+    private val addFeed = rx("^(?:أضف مصدر أخبار|اضف مصدر اخبار|add news source)\\s+(https://\\S+)$")
+    private val showFeeds = phrases("مصادر الأخبار", "news sources")
+    private val dropFeeds = phrases("احذف مصادر الأخبار", "delete news sources")
+
     fun plan(text: String): Outcome? {
         val t = westernDigits(text).trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
         if (t.isEmpty() || t.length > 500) return null
         val key = n(t)
         val ar = t.any { it in '\u0600'..'\u06FF' }
         fun say(a: String, e: String) = Outcome.Say(if (ar) a else e)
+
+        addFeed.matchEntire(text.trim())?.let {
+            return if (feedFile.add(it.groupValues[1])) say("أضفت المصدر.", "Source added.")
+            else say("لا يمكن إضافة أكثر من 3 مصادر.", "At most 3 sources.")
+        }
+        if (key in showFeeds) return list(feedFile.all(), ar)
+        if (key in dropFeeds) {
+            return if (feedFile.all().isEmpty()) list(emptyList(), ar)
+            else Outcome.Ask(ToolCall("delete_item", mapOf("kind" to "feeds")), feedFile.all().joinToString("\n"))
+        }
 
         controlFor(key)?.let { return Outcome.Say(control(it, ar)) }
         if (key in battery) return Outcome.Say(batteryLine(ar) ?: return null)
@@ -332,6 +351,7 @@ class Features(
                 val query = arg("query")
                 when (kind) {
                     "expense" -> expenses.save(expenses.all().dropLast(1))
+                    "feeds" -> feedFile.save(emptyList())
                     "routine" -> routines.save(routines.all().filterNot { it.substringBefore('\t') == query })
                     else -> {
                         val store = if (kind == "shopping") shopping else jots

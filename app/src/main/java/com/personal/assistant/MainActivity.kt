@@ -1,5 +1,12 @@
 package com.personal.assistant
 
+import com.personal.assistant.net.AndroidKeys
+import com.personal.assistant.net.Keys
+import com.personal.assistant.net.Services
+import com.personal.assistant.net.Watches
+import com.personal.assistant.net.scheduleWatches
+import com.personal.assistant.net.HttpsTransport
+import com.personal.assistant.net.Online
 import android.content.Intent
 import com.personal.assistant.features.AndroidCalendarSource
 import com.personal.assistant.features.AndroidPhone
@@ -86,7 +93,20 @@ open class MainActivity : ComponentActivity() {
                             speechOutput.shutdown()
                         }
                     }
+                    val features = remember {
+                    Features(
+                        applicationContext.filesDir,
+                        AndroidPhone(applicationContext),
+                        AndroidCalendarSource(applicationContext),
+                        taskStore(applicationContext),
+                        notificationSummary = {
+                            val source = AndroidNotificationSource(applicationContext)
+                            if (source.hasAccess()) source.current()?.let { NotificationFormatter.summary(it) } else null
+                        }
+                    )
+                    }
                     val models = remember { LocalModels.get(applicationContext, settings) }
+                    val keys = remember { AndroidKeys.get(applicationContext) }
                     val vm: ChatViewModel = viewModel()
                     val log = remember { ChatLog(File(applicationContext.filesDir, "chat_log.txt")) }
                     vm.attach(
@@ -109,15 +129,17 @@ open class MainActivity : ComponentActivity() {
                             PersonalMemory(File(applicationContext.filesDir, "notes.txt"), maxEntries = 200),
                             taskStore(applicationContext),
                             AndroidTaskScheduler(applicationContext),
-                            Features(
-                                applicationContext.filesDir,
-                                AndroidPhone(applicationContext),
-                                AndroidCalendarSource(applicationContext),
-                                taskStore(applicationContext),
-                                notificationSummary = {
-                                    val source = AndroidNotificationSource(applicationContext)
-                                    if (source.hasAccess()) source.current()?.let { NotificationFormatter.summary(it) } else null
-                                }
+                            features,
+                            Online(
+                                HttpsTransport(),
+                                enabled = { keys.flag(Keys.ONLINE) },
+                                searchKey = { keys.get(Keys.SEARCH_KEY) },
+                                savedCity = { features.savedCity() },
+                                feeds = { features.feeds() }
+                            ),
+                            Services(
+                                HttpsTransport(), keys, Watches(applicationContext.filesDir),
+                                reschedule = { scheduleWatches(applicationContext) }
                             )
                         )
                     )

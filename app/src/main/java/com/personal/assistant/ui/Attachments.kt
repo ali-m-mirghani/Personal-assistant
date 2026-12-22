@@ -1,5 +1,14 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -35,7 +44,11 @@ import java.io.File
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Attachments(open: Boolean, onClose: () -> Unit, onCommand: (String) -> Unit, onSaveText: (String) -> Unit) {
+fun Attachments(
+    open: Boolean, onClose: () -> Unit,
+    onCommand: (String) -> Unit, onSaveText: (String) -> Unit,
+    onFill: (String) -> Unit
+) {
     val context = LocalContext.current
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -78,32 +91,106 @@ fun Attachments(open: Boolean, onClose: () -> Unit, onCommand: (String) -> Unit,
         val shopping = stringResource(R.string.command_shopping)
         val morning = stringResource(R.string.command_morning)
         ModalBottomSheet(onDismissRequest = onClose) {
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
-                SheetRow(R.string.attach_camera) {
-                    onClose()
-                    val file = File(File(context.cacheDir, "camera").apply { mkdirs() }, "photo_${System.currentTimeMillis()}.jpg")
-                    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-                    photo = uri.toString()
-                    camera.launch(uri)
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Tile("📷", R.string.attach_camera, Modifier.weight(1f)) {
+                        onClose()
+                        val file = File(File(context.cacheDir, "camera").apply { mkdirs() }, "photo_${System.currentTimeMillis()}.jpg")
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                        photo = uri.toString()
+                        camera.launch(uri)
+                    }
+                    Tile("🖼️", R.string.attach_photos, Modifier.weight(1f)) { onClose(); photos.launch("image/*") }
+                    Tile("📎", R.string.attach_file, Modifier.weight(1f)) { onClose(); files.launch(arrayOf("*/*")) }
                 }
-                SheetRow(R.string.attach_photos) { onClose(); photos.launch("image/*") }
-                SheetRow(R.string.attach_file) { onClose(); files.launch(arrayOf("*/*")) }
-                SheetRow(R.string.command_tasks) { onClose(); onCommand(tasks) }
-                SheetRow(R.string.command_notes) { onClose(); onCommand(notes) }
-                SheetRow(R.string.command_shopping) { onClose(); onCommand(shopping) }
-                SheetRow(R.string.command_morning) { onClose(); onCommand(morning) }
+
+                Heading(R.string.menu_online)
+                OnlineRows(
+                    onSend = { onClose(); onCommand(it) },
+                    onFill = { onClose(); onFill(it) }
+                )
+
+                Heading(R.string.menu_offline)
+                SheetRow("✅", R.string.command_tasks) { onClose(); onCommand(tasks) }
+                SheetRow("📝", R.string.command_notes) { onClose(); onCommand(notes) }
+                SheetRow("🛒", R.string.command_shopping) { onClose(); onCommand(shopping) }
+                SheetRow("☀️", R.string.command_morning) { onClose(); onCommand(morning) }
             }
         }
     }
 }
 
+/** What works over the internet. A row with a missing detail only fills the input box. */
 @Composable
-private fun SheetRow(label: Int, onClick: () -> Unit) {
+private fun OnlineRows(onSend: (String) -> Unit, onFill: (String) -> Unit) {
+    @Composable
+    fun send(emoji: String, label: Int, command: Int) {
+        val text = stringResource(command)
+        SheetRow(emoji, label) { onSend(text) }
+    }
+
+    @Composable
+    fun fill(emoji: String, label: Int, start: Int) {
+        val text = stringResource(start)
+        SheetRow(emoji, label) { onFill(text) }
+    }
+
+    send("🌤️", R.string.menu_weather, R.string.cmd_weather)
+    send("📰", R.string.menu_news, R.string.cmd_news)
+    fill("💱", R.string.menu_money, R.string.cmd_money)
+    fill("📚", R.string.menu_wiki, R.string.cmd_wiki)
+    fill("☁️", R.string.menu_cloud, R.string.cmd_cloud)
+    fill("🌐", R.string.menu_translate, R.string.cmd_translate)
+    fill("📄", R.string.menu_summarize, R.string.cmd_summarize)
+    fill("📍", R.string.menu_nearby, R.string.cmd_nearby)
+    fill("🔔", R.string.menu_watch, R.string.cmd_watch)
+    send("✉️", R.string.menu_mail, R.string.cmd_mail)
+    send("📅", R.string.menu_calendar, R.string.cmd_calendar)
+    fill("🗂️", R.string.menu_drive, R.string.cmd_drive)
+    send("🐙", R.string.menu_github, R.string.cmd_github)
+    fill("🗒️", R.string.menu_notion, R.string.cmd_notion)
+    fill("✈️", R.string.menu_telegram, R.string.cmd_telegram)
+    fill("🏠", R.string.menu_home, R.string.cmd_home)
+    send("🧩", R.string.menu_mcp, R.string.cmd_mcp)
+}
+
+@Composable
+private fun Heading(label: Int) {
     Text(
         stringResource(label),
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp)
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp)
     )
+}
+
+@Composable
+private fun Tile(emoji: String, label: Int, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(emoji, style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun SheetRow(emoji: String, label: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(emoji, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.width(16.dp))
+        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 private fun displayName(context: Context, uri: Uri): String = try {

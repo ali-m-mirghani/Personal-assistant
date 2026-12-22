@@ -1,5 +1,9 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.net.OnlineRequest
+import com.personal.assistant.net.Plan
+import com.personal.assistant.net.Services
+import com.personal.assistant.net.Online
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +69,9 @@ class ChatDeps(
     val notes: PersonalMemory? = null,
     val tasks: TaskStore? = null,
     val scheduler: TaskScheduler? = null,
-    val features: Features? = null
+    val features: Features? = null,
+    val online: Online? = null,
+    val services: Services? = null
 )
 
 class ChatViewModel : ViewModel() {
@@ -99,6 +105,9 @@ class ChatViewModel : ViewModel() {
     val messages = mutableStateListOf<ChatMessage>()
     var busy by mutableStateOf(false)
         private set
+
+    /** The search icon of the input box: while on, every message is a web search. */
+    var searchMode by mutableStateOf(false)
 
     /** The preview or contact-choice card waiting for the user. */
     var pending by mutableStateOf<PendingAction?>(null)
@@ -142,6 +151,11 @@ class ChatViewModel : ViewModel() {
             LlmMessage(if (m.fromUser) Role.USER else Role.ASSISTANT, plain.text)
         }.takeLast(6)
         post(ChatMessage(nextId++, true, MessageBody.Plain(t)))
+        val online = deps?.online
+        if (searchMode && online != null) {
+            fetch { online.run(OnlineRequest.Search(t, replyLang == "ar")) }
+            return
+        }
         when (val step = local().plan(t)) {
             is LocalActions.Step.Answer -> {
                 addAssistant(step.body)
@@ -149,6 +163,29 @@ class ChatViewModel : ViewModel() {
             }
             is LocalActions.Step.Confirm -> {
                 pending = step.card
+                return
+            }
+            null -> Unit
+        }
+        val request = online?.parse(t)
+        if (online != null && request != null) {
+            fetch { online.run(request) }
+            return
+        }
+        when (val plan = deps?.services?.plan(t)) {
+            is Plan.Fetch -> {
+                fetch(plan.run)
+                return
+            }
+            is Plan.Say -> {
+                addAssistant(MessageBody.Web(plan.text))
+                return
+            }
+            is Plan.Ask -> {
+                when (val step = local().propose(plan.call, plan.detail)) {
+                    is LocalActions.Step.Confirm -> pending = step.card
+                    is LocalActions.Step.Answer -> addAssistant(step.body)
+                }
                 return
             }
             null -> Unit
@@ -162,6 +199,22 @@ class ChatViewModel : ViewModel() {
                         post(ChatMessage(nextId++, false, result.toBody(), replyLang, Source.MODEL))
                     else -> post(ChatMessage(nextId++, false, result.toBody(), replyLang))
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                addAssistant(MessageBody.UnexpectedError)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** Network work off the main thread; the answer is shown only, never spoken or given to the model. */
+    private fun fetch(run: () -> String) {
+        busy = true
+        viewModelScope.launch {
+            try {
+                addAssistant(MessageBody.Web(withContext(Dispatchers.IO) { run() }))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -413,7 +466,9 @@ class ChatViewModel : ViewModel() {
             }
             is PendingAction.ConfirmLocal -> {
                 pending = null
-                addAssistant(local().run(p.call))
+                val services = deps?.services
+                if (p.call.name == Services.ACTION && services != null) fetch { services.execute(p.call) }
+                else addAssistant(local().run(p.call))
             }
             else -> Unit
         }
@@ -442,7 +497,7 @@ class ChatViewModel : ViewModel() {
         messages.add(message)
         val d = deps ?: return
         // Contact results and notifications hold other people's data, so they are never written down.
-        if (d.settings.saveHistory && message.body !is MessageBody.ContactsFound &&
+        if (d.settings.saveHistory && message.body !is MessageBody.ContactsFound && message.body !is MessageBody.Web &&
             message.body !is MessageBody.NotificationList
         ) {
             d.log?.append(message.fromUser, d.render(message))
