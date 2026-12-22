@@ -1,5 +1,16 @@
 package com.personal.assistant.ui
 
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -166,13 +177,36 @@ fun ChatScreen(
         }
     }
 
+    LaunchedEffect(vm.listenRequest) {
+        if (vm.listenRequest) {
+            vm.listenRequest = false
+            if (!listening) onMicClick()
+        }
+    }
+
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var sheetOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            ChatDrawer(
+                userName = settings.userName,
+                onNewChat = { speechOutput.stop(); vm.clearChat(); scope.launch { drawer.close() } },
+                onCommand = { vm.send(it); scope.launch { drawer.close() } },
+                onSettings = onOpenSettings
+            )
+        }
+    ) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar: menu, title, speaker toggle
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconSlot(stringResource(R.string.settings), onOpenSettings) { MenuIcon(colors.onBackground) }
+            IconSlot(stringResource(R.string.cd_menu), { scope.launch { drawer.open() } }) { MenuIcon(colors.onBackground) }
             Text(
                 text = stringResource(R.string.app_name),
                 modifier = Modifier.weight(1f),
@@ -224,6 +258,13 @@ fun ChatScreen(
             }
         }
 
+        Attachments(
+            open = sheetOpen,
+            onClose = { sheetOpen = false },
+            onCommand = { vm.send(it) },
+            onSaveText = vm::offerShared
+        )
+
         // Input card
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -253,6 +294,12 @@ fun ChatScreen(
                     modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CircleButton(
+                        background = colors.surfaceVariant,
+                        description = stringResource(R.string.cd_attach),
+                        onClick = { sheetOpen = true }
+                    ) { PlusIcon(colors.onSurfaceVariant) }
+                    Spacer(Modifier.padding(4.dp))
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.Transparent,
@@ -292,6 +339,20 @@ fun ChatScreen(
             }
         }
     }
+    }
+}
+
+/** Copies the whole message; a long press on the text selects part of it. */
+@Composable
+private fun CopyButton(text: String) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val done = stringResource(R.string.copied)
+    IconSlot(stringResource(R.string.copy), {
+        clipboard.setText(AnnotatedString(text))
+        // Android 13 and later show their own confirmation.
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, done, Toast.LENGTH_SHORT).show()
+    }) { CopyIcon(MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable
@@ -309,30 +370,36 @@ private fun MessageItem(message: ChatMessage) {
             color = colors.onSurfaceVariant
         )
 
-        message.fromUser -> Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        message.fromUser -> Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = colors.surfaceVariant,
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
-                Text(
-                    text = text,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
-                )
+                SelectionContainer {
+                    Text(
+                        text = text,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+                    )
+                }
             }
+            CopyButton(text)
         }
 
         else -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            Text(
-                text = text,
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = FontFamily.Serif,
-                    lineHeight = 26.sp,
-                    textDirection = TextDirection.Content
+            SelectionContainer {
+                Text(
+                    text = text,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = FontFamily.Serif,
+                        lineHeight = 26.sp,
+                        textDirection = TextDirection.Content
+                    )
                 )
-            )
+            }
+            CopyButton(text)
             message.source?.let { src ->
                 Text(
                     text = context.getString(if (src == Source.MODEL) R.string.badge_model else R.string.badge_rule),

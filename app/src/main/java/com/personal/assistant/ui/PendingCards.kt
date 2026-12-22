@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.actions.DeviceCommand
 import com.personal.assistant.actions.PhoneNumbers
+import com.personal.assistant.ai.LocalToolSchemas
 import java.text.DateFormat
 import java.text.DateFormatSymbols
 import java.util.Date
@@ -56,6 +57,7 @@ fun PendingCard(
                 is PendingAction.ConfirmWhatsApp -> ConfirmContent(pending, onConfirm, onCancel)
                 is PendingAction.ConfirmDevice -> ConfirmDeviceContent(pending.command, onConfirm, onCancel)
                 is PendingAction.ConfirmModelCall -> ConfirmModelContent(pending, onConfirm, onCancel)
+                is PendingAction.ConfirmLocal -> ConfirmLocalContent(pending, onConfirm, onCancel)
             }
         }
     }
@@ -227,6 +229,39 @@ private fun ConfirmDeviceContent(command: DeviceCommand, onConfirm: () -> Unit, 
     }
 }
 
+
+@Composable
+private fun ConfirmLocalContent(p: PendingAction.ConfirmLocal, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val title = when (p.call.name) {
+        LocalToolSchemas.FORGET -> R.string.card_forget_title
+        LocalToolSchemas.DELETE_TASKS -> R.string.card_delete_tasks_title
+        LocalToolSchemas.CLEAR_NOTIFICATIONS -> R.string.card_clear_title
+        LocalToolSchemas.REPLY -> R.string.card_reply_title
+        "schedule_task" -> R.string.card_task_title
+        "remember_fact" -> R.string.card_fact_title
+        "schedule_repeating" -> R.string.card_task_title
+        "delete_item" -> R.string.card_delete_item_title
+        "run_routine" -> R.string.card_routine_title
+        "morning_summary" -> R.string.card_morning_title
+        "save_shared" -> R.string.card_shared_title
+        else -> R.string.card_notifications_title
+    }
+    Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(10.dp))
+    if (p.detail.isNotEmpty()) {
+        Text(
+            text = p.detail,
+            modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
+        Spacer(Modifier.padding(4.dp))
+        Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm_run)) }
+    }
+}
 
 /** Generic preview of a model-chosen call: the exact tool name and arguments that will run. */
 @Composable

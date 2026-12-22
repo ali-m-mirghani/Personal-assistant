@@ -71,7 +71,22 @@ object ToolSchemas {
             listOf(str("title"), str("start_iso"), str("end_iso"), str("location", required = false)),
             requiresConfirmation = true
         ),
-        ToolSchema("lookup_contact", "Look up a contact locally.", listOf(str("query")), requiresConfirmation = false)
+        ToolSchema("lookup_contact", "Look up a contact locally.", listOf(str("query")), requiresConfirmation = false),
+        ToolSchema(
+            "schedule_task", "Remind about something on a date.",
+            listOf(str("title"), str("start_iso")),
+            requiresConfirmation = true
+        ),
+        ToolSchema(
+            "read_notifications", "Show phone notifications.",
+            listOf(str("mode", allowed = listOf("list", "summary")), str("app_name", required = false)),
+            requiresConfirmation = true
+        ),
+        ToolSchema(
+            "remember_fact", "Save a fact the user asks to remember.",
+            listOf(str("key"), str("value")),
+            requiresConfirmation = true
+        )
     )
 
     fun find(name: String): ToolSchema? = all.firstOrNull { it.name == name }

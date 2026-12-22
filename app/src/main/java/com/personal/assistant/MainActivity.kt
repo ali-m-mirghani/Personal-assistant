@@ -1,5 +1,10 @@
 package com.personal.assistant
 
+import android.content.Intent
+import com.personal.assistant.features.AndroidCalendarSource
+import com.personal.assistant.features.AndroidPhone
+import com.personal.assistant.features.Features
+import com.personal.assistant.notify.NotificationFormatter
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,6 +32,12 @@ import com.personal.assistant.assistant.AssistantSetup
 import com.personal.assistant.data.ChatLog
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.local.LocalModels
+import androidx.compose.runtime.LaunchedEffect
+import com.personal.assistant.assistant.AnvoWidget
+import com.personal.assistant.memory.PersonalMemory
+import com.personal.assistant.tasks.AndroidTaskScheduler
+import com.personal.assistant.tasks.taskStore
+import com.personal.assistant.notify.AndroidNotificationSource
 import com.personal.assistant.ui.AnvoTheme
 import com.personal.assistant.ui.AssistantSetupScreen
 import com.personal.assistant.ui.ChatDeps
@@ -92,7 +103,22 @@ open class MainActivity : ComponentActivity() {
                                 val context = m.lang?.let { LocaleContext.forLanguage(this@MainActivity, it) }
                                     ?: this@MainActivity
                                 m.body.resolve(context)
-                            }
+                            },
+                            PersonalMemory(File(applicationContext.filesDir, "memory.txt")),
+                            AndroidNotificationSource(applicationContext),
+                            PersonalMemory(File(applicationContext.filesDir, "notes.txt"), maxEntries = 200),
+                            taskStore(applicationContext),
+                            AndroidTaskScheduler(applicationContext),
+                            Features(
+                                applicationContext.filesDir,
+                                AndroidPhone(applicationContext),
+                                AndroidCalendarSource(applicationContext),
+                                taskStore(applicationContext),
+                                notificationSummary = {
+                                    val source = AndroidNotificationSource(applicationContext)
+                                    if (source.hasAccess()) source.current()?.let { NotificationFormatter.summary(it) } else null
+                                }
+                            )
                         )
                     )
                     // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics. First run starts on the assistant setup
@@ -102,6 +128,23 @@ open class MainActivity : ComponentActivity() {
                             if (!settings.onboardingDone && !AssistantSetup.isDefault(applicationContext)) SCREEN_SETUP
                             else SCREEN_CHAT
                         )
+                    }
+                    // The home screen widget. Only fixed flags are read: other apps can start the assist activity.
+                    LaunchedEffect(Unit) {
+                        if (savedInstanceState == null) {
+                            if (intent.action == Intent.ACTION_SEND) {
+                                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let {
+                                    screen = SCREEN_CHAT
+                                    vm.offerShared(it)
+                                }
+                            } else if (intent.getBooleanExtra(AnvoWidget.EXTRA_LISTEN, false)) {
+                                screen = SCREEN_CHAT
+                                vm.listenRequest = true
+                            } else if (intent.getBooleanExtra(AnvoWidget.EXTRA_TASKS, false)) {
+                                screen = SCREEN_CHAT
+                                vm.send(if (resources.configuration.locales[0].language == "ar") "مهامي" else "my tasks")
+                            }
+                        }
                     }
                     when (screen) {
                         SCREEN_SETUP -> AssistantSetupScreen(

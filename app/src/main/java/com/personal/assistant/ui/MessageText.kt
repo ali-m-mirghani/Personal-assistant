@@ -7,6 +7,26 @@ import com.personal.assistant.actions.FailureReason
 import com.personal.assistant.ai.ModelIssue
 
 fun MessageBody.resolve(context: Context): String = when (this) {
+    is MessageBody.NotificationList ->
+        if (lines.isEmpty()) context.getString(R.string.msg_no_notifications) else lines.joinToString("\n")
+    MessageBody.NotificationsNoAccess -> context.getString(R.string.msg_notifications_access)
+    MessageBody.NotificationsNotReady -> context.getString(R.string.msg_notifications_not_ready)
+    is MessageBody.Remembered -> context.getString(R.string.msg_remembered, alias, name)
+    is MessageBody.Forgotten ->
+        context.getString(if (found) R.string.msg_forgotten else R.string.msg_not_remembered, alias)
+    is MessageBody.Local -> text
+    is MessageBody.FactSaved -> context.getString(R.string.msg_fact_saved, key, value)
+    is MessageBody.FactAnswer -> "$key: $value"
+    is MessageBody.TaskScheduled ->
+        context.getString(if (canNotify) R.string.msg_task_saved else R.string.msg_task_saved_muted, line)
+    is MessageBody.TaskList ->
+        if (lines.isEmpty()) context.getString(R.string.msg_no_tasks) else lines.joinToString("\n")
+    is MessageBody.TasksDeleted -> context.getString(R.string.msg_tasks_deleted, count)
+    MessageBody.NotificationsCleared -> context.getString(R.string.msg_notifications_cleared)
+    MessageBody.ReplySent -> context.getString(R.string.msg_reply_sent)
+    MessageBody.ReplyFailed -> context.getString(R.string.msg_reply_failed)
+    is MessageBody.MemoryList ->
+        if (lines.isEmpty()) context.getString(R.string.msg_memory_empty) else lines.joinToString("\n")
     MessageBody.UnexpectedError -> context.getString(R.string.msg_unexpected_error)
     is MessageBody.Plain -> text
     is MessageBody.ToolProposed -> context.getString(R.string.msg_tool_proposed, summary)

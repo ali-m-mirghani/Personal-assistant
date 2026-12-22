@@ -49,6 +49,23 @@ sealed interface MessageBody {
     data class AppNotFound(val name: String) : MessageBody
     object InvalidTime : MessageBody
     object UnexpectedError : MessageBody
+    data class NotificationList(val lines: List<String>) : MessageBody
+    object NotificationsNoAccess : MessageBody
+    object NotificationsNotReady : MessageBody
+    data class Remembered(val alias: String, val name: String) : MessageBody
+    data class Forgotten(val alias: String, val found: Boolean) : MessageBody
+    data class MemoryList(val lines: List<String>) : MessageBody
+    /** An offline feature's answer, already worded. Not sent to the model. */
+    data class Local(val text: String) : MessageBody
+    data class FactSaved(val key: String, val value: String) : MessageBody
+    data class FactAnswer(val key: String, val value: String) : MessageBody
+    /** [canNotify] false: notifications are off for Anvo, so the user is told to allow them. */
+    data class TaskScheduled(val line: String, val canNotify: Boolean) : MessageBody
+    data class TaskList(val lines: List<String>) : MessageBody
+    data class TasksDeleted(val count: Int) : MessageBody
+    object NotificationsCleared : MessageBody
+    object ReplySent : MessageBody
+    object ReplyFailed : MessageBody
 }
 
 /** [lang] is the language ("ar" or "en") the message is shown in; null follows the interface language. */
@@ -88,4 +105,7 @@ sealed interface PendingAction {
      * navigation, contact lookup). Confirming runs it through the normal flow. See policy.confirm_all_model_tool_calls.
      */
     data class ConfirmModelCall(val call: ToolCall, val userText: String) : PendingAction
+
+    /** A memory, task or notification action. [detail] is exactly what the card shows. */
+    data class ConfirmLocal(val call: ToolCall, val detail: String = "") : PendingAction
 }

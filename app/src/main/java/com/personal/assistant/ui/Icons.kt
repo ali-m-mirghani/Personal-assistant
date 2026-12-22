@@ -171,3 +171,19 @@ fun CircleButton(
         contentAlignment = Alignment.Center
     ) { content() }
 }
+
+@Composable
+fun CopyIcon(color: Color, modifier: Modifier = Modifier.size(16.dp)) = Canvas(modifier) {
+    val w = size.width
+    val stroke = Stroke(w * 0.09f)
+    drawRoundRect(color, Offset(w * 0.34f, w * 0.34f), Size(w * 0.56f, w * 0.56f), CornerRadius(w * 0.12f), style = stroke)
+    drawLine(color, Offset(w * 0.14f, w * 0.14f), Offset(w * 0.66f, w * 0.14f), w * 0.09f, StrokeCap.Round)
+    drawLine(color, Offset(w * 0.14f, w * 0.14f), Offset(w * 0.14f, w * 0.66f), w * 0.09f, StrokeCap.Round)
+}
+
+@Composable
+fun PlusIcon(color: Color, modifier: Modifier = Modifier.size(20.dp)) = Canvas(modifier) {
+    val w = size.width
+    drawLine(color, Offset(w * 0.5f, w * 0.15f), Offset(w * 0.5f, w * 0.85f), w * 0.1f, StrokeCap.Round)
+    drawLine(color, Offset(w * 0.15f, w * 0.5f), Offset(w * 0.85f, w * 0.5f), w * 0.1f, StrokeCap.Round)
+}

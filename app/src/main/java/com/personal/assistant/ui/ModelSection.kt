@@ -1,5 +1,10 @@
 package com.personal.assistant.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import com.personal.assistant.local.DownloadMeter
+import com.personal.assistant.local.DownloadService
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,18 +68,44 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
             val busyHere = (state as? ModelState.Downloading)?.spec == spec || (state as? ModelState.Verifying)?.spec == spec
             // filesVersion is read so this block recomposes after a file change.
             val fileState = remember(filesVersion, state) { models.manager.fileState(spec) }
+            val startNow = {
+                models.manager.startDownload(spec, mobileData)
+                DownloadService.start(context)
+            }
+            // The download starts whatever the answer; without the permission there is only no notification.
+            val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { startNow() }
+            val download = {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else startNow()
+            }
             when (val st = state) {
                 is ModelState.Downloading -> if (st.spec == spec) {
                     val total = st.total.coerceAtLeast(1L)
-                    Text(
-                        stringResource(
-                            if (st.importing) R.string.model_importing else R.string.model_downloading,
-                            (st.done / 1_048_576L).toInt(), (total / 1_048_576L).toInt()
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    if (st.importing) {
+                        Text(
+                            stringResource(R.string.model_importing, (st.done / 1_048_576L).toInt(), (total / 1_048_576L).toInt()),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        Text(
+                            stringResource(
+                                R.string.model_progress, DownloadMeter.megabytes(st.done), DownloadMeter.megabytes(total),
+                                (st.done * 100 / total).toInt()
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            stringResource(R.string.model_speed, DownloadMeter.megabytes(st.speed), DownloadMeter.duration(st.eta)),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     LinearProgressIndicator(progress = { (st.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 }
+                is ModelState.Paused -> if (st.spec == spec) Text(
+                    stringResource(R.string.model_paused, DownloadMeter.megabytes(st.done), DownloadMeter.megabytes(st.total)),
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 is ModelState.Verifying -> if (st.spec == spec) Text(stringResource(R.string.model_verifying))
                 is ModelState.Failed -> if (st.spec == spec) Text(
                     errorText(st.error, st.detail),
@@ -83,7 +114,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                 )
                 ModelState.Idle -> Unit
             }
-            if (!busyHere) {
+            if (!busyHere && state !is ModelState.Paused) {
                 Text(
                     when (fileState) {
                         FileState.NONE -> stringResource(R.string.model_state_none)
@@ -96,14 +127,20 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (busyHere) {
-                    OutlinedButton(onClick = { models.manager.cancel() }) { Text(stringResource(R.string.model_cancel)) }
+                    val downloading = state as? ModelState.Downloading
+                    if (downloading != null && !downloading.importing) {
+                        Button(onClick = { models.manager.pause() }) { Text(stringResource(R.string.model_pause)) }
+                    }
+                    OutlinedButton(onClick = { models.manager.discard(spec) }) { Text(stringResource(R.string.model_cancel)) }
                 } else {
                     if (fileState == FileState.NONE || fileState == FileState.PARTIAL) {
-                        Button(onClick = { models.manager.startDownload(spec, mobileData) }) {
+                        Button(onClick = download) {
                             Text(stringResource(if (fileState == FileState.PARTIAL) R.string.model_resume else R.string.model_download))
                         }
                     }
-                    if (fileState != FileState.NONE) {
+                    if (fileState == FileState.PARTIAL) {
+                        OutlinedButton(onClick = { models.manager.discard(spec) }) { Text(stringResource(R.string.model_cancel)) }
+                    } else if (fileState != FileState.NONE) {
                         OutlinedButton(onClick = { scope.launch { models.deleteModel(spec) } }) {
                             Text(stringResource(R.string.model_delete))
                         }

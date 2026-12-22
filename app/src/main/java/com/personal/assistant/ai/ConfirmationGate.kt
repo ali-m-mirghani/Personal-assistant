@@ -6,7 +6,13 @@ import com.personal.assistant.actions.DeviceCommand
 object ConfirmationGate {
     /** These always show a preview of their own, whoever proposed them. */
     val SENSITIVE: Set<String> =
-        setOf("send_whatsapp_message", "make_call", "set_alarm", "set_timer", "create_calendar_event")
+        setOf(
+            "send_whatsapp_message", "make_call", "set_alarm", "set_timer", "create_calendar_event",
+            "schedule_task", "read_notifications", "remember_fact"
+        )
+
+    /** Local actions (see [LocalToolSchemas]): each one waits for its card. */
+    val SENSITIVE_LOCAL: Set<String> = LocalToolSchemas.all.map { it.name }.toSet()
 
     /** A model call with no preview of its own gets the generic one first (policy of models.json). */
     fun needsModelPreview(toolName: String, source: Source, confirmAllModelCalls: Boolean, confirmed: Boolean): Boolean =

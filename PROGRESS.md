@@ -10,8 +10,9 @@
 | 5 منفّذ مهام الجهاز | منتهية (أكّدها المستخدم) | 2026-12-20 | — |
 | 6 الموجّه القاعدي والأوامر دون إنترنت | منتهية (أكّدها المستخدم: نجحت الاختبارات والتشغيل على الهاتف) | 2026-12-20 | — |
 | 7 مقارنة النماذج | منتهية: لا مرشح يبلغ العتبات؛ القرار: M=Qwen3 0.6B وL=Qwen3 1.7B مع تأكيد كل استدعاء من النموذج، وS بلا نموذج | 2026-12-20 | — |
-| 8 المحرك المحلي | الخطوة 1 (البناء الأصلي) كُتبت وفُحصت جزئياً؛ بانتظار نجاح CI قبل الخطوة 2 | 2026-12-21 | — |
-| 9–10 | لم تبدأ | — | — |
+| 8 المحرك المحلي | نجح بناء CI، وتجربة الهاتف لم تُؤكَّد | 2026-12-22 | Build APK #23 |
+| 9 الصقل والأمان | نجح بناء CI، وتجربة الهاتف لم تُؤكَّد | 2026-12-22 | Build APK #23 |
+| 10 الذاكرة الشخصية والإشعارات والأداة | أُكمل الباقي عدا whisper، بانتظار الرفع وCI والهاتف | 2026-12-22 | — |
 
 ## ملفات المرحلة 2
 - voice: SpeechInput.kt, SpeechOutput.kt
@@ -71,3 +72,10 @@
 
 ## ملفات المرحلة 9
 - جديدة: ConfirmationGate.kt، ChatLog.kt، CrashMarker.kt، Phase9Test.kt، SafetyTest.kt
+
+## ملفات المرحلة 10
+- جديدة: memory/MemoryRules.kt، memory/PersonalMemory.kt، MemoryTest.kt
+
+- AppShortcut.kt، ReminderRules.kt، AnvoWidget.kt وموارده، Phase10RulesTest.kt
+
+- notify/Notifications.kt، AnvoNotificationListener.kt، NotificationsTest.kt. المؤجل للمرحلة 11: whisper.cpp

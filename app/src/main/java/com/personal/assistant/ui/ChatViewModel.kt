@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.personal.assistant.actions.ActionExecutor
 import com.personal.assistant.actions.ActionResult
+import com.personal.assistant.actions.AppShortcut
 import com.personal.assistant.actions.DeviceCommand
 import com.personal.assistant.actions.DeviceFlow
 import com.personal.assistant.actions.DeviceOutcome
@@ -27,12 +28,18 @@ import com.personal.assistant.ai.LlmMessage
 import com.personal.assistant.ai.LLMBackend
 import com.personal.assistant.ai.NoModelBackend
 import com.personal.assistant.ai.Role
+import com.personal.assistant.ai.RuleRouter
 import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.contacts.ContactSource
 import com.personal.assistant.data.ChatLog
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.lang.LanguageDetector
+import com.personal.assistant.memory.PersonalMemory
+import com.personal.assistant.features.Features
+import com.personal.assistant.notify.NotificationSource
+import com.personal.assistant.tasks.TaskScheduler
+import com.personal.assistant.tasks.TaskStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,7 +59,13 @@ class ChatDeps(
     /** Null, or switched off in Settings: nothing is kept. */
     val log: ChatLog? = null,
     /** A message as the text the user saw, for the log. */
-    val render: (ChatMessage) -> String = { (it.body as? MessageBody.Plain)?.text.orEmpty() }
+    val render: (ChatMessage) -> String = { (it.body as? MessageBody.Plain)?.text.orEmpty() },
+    val memory: PersonalMemory? = null,
+    val notifications: NotificationSource? = null,
+    val notes: PersonalMemory? = null,
+    val tasks: TaskStore? = null,
+    val scheduler: TaskScheduler? = null,
+    val features: Features? = null
 )
 
 class ChatViewModel : ViewModel() {
@@ -109,7 +122,8 @@ class ChatViewModel : ViewModel() {
             d.log?.load()?.forEach { messages.add(ChatMessage(nextId++, it.fromUser, MessageBody.Plain(it.text))) }
             lastSpokenId = nextId - 1 // old answers are not read aloud again
         }
-        agent = AgentClient(DefaultRuleRouter, d.backend)
+        val rules = RuleRouter { text -> DefaultRuleRouter.match(text) ?: AppShortcut.match(text) { d.apps.launchableApps() } }
+        agent = AgentClient(rules, d.backend)
         flow = WhatsAppFlow(d.settings, d.contacts)
         deviceFlow = DeviceFlow(d.settings, d.contacts, d.apps, directCall = { d.settings.directCall })
     }
@@ -128,6 +142,17 @@ class ChatViewModel : ViewModel() {
             LlmMessage(if (m.fromUser) Role.USER else Role.ASSISTANT, plain.text)
         }.takeLast(6)
         post(ChatMessage(nextId++, true, MessageBody.Plain(t)))
+        when (val step = local().plan(t)) {
+            is LocalActions.Step.Answer -> {
+                addAssistant(step.body)
+                return
+            }
+            is LocalActions.Step.Confirm -> {
+                pending = step.card
+                return
+            }
+            null -> Unit
+        }
         busy = true
         viewModelScope.launch {
             try {
@@ -147,6 +172,45 @@ class ChatViewModel : ViewModel() {
         }
     }
 
+    private fun local() = LocalActions(
+        deps?.memory, deps?.notifications, deps?.notes, deps?.tasks, deps?.scheduler, features = deps?.features
+    )
+
+    /** A new chat: the messages on screen and the saved history go. */
+    fun clearChat() {
+        messages.clear()
+        pending = null
+        waiting = null
+        waitingCall = null
+        deps?.log?.clear()
+    }
+
+    /** Text from the share sheet of another app. */
+    fun offerShared(text: String) {
+        when (val step = local().shared(text)) {
+            is LocalActions.Step.Confirm -> pending = step.card
+            is LocalActions.Step.Answer -> addAssistant(step.body)
+        }
+    }
+
+    /** Set by the home screen widget; the chat screen starts the microphone once and clears it. */
+    var listenRequest by mutableStateOf(false)
+
+    /** "mom" becomes the remembered contact name; the preview card then shows that name. */
+    private fun withRememberedName(call: ToolCall): ToolCall {
+        val key = if (call.name == "lookup_contact") "query" else "recipient_query"
+        val name = (call.args[key] as? String)?.let { deps?.memory?.resolve(it) } ?: return call
+        return call.copy(args = call.args + (key to name))
+    }
+
+    private fun withRememberedName(req: WhatsAppRequest): WhatsAppRequest {
+        val memory = deps?.memory ?: return req
+        // A cut of the sentence that is a remembered word wins over longer cuts.
+        val known = req.splits.mapNotNull { s -> memory.resolve(s.recipient)?.let { s.copy(recipient = it) } }
+        if (known.isEmpty()) return req
+        return req.copy(recipientQuery = known.first().recipient, splits = known)
+    }
+
     private suspend fun handleProposal(call: ToolCall, source: Source, userText: String, confirmed: Boolean = false) {
         requestSource = source
         val f = flow
@@ -155,12 +219,19 @@ class ChatViewModel : ViewModel() {
             pending = PendingAction.ConfirmModelCall(call, userText)
             return
         }
+        val local = local()
         when {
+            local.handles(call.name) ->
+                if (confirmed) addAssistant(local.run(call))
+                else when (val step = local.propose(call)) {
+                    is LocalActions.Step.Confirm -> pending = step.card
+                    is LocalActions.Step.Answer -> addAssistant(step.body)
+                }
             f != null && call.name == "send_whatsapp_message" ->
-                runSend(f, f.requestFrom(call, source == Source.RULE, userText))
+                runSend(f, withRememberedName(f.requestFrom(call, source == Source.RULE, userText)))
             f != null && call.name == "lookup_contact" ->
-                runLookup(f, call.args["query"] as? String ?: "")
-            df != null && df.handles(call.name) -> runDevice(df, call)
+                runLookup(f, withRememberedName(call).args["query"] as? String ?: "")
+            df != null && df.handles(call.name) -> runDevice(df, withRememberedName(call))
             else -> addAssistant(
                 MessageBody.ToolProposed("${call.name}(${call.args.entries.joinToString { "${it.key}=${it.value}" }})")
             )
@@ -340,6 +411,10 @@ class ChatViewModel : ViewModel() {
                     }
                 }
             }
+            is PendingAction.ConfirmLocal -> {
+                pending = null
+                addAssistant(local().run(p.call))
+            }
             else -> Unit
         }
     }
@@ -366,8 +441,10 @@ class ChatViewModel : ViewModel() {
     private fun post(message: ChatMessage) {
         messages.add(message)
         val d = deps ?: return
-        // Contact search results hold other people's numbers, so they are never written down.
-        if (d.settings.saveHistory && message.body !is MessageBody.ContactsFound) {
+        // Contact results and notifications hold other people's data, so they are never written down.
+        if (d.settings.saveHistory && message.body !is MessageBody.ContactsFound &&
+            message.body !is MessageBody.NotificationList
+        ) {
             d.log?.append(message.fromUser, d.render(message))
         }
     }

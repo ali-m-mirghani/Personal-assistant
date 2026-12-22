@@ -16,5 +16,11 @@
   {"name":"create_calendar_event","description":"Create a calendar event.","requires_confirmation":true,"one_of_required":[],
    "params":[{"name":"title","type":"string","required":true},{"name":"start_iso","type":"string","required":true},{"name":"end_iso","type":"string","required":true},{"name":"location","type":"string","required":false}]},
   {"name":"lookup_contact","description":"Look up a contact locally.","requires_confirmation":false,"one_of_required":[],
-   "params":[{"name":"query","type":"string","required":true}]}
+   "params":[{"name":"query","type":"string","required":true}]},
+  {"name":"schedule_task","description":"Remind about something on a date.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"title","type":"string","required":true},{"name":"start_iso","type":"string","required":true}]},
+  {"name":"read_notifications","description":"Show phone notifications.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"mode","type":"string","required":true,"allowed":["list","summary"]},{"name":"app_name","type":"string","required":false}]},
+  {"name":"remember_fact","description":"Save a fact the user asks to remember.","requires_confirmation":true,"one_of_required":[],
+   "params":[{"name":"key","type":"string","required":true},{"name":"value","type":"string","required":true}]}
 ]

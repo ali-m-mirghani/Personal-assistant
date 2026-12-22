@@ -13,8 +13,8 @@ android {
         applicationId = "com.personal.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.10.0"
 
         // Native inference (llama.cpp) runs on arm64 phones only; other ABIs simply have no model engine.
         ndk {

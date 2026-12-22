@@ -1,5 +1,9 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,8 +75,9 @@ fun SettingsScreen(
 
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Section(R.string.section_profile) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; settings.userName = it },
@@ -97,6 +102,9 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            }
+
+            Section(R.string.section_general) {
             OutlinedButton(onClick = onOpenAssistantSetup, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.setting_assistant))
             }
@@ -112,10 +120,14 @@ fun SettingsScreen(
                 language = "ar"; settings.uiLanguage = "ar"; onLanguageChanged()
             }
 
+            }
+
+            Section(R.string.section_voice) {
             SwitchRow(R.string.setting_speak, speak) { speak = it; settings.speakReplies = it }
             SwitchRow(R.string.setting_direct_call, directCall) { directCall = it; settings.directCall = it }
-            SwitchRow(R.string.setting_model_enabled, modelEnabled) { modelEnabled = it; settings.modelEnabled = it }
+            }
 
+            Section(R.string.section_history) {
             SwitchRow(R.string.setting_save_history, saveHistory) {
                 saveHistory = it; settings.saveHistory = it
                 if (!it) log.clear() // switching it off removes what was kept
@@ -125,6 +137,10 @@ fun SettingsScreen(
                     Text(stringResource(R.string.setting_clear_history))
                 }
             }
+            }
+
+            Section(R.string.section_model) {
+            SwitchRow(R.string.setting_model_enabled, modelEnabled) { modelEnabled = it; settings.modelEnabled = it }
 
             Text(stringResource(R.string.setting_memory_tier), style = MaterialTheme.typography.titleSmall)
             OptionRow(tier == "auto", R.string.tier_auto) { tier = "auto"; settings.memoryTier = "auto" }
@@ -133,7 +149,27 @@ fun SettingsScreen(
             OptionRow(tier == "L", R.string.tier_l) { tier = "L"; settings.memoryTier = "L" }
 
             ModelSection(settings, models, onOpenDiagnostics)
+            }
         }
+    }
+}
+
+/** A titled card, so related settings read as one group. */
+@Composable
+private fun Section(titleRes: Int, content: @Composable ColumnScope.() -> Unit) {
+    Text(
+        stringResource(titleRes),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+    )
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 

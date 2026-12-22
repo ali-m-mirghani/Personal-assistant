@@ -1,5 +1,10 @@
 package com.personal.assistant.local
 
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.util.concurrent.atomic.AtomicLong
 import android.content.ContentResolver
 import android.content.Context
 import android.net.ConnectivityManager
@@ -18,7 +23,12 @@ enum class ManagerError { OFFLINE, NEED_WIFI, NO_SPACE, NETWORK, HTTP, BAD_SIZE,
 
 sealed interface ModelState {
     object Idle : ModelState
-    data class Downloading(val spec: ModelSpec, val done: Long, val total: Long, val importing: Boolean = false) : ModelState
+    /** [speed] in bytes per second; [eta] in seconds, -1 while unknown. */
+    data class Downloading(
+        val spec: ModelSpec, val done: Long, val total: Long, val importing: Boolean = false,
+        val speed: Long = 0, val eta: Long = -1
+    ) : ModelState
+    data class Paused(val spec: ModelSpec, val done: Long, val total: Long) : ModelState
     data class Verifying(val spec: ModelSpec) : ModelState
     data class Failed(val spec: ModelSpec, val error: ManagerError, val detail: String) : ModelState
 }
@@ -50,6 +60,8 @@ class LocalModelManager(
     val filesVersion: StateFlow<Int> = _filesVersion.asStateFlow()
 
     @Volatile private var cancelled = false
+    /** Cancel also removes the partial file; pause keeps it. */
+    @Volatile private var discarding = false
     @Volatile private var job: Job? = null
 
     val busy: Boolean get() = job?.isActive == true
@@ -71,6 +83,9 @@ class LocalModelManager(
     fun startDownload(spec: ModelSpec, allowMobile: Boolean) {
         if (busy || !spec.usable) return
         cancelled = false
+        discarding = false
+        // Set before the coroutine starts, so the notification service never sees a stale Idle.
+        _state.value = ModelState.Downloading(spec, partialBytes(spec), spec.sizeBytes)
         job = scope.launch { runGuarded(spec) { download(spec, allowMobile) } }
     }
 
@@ -80,13 +95,25 @@ class LocalModelManager(
         job = scope.launch { runGuarded(spec) { import(resolver, uri, spec) } }
     }
 
-    /** Stops a running download or import. The partial download is kept, so the next start resumes it. */
-    fun cancel() {
+    /** Stops a running download. The partial file is kept, so the next start resumes it. */
+    fun pause() {
         cancelled = true
+    }
+
+    /** Stops a running download or import and throws the partial file away. */
+    fun discard(spec: ModelSpec) {
+        discarding = true
+        cancelled = true
+        if (!busy) {
+            partFor(spec).delete()
+            _state.value = ModelState.Idle
+            bump()
+        }
     }
 
     /** Removes the model and any partial file. The caller unloads the model first. */
     fun delete(spec: ModelSpec) {
+        discarding = true
         cancelled = true
         ModelFiles.deleteWithMarker(fileFor(spec))
         partFor(spec).delete()
@@ -110,19 +137,41 @@ class LocalModelManager(
         }
     }
 
-    private fun download(spec: ModelSpec, allowMobile: Boolean) {
+    private suspend fun download(spec: ModelSpec, allowMobile: Boolean) {
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         if (cm.activeNetwork == null) return fail(spec, ManagerError.OFFLINE, "no active network")
         if (!allowMobile && cm.isActiveNetworkMetered) return fail(spec, ManagerError.NEED_WIFI, "metered network")
 
         val part = partFor(spec)
-        _state.value = ModelState.Downloading(spec, part.length(), spec.sizeBytes)
-        val result = downloader.download(spec.url, part, spec.sizeBytes, { cancelled }) { done, total ->
-            _state.value = ModelState.Downloading(spec, done, total)
+        val received = AtomicLong(part.length())
+        val result = coroutineScope {
+            val meter = DownloadMeter(received.get(), System.nanoTime() / 1_000_000)
+            // Once a second, also when nothing arrives, so a stalled network shows as zero.
+            val ticker = launch(Dispatchers.Default) {
+                while (isActive) {
+                    delay(1000)
+                    val done = received.get()
+                    val speed = meter.sample(done, System.nanoTime() / 1_000_000)
+                    _state.value = ModelState.Downloading(
+                        spec, done, spec.sizeBytes, speed = speed, eta = meter.etaSeconds(spec.sizeBytes - done)
+                    )
+                }
+            }
+            try {
+                downloader.download(spec.url, part, spec.sizeBytes, { cancelled }) { done, _ -> received.set(done) }
+            } finally {
+                ticker.cancelAndJoin()
+            }
         }
         when (result) {
             DownloadResult.Done -> finish(spec, part)
-            DownloadResult.Cancelled -> _state.value = ModelState.Idle
+            DownloadResult.Cancelled ->
+                if (discarding) {
+                    part.delete()
+                    _state.value = ModelState.Idle
+                } else {
+                    _state.value = ModelState.Paused(spec, part.length(), spec.sizeBytes)
+                }
             is DownloadResult.Failed -> fail(spec, result.kind.toManager(), result.detail)
         }
     }

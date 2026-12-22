@@ -25,6 +25,6 @@ object DefaultRuleRouter : RuleRouter {
                 mapOf("recipient_query" to first.recipient, "message_body" to first.body)
             )
         }
-        return DeviceRules.match(text)
+        return ReminderRules.match(text) ?: DeviceRules.match(text)
     }
 }

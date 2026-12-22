@@ -18,6 +18,9 @@ open_settings_panel(panel: wifi|internet|volume) - Open a settings panel.
 navigate_to(destination: string) - Navigate to a place.
 create_calendar_event(title: string, start_iso: string, end_iso: string, location?: string) - Create a calendar event.
 lookup_contact(query: string) - Look up a contact locally.
+schedule_task(title: string, start_iso: string) - Remind about something on a date.
+read_notifications(mode: list|summary, app_name?: string) - Show phone notifications.
+remember_fact(key: string, value: string) - Save a fact the user asks to remember.
 Output exactly one JSON object: {"tool": <name>, "args": {...}} or {"reply": <short text>} when no tool fits.
 Examples:
 User: اضبط منبه الساعة 9 مساءً
