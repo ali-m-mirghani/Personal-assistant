@@ -15,35 +15,37 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
 
-// Warm paper tones and a terracotta accent, in the spirit of the Claude mobile app.
+// Anvo identity: crimson violet, gold for what belongs to the user.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFC96442),
+    primary = Color(0xFF9E1B6E),
     onPrimary = Color(0xFFFFFFFF),
-    background = Color(0xFFFAF9F5),
-    onBackground = Color(0xFF1F1E1D),
+    background = Color(0xFFFBF7FA),
+    onBackground = Color(0xFF1E1420),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1F1E1D),
-    surfaceVariant = Color(0xFFF0EEE6),
-    onSurfaceVariant = Color(0xFF6B6A68),
-    primaryContainer = Color(0xFFF0EEE6),
-    onPrimaryContainer = Color(0xFF1F1E1D),
-    outline = Color(0xFFD9D5C8),
-    outlineVariant = Color(0xFFE8E5DA)
+    onSurface = Color(0xFF1E1420),
+    surfaceVariant = Color(0xFFF3E8F0),
+    onSurfaceVariant = Color(0xFF6C5A6A),
+    primaryContainer = Color(0xFFF3E8F0),
+    onPrimaryContainer = Color(0xFF1E1420),
+    outline = Color(0xFFDCCBD8),
+    outlineVariant = Color(0xFFEADDE7),
+    tertiary = Color(0xFF8A6A25)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFD97757),
-    onPrimary = Color(0xFF1F1E1D),
-    background = Color(0xFF262624),
-    onBackground = Color(0xFFECEBE6),
-    surface = Color(0xFF30302E),
-    onSurface = Color(0xFFECEBE6),
-    surfaceVariant = Color(0xFF3A3936),
-    onSurfaceVariant = Color(0xFFA3A19B),
-    primaryContainer = Color(0xFF3A3936),
-    onPrimaryContainer = Color(0xFFECEBE6),
-    outline = Color(0xFF55534E),
-    outlineVariant = Color(0xFF454440)
+    primary = Color(0xFFB8237F),
+    onPrimary = Color(0xFFFFFFFF),
+    background = Color(0xFF0B070C),
+    onBackground = Color(0xFFEDE6DA),
+    surface = Color(0xFF141017),
+    onSurface = Color(0xFFEDE6DA),
+    surfaceVariant = Color(0xFF1A151D),
+    onSurfaceVariant = Color(0xFFB3AAB4),
+    primaryContainer = Color(0xFF2A1426),
+    onPrimaryContainer = Color(0xFFEDE6DA),
+    outline = Color(0xFF3A2E3D),
+    outlineVariant = Color(0xFF2A222D),
+    tertiary = Color(0xFFC9A35B)
 )
 
 @Composable

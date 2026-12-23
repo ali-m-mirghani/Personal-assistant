@@ -73,11 +73,11 @@ fun AppearanceSection() {
         Text(stringResource(R.string.look_accent))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ACCENTS.forEach { hex ->
-                val color = Look.color(hex)?.let { Color(it) } ?: Color(0xFFC96442)
+                val color = Look.color(hex)?.let { Color(it) } ?: Color(0xFFB8237F)
                 Box(
                     modifier = Modifier.size(34.dp).clip(CircleShape).background(color)
                         .border(if (look.accent == hex) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                        .semantics { contentDescription = hex.ifEmpty { "#C96442" } }
+                        .semantics { contentDescription = hex.ifEmpty { "#B8237F" } }
                         .clickable { set(look.copy(accent = hex)) }
                 )
             }
@@ -117,7 +117,7 @@ private fun ModeCard(mode: Int, label: Int, look: Look, pick: (Int) -> Unit) {
         val ink = if (mode == Look.DARK) Color(0xFFB0B0B0) else Color(0xFF555555)
         drawLine(ink, Offset(size.width * .18f, size.height * .25f), Offset(size.width * .68f, size.height * .25f), 4f)
         drawLine(ink, Offset(size.width * .18f, size.height * .42f), Offset(size.width * .52f, size.height * .42f), 4f)
-        drawCircle(Color(0xFFD97757), size.width * .08f, Offset(size.width * .75f, size.height * .72f))
+        drawCircle(Color(0xFFB8237F), size.width * .08f, Offset(size.width * .75f, size.height * .72f))
     }
 }
 

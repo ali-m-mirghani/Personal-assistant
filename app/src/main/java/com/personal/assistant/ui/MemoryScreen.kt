@@ -1,6 +1,9 @@
 package com.personal.assistant.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.features.Lines
 import com.personal.assistant.memory.PersonalMemory
@@ -53,13 +55,19 @@ fun MemoryScreen(onBack: () -> Unit) {
                 Text(
                     stringResource(title),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(top = 16.dp)
                 )
                 items.forEach { item ->
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.text, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { deleting = item }) { Text(stringResource(R.string.memory_delete)) }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    ) {
+                        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+                            TextButton(onClick = { deleting = item }) { Text(stringResource(R.string.memory_delete)) }
+                        }
                     }
                 }
             }

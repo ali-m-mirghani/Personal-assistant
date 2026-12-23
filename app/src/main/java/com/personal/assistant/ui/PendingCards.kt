@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,10 +47,9 @@ fun PendingCard(
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surface,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, colors.outlineVariant)
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surfaceVariant,
+        border = BorderStroke(1.dp, colors.primary)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             when (pending) {
@@ -78,7 +78,7 @@ private fun ChooseContent(p: PendingAction.ChooseContact, onChoose: (Int) -> Uni
         p.options.forEachIndexed { index, option ->
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = colors.surfaceVariant,
+                color = colors.background,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChoose(index) }
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -116,7 +116,7 @@ private fun ConfirmContent(p: PendingAction.ConfirmWhatsApp, onConfirm: () -> Un
     Spacer(Modifier.height(10.dp))
     Text(stringResource(R.string.card_message), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
     // The exact string that is passed to WhatsApp.
-    Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(12.dp), color = colors.background, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = p.body,
             modifier = Modifier.padding(12.dp),
@@ -131,11 +131,7 @@ private fun ConfirmContent(p: PendingAction.ConfirmWhatsApp, onConfirm: () -> Un
         textAlign = TextAlign.Start
     )
     Spacer(Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
-        Spacer(Modifier.padding(4.dp))
-        Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm)) }
-    }
+    CardActions(R.string.card_confirm, onConfirm, onCancel)
 }
 
 @Composable
@@ -222,11 +218,7 @@ private fun ConfirmDeviceContent(command: DeviceCommand, onConfirm: () -> Unit, 
         textAlign = TextAlign.Start
     )
     Spacer(Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
-        Spacer(Modifier.padding(4.dp))
-        Button(onClick = onConfirm) { Text(stringResource(confirmRes)) }
-    }
+    CardActions(confirmRes, onConfirm, onCancel)
 }
 
 
@@ -257,11 +249,7 @@ private fun ConfirmLocalContent(p: PendingAction.ConfirmLocal, onConfirm: () -> 
         )
         Spacer(Modifier.height(8.dp))
     }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
-        Spacer(Modifier.padding(4.dp))
-        Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm_run)) }
-    }
+    CardActions(R.string.card_confirm_run, onConfirm, onCancel)
 }
 
 /** Generic preview of a model-chosen call: the exact tool name and arguments that will run. */
@@ -271,7 +259,7 @@ private fun ConfirmModelContent(p: PendingAction.ConfirmModelCall, onConfirm: ()
     Text(stringResource(R.string.card_model_title), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(10.dp))
     Text(stringResource(R.string.card_model_action), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-    Surface(shape = RoundedCornerShape(12.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(12.dp), color = colors.background, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = p.call.name + "(" + p.call.args.entries.joinToString { "${it.key}=${it.value}" } + ")",
             modifier = Modifier.padding(12.dp),
@@ -285,9 +273,13 @@ private fun ConfirmModelContent(p: PendingAction.ConfirmModelCall, onConfirm: ()
         color = colors.onSurfaceVariant
     )
     Spacer(Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.card_cancel)) }
-        Spacer(Modifier.padding(4.dp))
-        Button(onClick = onConfirm) { Text(stringResource(R.string.card_confirm_run)) }
+    CardActions(R.string.card_confirm_run, onConfirm, onCancel)
+}
+
+@Composable
+private fun CardActions(confirmRes: Int, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onConfirm, modifier = Modifier.weight(1f).height(48.dp)) { Text(stringResource(confirmRes)) }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.height(48.dp)) { Text(stringResource(R.string.card_cancel)) }
     }
 }

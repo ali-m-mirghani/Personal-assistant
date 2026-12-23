@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hello_morning">"صباح الخير"</string>
+    <string name="hello_evening">"مساء الخير"</string>
+    <string name="hello_comma">"، "</string>
+    <string name="hello_start">"بماذا أبدأ؟"</string>
+    <string name="chip_tasks">"مهامي"</string>
+    <string name="chip_message">"أرسل رسالة"</string>
+    <string name="chip_message_start">"أرسل "</string>
+    <string name="cd_new_chat">"محادثة جديدة"</string>
+    <string name="listening_title">"أسمعك"</string>
+    <string name="listening_done">"تمّ"</string>
+    <string name="thinking_label">"أفكر…"</string>
+    <string name="minds_title">"العقول"</string>
+</resources>

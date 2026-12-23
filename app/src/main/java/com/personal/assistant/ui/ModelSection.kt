@@ -64,7 +64,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
         } else if (!spec.usable) {
             Text(stringResource(R.string.model_not_usable), style = MaterialTheme.typography.bodyMedium)
         } else {
-            Text(stringResource(R.string.model_name_size, spec.name, spec.sizeMb.toInt()), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.model_name_size, spec.name, spec.sizeMb.toInt()), style = MaterialTheme.typography.titleMedium)
             val busyHere = (state as? ModelState.Downloading)?.spec == spec || (state as? ModelState.Verifying)?.spec == spec
             // filesVersion is read so this block recomposes after a file change.
             val fileState = remember(filesVersion, state) { models.manager.fileState(spec) }
@@ -100,7 +100,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
-                    LinearProgressIndicator(progress = { (st.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { (st.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
                 }
                 is ModelState.Paused -> if (st.spec == spec) Text(
                     stringResource(R.string.model_paused, DownloadMeter.megabytes(st.done), DownloadMeter.megabytes(st.total)),

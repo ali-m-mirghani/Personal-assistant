@@ -149,7 +149,7 @@ fun PersonaScreen(onBack: () -> Unit) {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.memory_back)) }
-                Text(stringResource(R.string.section_persona), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.section_persona), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             }
             Button(onClick = { picker.launch(arrayOf("text/plain")) }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.persona_import))
@@ -160,7 +160,7 @@ fun PersonaScreen(onBack: () -> Unit) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 if (!working && people.isEmpty() && broken.isEmpty()) Text(stringResource(R.string.persona_empty))
                 people.forEach { p ->
-                    OutlinedButton(onClick = { status = ""; open = p.id }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { status = ""; open = p.id }, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(if (p.relation.isBlank()) p.name else "${p.name} · ${p.relation}")
                             Text(

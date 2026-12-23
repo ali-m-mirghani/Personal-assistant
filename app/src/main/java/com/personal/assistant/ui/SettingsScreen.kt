@@ -1,5 +1,7 @@
 package com.personal.assistant.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +64,19 @@ fun SettingsScreen(
     var tier by remember { mutableStateOf(settings.memoryTier) }
     var saveHistory by remember { mutableStateOf(settings.saveHistory) }
     val colors = MaterialTheme.colorScheme
+    var minds by rememberSaveable { mutableStateOf(false) }
+
+    if (minds) {
+        BackHandler { minds = false }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconSlot(stringResource(R.string.back), { minds = false }) { BackIcon(colors.onBackground) }
+            Section(R.string.section_model) {
+                ModelSection(settings, models, onOpenDiagnostics)
+                SpeechModelSection(settings, models)
+            }
+        }
+        return
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -160,8 +175,9 @@ fun SettingsScreen(
             OptionRow(tier == "M", R.string.tier_m) { tier = "M"; settings.memoryTier = "M" }
             OptionRow(tier == "L", R.string.tier_l) { tier = "L"; settings.memoryTier = "L" }
 
-            ModelSection(settings, models, onOpenDiagnostics)
-            SpeechModelSection(settings, models)
+            OutlinedButton(onClick = { minds = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.minds_title))
+            }
             PrivacySection(settings, onRestored)
             }
         }
@@ -174,12 +190,12 @@ private fun Section(titleRes: Int, content: @Composable ColumnScope.() -> Unit) 
     Text(
         stringResource(titleRes),
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.tertiary,
         modifier = Modifier.padding(start = 8.dp, top = 8.dp)
     )
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {

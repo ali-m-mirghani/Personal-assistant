@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hello_morning">"Good morning"</string>
+    <string name="hello_evening">"Good evening"</string>
+    <string name="hello_comma">", "</string>
+    <string name="hello_start">"Where shall I start?"</string>
+    <string name="chip_tasks">"My tasks"</string>
+    <string name="chip_message">"Send a message"</string>
+    <string name="chip_message_start">"Send "</string>
+    <string name="cd_new_chat">"New chat"</string>
+    <string name="listening_title">"Listening"</string>
+    <string name="listening_done">"Done"</string>
+    <string name="thinking_label">"Thinking…"</string>
+    <string name="minds_title">"Minds"</string>
+</resources>

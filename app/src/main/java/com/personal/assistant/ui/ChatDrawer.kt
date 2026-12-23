@@ -1,5 +1,8 @@
 package com.personal.assistant.ui
 
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,12 +60,14 @@ fun ChatDrawer(
     ModalDrawerSheet {
         Column(modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
             Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
+                "ANVO",
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif, letterSpacing = 8.sp),
                 modifier = Modifier.padding(start = 16.dp, bottom = 16.dp)
             )
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                DrawerItem(stringResource(R.string.drawer_new_chat), onNewChat)
+                Button(onClick = onNewChat, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text(stringResource(R.string.drawer_new_chat))
+                }
                 DrawerItem(stringResource(R.string.memory_title), onMemory)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 DrawerItem(tasks) { onCommand(tasks) }
@@ -90,10 +95,16 @@ fun ChatDrawer(
             }
             Spacer(Modifier.padding(4.dp))
             HorizontalDivider()
-            DrawerItem(
-                if (userName.isBlank()) stringResource(R.string.settings)
-                else userName + " · " + stringResource(R.string.settings),
-                onSettings
+            NavigationDrawerItem(
+                label = {
+                    Text(
+                        if (userName.isBlank()) stringResource(R.string.settings)
+                        else userName + " · " + stringResource(R.string.settings),
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                },
+                selected = false,
+                onClick = onSettings
             )
         }
     }

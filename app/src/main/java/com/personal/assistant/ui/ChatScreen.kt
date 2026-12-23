@@ -202,6 +202,15 @@ fun ChatScreen(
         }
     }
 
+    if (listening) {
+        ListeningView(
+            words = inputState.value,
+            processing = processing,
+            onStop = { speechInput.stop() },
+            onCancel = { speechInput.cancel(); listening = false }
+        )
+    }
+
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var sheetOpen by remember { mutableStateOf(false) }
@@ -247,11 +256,12 @@ fun ChatScreen(
         ) {
             IconSlot(stringResource(R.string.cd_menu), { scope.launch { drawer.open() } }) { MenuIcon(colors.onBackground) }
             Text(
-                text = stringResource(R.string.app_name),
+                text = "ANVO",
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif)
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = 8.sp)
             )
+            IconSlot(stringResource(R.string.cd_new_chat), { speechOutput.stop(); vm.newChat() }) { PlusIcon(colors.onBackground) }
             IconSlot(
                 stringResource(if (speak) R.string.cd_speak_on else R.string.cd_speak_off),
                 {
@@ -264,16 +274,31 @@ fun ChatScreen(
 
         // Messages or the empty greeting
         if (vm.messages.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    StarburstIcon(colors.primary, 44.dp)
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.empty_greeting),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 32.dp)
-                    )
+            val hour = remember { java.time.LocalTime.now().hour }
+            val greeting = stringResource(if (hour in 4..11) R.string.hello_morning else R.string.hello_evening)
+            val name = settings.userName.trim()
+            val morning = stringResource(R.string.command_morning)
+            val tasks = stringResource(R.string.chip_tasks)
+            val message = stringResource(R.string.chip_message)
+            val messageStart = stringResource(R.string.chip_message_start)
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                AnvoLogo(Modifier.fillMaxWidth(0.82f).weight(1f, fill = false))
+                Text(
+                    text = if (name.isEmpty()) greeting else greeting + stringResource(R.string.hello_comma) + name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+                Text(stringResource(R.string.hello_start), color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(morning) { vm.send(morning) }
+                    Chip(tasks) { vm.send(tasks) }
+                    Chip(message) { inputState.value = messageStart }
                 }
             }
         } else {
@@ -286,6 +311,8 @@ fun ChatScreen(
                 items(vm.messages, key = { it.id }) { MessageItem(it) }
                 if (partial.isNotEmpty()) {
                     item(key = "partial") { Text(partial, style = MaterialTheme.typography.bodyLarge) }
+                } else if (vm.busy) {
+                    item(key = "thinking") { ThinkingRow() }
                 }
             }
         }
@@ -311,9 +338,8 @@ fun ChatScreen(
         // Input card
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = colors.surface,
-            shadowElevation = 2.dp,
+            shape = RoundedCornerShape(30.dp),
+            color = colors.surfaceVariant,
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
             Column(modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
@@ -333,21 +359,11 @@ fun ChatScreen(
                         color = colors.primary
                     )
                 }
-                TextField(
+                NativeInput(
                     value = inputState.value,
-                    onValueChange = { inputState.value = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.chat_hint)) },
-                    maxLines = 5,
-                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent
-                    )
+                    onChange = { inputState.value = it },
+                    hint = stringResource(R.string.chat_hint),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
@@ -391,10 +407,10 @@ fun ChatScreen(
                     ) { SearchIcon(if (vm.searchMode) colors.onPrimary else colors.onSurfaceVariant) }
                     Spacer(Modifier.weight(1f))
                     CircleButton(
-                        background = if (listening) colors.primary else colors.surfaceVariant,
+                        background = if (listening) colors.tertiary else colors.primary,
                         description = stringResource(R.string.cd_mic),
                         onClick = onMicClick
-                    ) { MicIcon(if (listening) colors.onPrimary else colors.onSurfaceVariant) }
+                    ) { MicIcon(colors.onPrimary) }
                     Spacer(Modifier.padding(4.dp))
                     val canSend = inputState.value.isNotBlank() && !vm.busy
                     CircleButton(
@@ -447,7 +463,7 @@ private fun MessageItem(message: ChatMessage) {
     val colors = MaterialTheme.colorScheme
     val look = Appearance.look
     val bubble = if (!look.userBubble) Color.Transparent
-    else Look.color(look.bubble)?.let { Color(it) } ?: colors.surfaceVariant
+    else Look.color(look.bubble)?.let { Color(it) } ?: colors.primaryContainer
     val text = message.body.resolve(context)
     when {
         message.body is MessageBody.Notice -> Text(
@@ -466,33 +482,28 @@ private fun MessageItem(message: ChatMessage) {
                 else if (bubble.luminance() > 0.4f) Color.Black else Color.White,
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
-                SelectionContainer {
-                    Text(
-                        text = text,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
-                    )
-                }
+                NativeSelectableText(
+                    text = text,
+                    color = if (bubble == Color.Transparent || look.bubble.isEmpty()) colors.onSurface
+                    else if (bubble.luminance() > 0.4f) Color.Black else Color.White,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
             }
             CopyButton(text)
         }
 
         else -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            SelectionContainer {
-                Text(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = when (look.responseFont) {
-                            1 -> family(look.font)
-                            2 -> FontFamily.Monospace
-                            else -> FontFamily.Serif
-                        },
-                        lineHeight = (26 * look.linePercent / 100f).sp,
-                        textDirection = TextDirection.Content
-                    )
-                )
-            }
+            NativeSelectableText(
+                text = text,
+                color = colors.onBackground,
+                modifier = Modifier.fillMaxWidth(),
+                family = when (look.responseFont) {
+                    1 -> family(look.font)
+                    2 -> FontFamily.Monospace
+                    else -> FontFamily.Serif
+                },
+                lineScale = 1.15f * look.linePercent / 100f
+            )
             (message.body as? MessageBody.Web)?.let { WebLinks(it.text) }
             CopyButton(text)
             message.source?.let { src ->
@@ -505,4 +516,14 @@ private fun MessageItem(message: ChatMessage) {
             }
         }
     }
+}
+
+@Composable
+private fun Chip(label: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick)
+    ) { Text(label, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge) }
 }

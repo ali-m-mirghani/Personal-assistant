@@ -2,11 +2,11 @@ package com.personal.assistant.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -64,7 +64,7 @@ fun AssistantSetupScreen(isFirstRun: Boolean, onDone: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        StarburstIcon(colors.primary, 44.dp)
+        AnvoLogo(Modifier.fillMaxWidth(0.6f))
         Spacer(Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.onboarding_title),

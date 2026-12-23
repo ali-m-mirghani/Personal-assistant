@@ -90,7 +90,7 @@ fun Attachments(
         val notes = stringResource(R.string.command_notes)
         val shopping = stringResource(R.string.command_shopping)
         val morning = stringResource(R.string.command_morning)
-        ModalBottomSheet(onDismissRequest = onClose) {
+        ModalBottomSheet(onDismissRequest = onClose, containerColor = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -170,9 +170,9 @@ private fun Heading(label: Int) {
 @Composable
 private fun Tile(emoji: String, label: Int, modifier: Modifier, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+        modifier = modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(emoji, style = MaterialTheme.typography.headlineSmall)

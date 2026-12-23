@@ -10,6 +10,10 @@ import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,8 +99,10 @@ fun LockScreen(onBack: (() -> Unit)? = null) {
     LaunchedEffect(Unit) { unlock() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.titleMedium)
-            Button(onClick = unlock) { Text(stringResource(R.string.lock_unlock)) }
+            AnvoLogo(Modifier.fillMaxWidth(0.6f))
+            Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = unlock, modifier = Modifier.fillMaxWidth(0.7f).height(48.dp)) { Text(stringResource(R.string.lock_unlock)) }
             if (onBack != null) Button(onClick = onBack) { Text(stringResource(R.string.memory_back)) }
         }
     }

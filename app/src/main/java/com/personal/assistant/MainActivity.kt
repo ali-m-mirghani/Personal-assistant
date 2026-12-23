@@ -21,6 +21,7 @@ import com.personal.assistant.ui.PersonaScreen
 import com.personal.assistant.ui.LockScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.personal.assistant.ui.LaunchGate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +107,7 @@ open class MainActivity : ComponentActivity() {
         intentVersion = savedInstanceState?.getInt(KEY_INTENT) ?: 0
         setContent {
             AnvoTheme {
+                LaunchGate(enabled = this@MainActivity.javaClass == MainActivity::class.java) {
                 val bg = MaterialTheme.colorScheme.background
                 val dark = bg.luminance() < 0.5f
                 SideEffect {
@@ -258,6 +260,7 @@ open class MainActivity : ComponentActivity() {
                     }
                     // Drawn over the screens, so a pending file picker keeps its result.
                     if (locked) LockScreen()
+                }
                 }
             }
         }
