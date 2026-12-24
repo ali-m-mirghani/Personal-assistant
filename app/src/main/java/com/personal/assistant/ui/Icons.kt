@@ -1,5 +1,13 @@
 package com.personal.assistant.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -206,4 +214,57 @@ fun SearchIcon(color: Color, modifier: Modifier = Modifier.size(22.dp)) = Canvas
     val h = size.height
     drawCircle(color, radius = w * 0.27f, center = Offset(w * 0.43f, h * 0.43f), style = Stroke(w * 0.1f))
     drawLine(color, Offset(w * 0.63f, h * 0.63f), Offset(w * 0.86f, h * 0.86f), w * 0.1f, StrokeCap.Round)
+}
+
+@Composable
+fun StopIcon(color: Color, modifier: Modifier = Modifier.size(18.dp)) = Canvas(modifier) {
+    drawRect(color, topLeft = Offset(size.width * 0.2f, size.height * 0.2f), size = size * 0.6f)
+}
+
+/** A padlock, for the private chat. */
+/** An eye, crossed out while amounts are hidden. */
+@Composable
+fun EyeIcon(hidden: Boolean, color: Color, modifier: Modifier = Modifier.size(20.dp)) = Canvas(modifier) {
+    val w = size.width
+    drawOval(color, Offset(w * 0.08f, w * 0.27f), Size(w * 0.84f, w * 0.46f), style = Stroke(w * 0.09f))
+    drawCircle(color, w * 0.11f, Offset(w * 0.5f, w * 0.5f))
+    if (hidden) drawLine(color, Offset(w * 0.15f, w * 0.85f), Offset(w * 0.85f, w * 0.15f), w * 0.09f, StrokeCap.Round)
+}
+
+/** A round button that records only while it is held; a screen reader's click starts and stops it. */
+@Composable
+fun HoldButton(
+    background: Color, description: String, onStart: () -> Unit, onEnd: () -> Unit, content: @Composable () -> Unit
+) {
+    val start by rememberUpdatedState(onStart)
+    val end by rememberUpdatedState(onEnd)
+    var toggled by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(background)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    start()
+                    try {
+                        tryAwaitRelease()
+                    } finally {
+                        end()
+                    }
+                })
+            }
+            .semantics {
+                contentDescription = description
+                onClick { toggled = !toggled; if (toggled) start() else end(); true }
+            },
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+fun PrivateIcon(color: Color, modifier: Modifier = Modifier.size(20.dp)) = Canvas(modifier) {
+    val w = size.width
+    drawArc(color, 180f, 180f, false, Offset(w * 0.3f, w * 0.12f), Size(w * 0.4f, w * 0.5f), style = Stroke(w * 0.09f))
+    drawRect(color, topLeft = Offset(w * 0.2f, w * 0.45f), size = Size(w * 0.6f, w * 0.43f))
 }

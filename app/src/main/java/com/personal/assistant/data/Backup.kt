@@ -1,5 +1,6 @@
 package com.personal.assistant.data
 
+import com.personal.assistant.files.FileAccess
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -24,20 +25,41 @@ object Backup {
     const val MAX_BYTES = 64 * 1024 * 1024
     const val MIN_PASSWORD = 6
 
-    private val FILES = listOf(
-        "memory.txt", "notes.txt", "jots.txt", "shopping.txt", "expenses.txt", "routines.txt",
-        "city.txt", "feeds.txt", "tasks.txt", "chats/current",
+    internal val FILES = listOf(
+        "memory.txt", "about.txt", "phrases.txt", "ratings.txt", "missed.txt", "crash.txt", "people.txt", "frequent.txt", "notes.txt", "jots.txt", "shopping.txt", "expenses.txt", "budget.txt", "debts.txt", "routines.txt", "macros.txt", "places.txt",
+        "city.txt", "feeds.txt", "tasks.txt", "reminder_log.txt", "actions.txt", "file_access.txt", "skills/enabled.txt", "quota.txt", "usage_month.txt", "chats/current", "chats/limit",
     )
-    private val CHAT = Regex("chats/\\d{1,19}\\.(chat|title)")
+    private val CHAT = Regex("chats/\\d{1,19}\\.(chat|title|meta|tree|files)")
+
+    private val SKILL = Regex("skills/\\d{1,19}\\.zip")
+
+    private val PROJECT = Regex("projects/\\d{1,19}\\.(project|files|memory)")
+
+    /** Originals of attached files: the newest go in while there is room, so a backup never fails over them. */
+    private val BLOB = Regex("chats/\\d{1,19}\\.\\d{1,19}\\.blob")
 
     /** People are encrypted on disk with a key of this phone, so their owner passes them in and takes them back. */
     private val PERSONA = Regex("persona/(index|\\d{1,19}\\.json)")
 
-    private fun allowed(name: String) = name in FILES || CHAT.matches(name) || PERSONA.matches(name)
+    private fun allowed(name: String) = name in FILES || PROJECT.matches(name) || SKILL.matches(name) || CHAT.matches(name) || BLOB.matches(name) || PERSONA.matches(name)
 
     private fun names(root: File): List<String> =
         FILES.filter { File(root, it).isFile } +
-            File(root, "chats").list().orEmpty().map { "chats/$it" }.filter { CHAT.matches(it) }
+            File(root, "chats").list().orEmpty().map { "chats/$it" }.filter { CHAT.matches(it) } +
+            File(root, "skills").list().orEmpty().map { "skills/$it" }.filter { SKILL.matches(it) } +
+            File(root, "projects").list().orEmpty().map { "projects/$it" }.filter { PROJECT.matches(it) }
+
+    private fun blobs(root: File): List<String> =
+        File(root, "chats").list().orEmpty().map { "chats/$it" }.filter { BLOB.matches(it) }
+
+    /** Newest first by file id, as long as they fit in [room] bytes. */
+    internal fun fitting(root: File, room: Long): List<String> {
+        var left = room
+        return blobs(root).sortedByDescending { it.split('.')[1].toLong() }.filter {
+            val size = File(root, it).length()
+            (size <= left).also { fits -> if (fits) left -= size }
+        }
+    }
 
     private fun cipher(mode: Int, password: CharArray, salt: ByteArray, iv: ByteArray): Cipher {
         val spec = PBEKeySpec(password, salt, 210_000, 256)
@@ -53,8 +75,10 @@ object Backup {
         val size = names(root).sumOf { File(root, it).length() } + extra.values.sumOf { it.size.toLong() }
         require(size <= MAX_BYTES) { "too large" }
         val plain = ByteArrayOutputStream()
+        // A little room is left for the zip's own bytes.
+        val originals = fitting(root, MAX_BYTES - size - 1024 * 1024)
         ZipOutputStream(plain).use { zip ->
-            names(root).forEach {
+            (names(root) + originals).forEach {
                 zip.putNextEntry(ZipEntry(it))
                 zip.write(File(root, it).readBytes())
                 zip.closeEntry()
@@ -101,11 +125,17 @@ object Backup {
 
     /** Replaces the current files with the backup's. People are not written here: see PersonaStore.restore. */
     fun restore(root: File, files: Map<String, ByteArray>) {
-        names(root).forEach { File(root, it).delete() }
-        files.filterKeys { allowed(it) && !PERSONA.matches(it) }.forEach { (name, bytes) ->
+        // A backup made before the limit existed keeps the limit of this phone.
+        val before = names(root) + blobs(root)
+        // The new files go in first: cut off midway, nothing has been deleted yet.
+        val coming = files.filterKeys { allowed(it) && !PERSONA.matches(it) }
+        coming.forEach { (name, bytes) ->
             val target = File(root, name)
             target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
+            SafeFile.write(target, if (name == FileAccess.NAME) FileAccess.restored(bytes) else bytes)
         }
+        // An original that did not fit in the backup stays with its restored conversation.
+        fun kept(name: String) = BLOB.matches(name) && "${name.substringBefore('.')}.files" in coming
+        before.filter { it !in coming && it != "chats/limit" && it != FileAccess.NAME && !kept(it) }.forEach { SafeFile.delete(File(root, it)) }
     }
 }

@@ -7,7 +7,7 @@ import android.media.MediaRecorder
 import kotlin.math.sqrt
 
 /** Records 16 kHz mono from the microphone until silence, [stop] or 30 seconds. Audio stays in memory only. */
-class AudioCapture {
+class AudioCapture(private val endOnSilence: Boolean = true) {
     @Volatile private var stopped = false
 
     fun stop() {
@@ -26,7 +26,9 @@ class AudioCapture {
         try {
             check(recorder.state == AudioRecord.STATE_INITIALIZED) { "the microphone cannot be opened" }
             recorder.startRecording()
-            val detector = SilenceDetector()
+            // While the button is held only the 30 second limit ends the recording.
+            val detector = if (endOnSilence) SilenceDetector()
+            else SilenceDetector(endSilenceFrames = Int.MAX_VALUE, noSpeechFrames = Int.MAX_VALUE)
             val frame = ShortArray(FRAME)
             var all = FloatArray(RATE * 5)
             var size = 0

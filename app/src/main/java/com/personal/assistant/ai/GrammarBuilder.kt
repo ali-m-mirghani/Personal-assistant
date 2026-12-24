@@ -18,6 +18,8 @@ object GrammarBuilder {
         "reply ::= \"{\" ws \"\\\"reply\\\"\" ws \":\" ws string ws \"}\"\n"
 
     fun build(tools: List<ToolSchema> = ToolSchemas.all): String {
+        // Without tools only a reply is possible.
+        if (tools.isEmpty()) return HEADER.replace("root ::= call | reply", "root ::= reply")
         val sb = StringBuilder(HEADER)
         val names = ArrayList<String>()
         for (t in tools) {

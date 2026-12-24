@@ -1,6 +1,7 @@
 package com.personal.assistant.local
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -45,6 +46,24 @@ class MemoryProbe(context: Context) {
         if (powerManager.isPowerSaveMode) return true
         if (Build.VERSION.SDK_INT >= 29 && powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) return true
         return false
+    }
+
+    /** How the last process of the app ended, as Android recorded it (Android 11 and later). */
+    fun lastExit(): String {
+        if (Build.VERSION.SDK_INT < 30) return ""
+        val e = runCatching { activityManager.getHistoricalProcessExitReasons(app.packageName, 0, 1).firstOrNull() }
+            .getOrNull() ?: return ""
+        val why = when (e.reason) {
+            ApplicationExitInfo.REASON_LOW_MEMORY -> "low memory"
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+            ApplicationExitInfo.REASON_CRASH -> "app crash"
+            ApplicationExitInfo.REASON_ANR -> "not responding"
+            ApplicationExitInfo.REASON_SIGNALED -> "killed by signal"
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive resource use"
+            ApplicationExitInfo.REASON_USER_REQUESTED -> "closed by the user"
+            else -> "other"
+        }
+        return "exit: $why (reason ${e.reason}, status ${e.status}), memory ${e.rss / 1024} MB, ${e.description.orEmpty()}"
     }
 
     private companion object {

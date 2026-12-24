@@ -34,7 +34,7 @@ class LocalModels private constructor(context: Context, val settings: SettingsSt
     val probe = MemoryProbe(app)
     val manager = LocalModelManager(app)
     val engine = LocalEngine(settings, catalog, manager, probe)
-    val backend = LocalBackend(engine)
+    val backend = LocalBackend(engine, profile = { settings.profile() })
 
     /** The tier in use now (the user's choice, or the one detected from this phone's memory). */
     fun effectiveTier(): Tier = engine.effectiveTier()
@@ -44,6 +44,8 @@ class LocalModels private constructor(context: Context, val settings: SettingsSt
 
     /** Frees the model's memory. Called when the app is trimmed or leaves the foreground. */
     fun onTrimMemory(level: Int) {
+        // Leaving the app is not a shortage of memory: an answer being written is finished first.
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && engine.generating) return
         if (MemoryGuard.shouldUnloadOnTrim(level)) engine.unload()
     }
 

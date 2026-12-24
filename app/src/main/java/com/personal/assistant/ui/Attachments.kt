@@ -12,6 +12,16 @@ import androidx.compose.ui.draw.clip
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import com.personal.assistant.files.AndroidReaders
+import com.personal.assistant.files.Document
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,11 +58,26 @@ import java.io.File
 fun Attachments(
     open: Boolean, onClose: () -> Unit,
     onCommand: (String) -> Unit, onSaveText: (String) -> Unit,
+    attached: List<String>, canRead: Boolean, onRead: (Document.Read, Boolean) -> Unit, onDetach: (Int) -> Unit, onOpen: (Int) -> Unit,
     onFill: (String) -> Unit
 ) {
     val context = LocalContext.current
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
+
+    var reading by remember { mutableStateOf(false) }
+    if (reading) Text(stringResource(R.string.attach_reading), modifier = Modifier.padding(horizontal = 20.dp))
+
+    if (attached.isNotEmpty()) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            attached.forEachIndexed { index, name ->
+                TextButton(onClick = { onOpen(index) }) { Text("📄 $name", maxLines = 1) }
+                TextButton(onClick = { onDetach(index) }) { Text("✕") }
+            }
+        }
+    }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         if (taken) picked = photo
@@ -73,7 +99,20 @@ fun Attachments(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                run {
+                    TextButton(enabled = canRead && !reading, onClick = {
+                        val name = displayName(context, uri)
+                        picked = null
+                        reading = true
+                        scope.launch {
+                            val read = withContext(Dispatchers.IO) { readDocument(context, uri, name) }
+                            reading = false
+                            if (read == null) Toast.makeText(context, R.string.attach_failed, Toast.LENGTH_LONG).show()
+                            else onRead(read, arabic)
+                        }
+                    }) { Text(stringResource(R.string.attach_read)) }
+                }
                 TextButton(onClick = { share(context, uri, type) }) { Text(stringResource(R.string.attach_share)) }
                 if (type.startsWith("text/")) {
                     TextButton(onClick = { readText(context, uri)?.let(onSaveText); picked = null }) {
@@ -193,12 +232,31 @@ private fun SheetRow(emoji: String, label: Int, onClick: () -> Unit) {
     }
 }
 
-private fun displayName(context: Context, uri: Uri): String = try {
+internal fun displayName(context: Context, uri: Uri): String = try {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
     } ?: uri.lastPathSegment.orEmpty()
 } catch (e: Exception) {
     uri.lastPathSegment.orEmpty()
+}
+
+/** At most one byte over the limit is read, so a huge file is refused without being loaded. */
+internal fun readDocument(context: Context, uri: Uri, name: String): Document.Read? = try {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        val limit = Document.limit(name)
+        while (out.size() <= limit) {
+            val n = input.read(buffer, 0, minOf(buffer.size, limit + 1 - out.size()))
+            if (n < 0) break
+            out.write(buffer, 0, n)
+        }
+        val bytes = out.toByteArray()
+        val read = AndroidReaders.read(context, name, bytes)
+        if (read is Document.Read.Ok) read.copy(original = bytes) else read
+    }
+} catch (e: Exception) {
+    null
 }
 
 private fun readText(context: Context, uri: Uri): String? = try {

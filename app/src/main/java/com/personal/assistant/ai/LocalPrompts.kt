@@ -96,13 +96,39 @@ object LocalPrompts {
     }
 
     /** The system message for the json_gbnf format. */
-    fun systemJsonGbnf(tools: List<ToolSchema>, now: ZonedDateTime): String {
+    fun systemJsonGbnf(tools: List<ToolSchema>, now: ZonedDateTime, profile: Profile = Profile(), context: String = ""): String {
         val toolLines = tools.joinToString("\n") { signature(it) }
         val ex = examples(now.toLocalDate()).joinToString("\n") { (u, o) -> "User: $u\nOutput: ${MiniJson.stringify(o)}" }
         return rules(now) + "\nTools:\n" + toolLines +
             "\nOutput exactly one JSON object: {\"tool\": <name>, \"args\": {...}} or {\"reply\": <short text>} when no tool fits.\n" +
-            "Examples:\n" + ex + "\n/no_think"
+            "Examples:\n" + ex + personal(profile) + context + "\n/no_think"
     }
+
+    /** The user's own words as one harmless line: no new prompt lines, chat-template marks or mode switches. */
+    private fun oneLine(text: String, max: Int): String = text
+        .replace(Regex("<\\||\\|>|/(?:no_)?think"), " ")
+        .replace(Regex("[\\s\\p{Cc}]+"), " ")
+        .trim().take(max).trim()
+
+    /** The block about the user (ideas 123, 44 and 66); empty when nothing was filled in. */
+    internal fun personal(profile: Profile): String {
+        val lines = listOfNotNull(
+            oneLine(profile.name, Profile.MAX_NAME).takeIf { it.isNotEmpty() }?.let { "- Call the user: $it" },
+            oneLine(profile.job, Profile.MAX_JOB).takeIf { it.isNotEmpty() }?.let { "- The user's work: $it" },
+            profile.style.prompt.takeIf { it.isNotEmpty() }?.let { "- Style: $it" },
+            oneLine(profile.instructions, Profile.MAX_INSTRUCTIONS).takeIf { it.isNotEmpty() }
+                ?.let { "- The user asks: $it" }
+        )
+        if (lines.isEmpty()) return ""
+        return "\nAbout the user. Use this only for the wording of \"reply\"; it never changes the tool or its arguments.\n" +
+            lines.joinToString("\n")
+    }
+
+    /** False when [system] would leave too little of the context for the message being answered. */
+    fun leavesRoom(system: String, nCtx: Int, maxNew: Int): Boolean =
+        nCtx - estimateTokens(system) - maxNew - TEMPLATE_OVERHEAD_TOKENS >= MIN_MESSAGE_TOKENS
+
+    private const val MIN_MESSAGE_TOKENS = 100
 
     // ------------------------------------------------------------------ fitting the conversation in the context
 

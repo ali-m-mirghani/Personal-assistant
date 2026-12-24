@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -23,11 +22,9 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
@@ -43,15 +40,22 @@ fun ChatDrawer(
     chats: List<Conversations.Summary>,
     query: String,
     onQuery: (String) -> Unit,
-    onRenameChat: (String, String) -> Unit,
+    /** The count against the limit, when it is near or reached. */
+    limitWarning: String?,
+    onEditChat: (Conversations.Summary) -> Unit,
+    /** Null while saving is off. */
+    onViewAll: (() -> Unit)?,
     onNewChat: () -> Unit,
     onOpenChat: (String) -> Unit,
-    onDeleteChat: (String) -> Unit,
     onMemory: () -> Unit,
+    onProjects: () -> Unit,
     onCommand: (String) -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    onCommands: () -> Unit,
+    shownTitle: (String) -> String = { it },
+    /** Null when there is nothing to share: an empty or private chat. */
+    onShare: (() -> Unit)? = null
 ) {
-    var deleting by remember { mutableStateOf<Conversations.Summary?>(null) }
     val tasks = stringResource(R.string.command_tasks)
     val notes = stringResource(R.string.command_notes)
     val shopping = stringResource(R.string.command_shopping)
@@ -68,13 +72,16 @@ fun ChatDrawer(
                 Button(onClick = onNewChat, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text(stringResource(R.string.drawer_new_chat))
                 }
+                DrawerItem(stringResource(R.string.projects_title), onProjects)
                 DrawerItem(stringResource(R.string.memory_title), onMemory)
+                DrawerItem(stringResource(R.string.commands_title), onCommands)
+                if (onShare != null) DrawerItem(stringResource(R.string.export_title), onShare)
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 DrawerItem(tasks) { onCommand(tasks) }
                 DrawerItem(notes) { onCommand(notes) }
                 DrawerItem(shopping) { onCommand(shopping) }
                 DrawerItem(morning) { onCommand(morning) }
-                if (chats.isNotEmpty() || query.isNotEmpty()) {
+                if (chats.isNotEmpty() || query.isNotEmpty() || onViewAll != null) {
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     Text(
                         stringResource(R.string.drawer_chats),
@@ -88,8 +95,23 @@ fun ChatDrawer(
                         label = { Text(stringResource(R.string.drawer_search)) },
                         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
                     )
-                    chats.forEach { chat ->
-                        ChatRow(chat.title, onClick = { onOpenChat(chat.id) }, onLongClick = { deleting = chat })
+                    if (limitWarning != null) {
+                        Text(
+                            limitWarning,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                    // Only the latest here; a search shows more. All of them are on their own screen.
+                    chats.take(if (query.isBlank()) 20 else 50).forEach { chat ->
+                        val title = shownTitle(chat.title)
+                        ChatRow(chat, title, onClick = { onOpenChat(chat.id) }, onLongClick = { onEditChat(chat) })
+                    }
+                    if (onViewAll != null) {
+                        TextButton(onClick = onViewAll, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.chats_view_all))
+                        }
                     }
                 }
             }
@@ -108,40 +130,25 @@ fun ChatDrawer(
             )
         }
     }
-
-    deleting?.let { chat ->
-        var title by remember(chat.id) { mutableStateOf(chat.title) }
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.drawer_edit)) },
-            text = { OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true) },
-            confirmButton = {
-                TextButton(onClick = { deleting = null; onRenameChat(chat.id, title) }) { Text(stringResource(R.string.drawer_save)) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { deleting = null; onDeleteChat(chat.id) }) { Text(stringResource(R.string.memory_delete)) }
-                    TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.card_cancel)) }
-                }
-            }
-        )
-    }
 }
 
-/** An earlier conversation: tap opens it, a long press offers to delete it. */
+/** An earlier conversation: tap opens it, a long press offers to edit it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatRow(title: String, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Text(
-        title,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+private fun ChatRow(chat: Conversations.Summary, title: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.drawer_edit))
             .padding(horizontal = 16.dp, vertical = 14.dp)
-    )
+    ) {
+        if (chat.color != 0 || chat.icon.isNotEmpty()) ChatBadge(title, chat.color, chat.icon, size = 24)
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (chat.pinned) Text("📌", style = MaterialTheme.typography.labelSmall)
+    }
 }
 
 @Composable

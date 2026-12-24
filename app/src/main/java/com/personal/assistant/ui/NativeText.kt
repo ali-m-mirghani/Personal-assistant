@@ -1,6 +1,11 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.lang.LanguageDetector
+import androidx.compose.ui.platform.LocalContext
 import android.graphics.Typeface
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.text.InputType
 import android.util.TypedValue
 import android.view.View
@@ -22,22 +27,38 @@ import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.widget.OverScroller
 
+/** The imported font for the script of [text], or null. */
+@Composable
+private fun readingFont(text: String): Typeface? {
+    val look = Appearance.look
+    val arabic = LanguageDetector.detect(text, "en") == "ar"
+    return ReadingFonts.typeface(LocalContext.current, if (arabic) look.arabicFont else look.latinFont)
+}
+
 // Real Android views, so a long press opens the system toolbar with every action other apps offer.
 
 @Composable
 fun NativeSelectableText(
-    text: String, color: Color, modifier: Modifier = Modifier,
+    text: CharSequence, color: Color, modifier: Modifier = Modifier,
     family: FontFamily = FontFamily.SansSerif, lineScale: Float = 1.15f
 ) {
     val px = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toPx() }
+    val imported = readingFont(text.toString())
     AndroidView(
         modifier = modifier,
         factory = { TextView(it).apply { setTextIsSelectable(true); textDirection = View.TEXT_DIRECTION_FIRST_STRONG } },
         update = { v ->
-            if (v.text.toString() != text) v.text = text
+            if (v.tag != text) {
+                v.tag = text
+                v.text = text
+                // Only text with links needs to catch taps.
+                if (text is Spanned && text.getSpans(0, text.length, URLSpan::class.java).isNotEmpty()) {
+                    v.movementMethod = LinkMovementMethod.getInstance()
+                }
+            }
             v.setTextColor(color.toArgb())
             v.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
-            v.typeface = when (family) {
+            v.typeface = imported ?: when (family) {
                 FontFamily.Serif -> Typeface.SERIF
                 FontFamily.Monospace -> Typeface.MONOSPACE
                 else -> Typeface.SANS_SERIF
@@ -52,6 +73,7 @@ fun NativeInput(value: String, onChange: (String) -> Unit, hint: String, modifie
     val color = MaterialTheme.colorScheme.onSurface.toArgb()
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
     val px = with(LocalDensity.current) { 16.sp.toPx() }
+    val imported = readingFont(value)
     AndroidView(
         modifier = modifier,
         factory = {
@@ -70,6 +92,7 @@ fun NativeInput(value: String, onChange: (String) -> Unit, hint: String, modifie
                 v.setSelection(v.text.length)
             }
             v.hint = hint
+            v.typeface = imported ?: Typeface.DEFAULT
             v.setTextColor(color)
             v.setHintTextColor(hintColor)
             v.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)

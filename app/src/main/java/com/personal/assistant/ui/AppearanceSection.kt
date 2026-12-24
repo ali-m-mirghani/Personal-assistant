@@ -1,5 +1,7 @@
 package com.personal.assistant.ui
 
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -65,6 +67,9 @@ fun AppearanceSection() {
         Picker(R.string.response_font, listOf(R.string.font_serif, R.string.font_match, R.string.font_mono), look.responseFont) {
             set(look.copy(responseFont = it))
         }
+        ReadingFontRow(R.string.font_latin, look.latinFont, arabic = false) { set(Appearance.look.copy(latinFont = it)) }
+        ReadingFontRow(R.string.font_arabic, look.arabicFont, arabic = true) { set(Appearance.look.copy(arabicFont = it)) }
+        Text(stringResource(R.string.font_import_hint), style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { advanced = !advanced }) {
             Text((if (advanced) "▾ " else "▸ ") + stringResource(R.string.look_advanced))
         }
@@ -95,6 +100,27 @@ fun AppearanceSection() {
         }
         TextButton(onClick = { set(Look()) }) { Text(stringResource(R.string.look_reset)) }
     }
+}
+
+@Composable
+private fun ReadingFontRow(label: Int, current: String, arabic: Boolean, save: (String) -> Unit) {
+    val context = LocalContext.current
+    var failed by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val name = ReadingFonts.import(context, uri, arabic)
+            failed = name == null
+            if (name != null) save(name)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), modifier = Modifier.weight(1f))
+        TextButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.font_choose)) }
+        if (current.isNotEmpty()) {
+            TextButton(onClick = { save("") }) { Text(stringResource(R.string.font_remove)) }
+        }
+    }
+    if (failed) Text(stringResource(R.string.font_bad), color = MaterialTheme.colorScheme.error)
 }
 
 /** A small picture of a chat: light, dark, or split between the two for "system". */

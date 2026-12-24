@@ -38,6 +38,15 @@ jobs:
       - name: Generate wrapper if missing
         run: test -f gradlew || gradle wrapper --gradle-version 8.7
 
+      # The OCR language files go into the APK; they are not kept in the repository.
+      - name: Download OCR language files
+        run: |
+          DIR=app/src/main/assets/tessdata
+          mkdir -p "$DIR"
+          for l in ara eng; do
+            curl -fsSL --retry 3 -o "$DIR/$l.traineddata" "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/$l.traineddata"
+          done
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 

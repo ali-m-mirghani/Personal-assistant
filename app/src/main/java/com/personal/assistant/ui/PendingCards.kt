@@ -1,5 +1,14 @@
 package com.personal.assistant.ui
 
+import androidx.compose.material3.RadioButton
+import com.personal.assistant.files.DeviceFiles
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import com.personal.assistant.files.CardScan
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +43,7 @@ import com.personal.assistant.R
 import com.personal.assistant.actions.DeviceCommand
 import com.personal.assistant.actions.PhoneNumbers
 import com.personal.assistant.ai.LocalToolSchemas
+import com.personal.assistant.skills.Skills
 import java.text.DateFormat
 import java.text.DateFormatSymbols
 import java.util.Date
@@ -40,9 +52,14 @@ import java.util.Date
 @Composable
 fun PendingCard(
     pending: PendingAction,
-    onChoose: (Int) -> Unit,
+    onChoose: (Int, Boolean) -> Unit,
     onConfirm: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onContact: (CardScan.Contact) -> Unit,
+    onReceipt: (CardScan.Receipt) -> Unit,
+    onCreateFile: (place: String, path: String, name: String, content: String) -> Unit,
+    onPreviewFile: (name: String, content: String) -> Unit,
+    onSkill: (name: String, description: String, body: String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -58,18 +75,40 @@ fun PendingCard(
                 is PendingAction.ConfirmDevice -> ConfirmDeviceContent(pending.command, onConfirm, onCancel)
                 is PendingAction.ConfirmModelCall -> ConfirmModelContent(pending, onConfirm, onCancel)
                 is PendingAction.ConfirmLocal -> ConfirmLocalContent(pending, onConfirm, onCancel)
+                is PendingAction.ReviewScan -> {
+                    pending.contact?.let { ContactReview(it, onContact, onCancel) }
+                    pending.receipt?.let { ReceiptReview(it, onReceipt, onCancel) }
+                }
+                is PendingAction.CreateFile -> CreateFileContent(pending, onCreateFile, onPreviewFile, onCancel)
+                is PendingAction.ReviewSkill -> SkillReview(pending, onSkill, onCancel)
+                is PendingAction.DeleteSkill -> {
+                    Text(stringResource(R.string.skill_delete_title), style = MaterialTheme.typography.titleSmall)
+                    Field(R.string.skill_name, pending.name)
+                    CardActions(R.string.skill_delete, onConfirm, onCancel)
+                }
+                is PendingAction.ReadFile -> ReadFileContent(pending, onConfirm, onCancel)
             }
         }
     }
 }
 
 @Composable
-private fun ChooseContent(p: PendingAction.ChooseContact, onChoose: (Int) -> Unit, onCancel: () -> Unit) {
+private fun ChooseContent(p: PendingAction.ChooseContact, onChoose: (Int, Boolean) -> Unit, onCancel: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Text(
         text = stringResource(if (p.onlyTransliterated) R.string.card_choose_similar else R.string.card_choose),
         style = MaterialTheme.typography.titleSmall
     )
+    var always by remember(p) { mutableStateOf(false) }
+    if (p.query.isNotBlank()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().toggleable(value = always, onValueChange = { always = it })
+        ) {
+            Checkbox(checked = always, onCheckedChange = null)
+            Text(stringResource(R.string.card_always, p.query), modifier = Modifier.padding(start = 8.dp))
+        }
+    }
     Spacer(Modifier.height(8.dp))
     Column(
         modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
@@ -79,7 +118,7 @@ private fun ChooseContent(p: PendingAction.ChooseContact, onChoose: (Int) -> Uni
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = colors.background,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChoose(index) }
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onChoose(index, always) }
             ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(option.name, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
@@ -125,13 +164,17 @@ private fun ConfirmContent(p: PendingAction.ConfirmWhatsApp, onConfirm: () -> Un
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        text = stringResource(R.string.card_hint_sends),
+        text = if (p.sendAt == null) stringResource(R.string.card_hint_sends) else stringResource(
+            R.string.card_hint_scheduled,
+            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                .format(java.util.Date(p.sendAt))
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
         textAlign = TextAlign.Start
     )
     Spacer(Modifier.height(8.dp))
-    CardActions(R.string.card_confirm, onConfirm, onCancel)
+    CardActions(if (p.sendAt == null) R.string.card_confirm else R.string.card_schedule, onConfirm, onCancel)
 }
 
 @Composable
@@ -229,11 +272,22 @@ private fun ConfirmLocalContent(p: PendingAction.ConfirmLocal, onConfirm: () -> 
         LocalToolSchemas.DELETE_TASKS -> R.string.card_delete_tasks_title
         LocalToolSchemas.CLEAR_NOTIFICATIONS -> R.string.card_clear_title
         LocalToolSchemas.REPLY -> R.string.card_reply_title
-        "schedule_task" -> R.string.card_task_title
+        "schedule_task", LocalToolSchemas.SCHEDULE_SMART -> R.string.card_task_title
         "remember_fact" -> R.string.card_fact_title
         "schedule_repeating" -> R.string.card_task_title
         "delete_item" -> R.string.card_delete_item_title
+        LocalToolSchemas.LEARN_PHRASE -> R.string.card_learn_title
+        LocalToolSchemas.CLEAR_LEARNED -> R.string.card_clear_learned_title
+        LocalToolSchemas.EXPORT_MISSED -> R.string.card_export_missed_title
+        LocalToolSchemas.SHARE_CRASH -> R.string.card_share_crash_title
+        LocalToolSchemas.FORGET_ABOUT -> R.string.card_forget_title
+        LocalToolSchemas.IMPORT_MEMORY -> R.string.card_import_title
+        LocalToolSchemas.CLEAR_MEMORY -> R.string.memory_clear_all
+        LocalToolSchemas.CLEAR_SENSITIVE -> R.string.memory_clear_sensitive
+        LocalToolSchemas.EXPORT_EXPENSES -> R.string.card_export_expenses_title
         "run_routine" -> R.string.card_routine_title
+        LocalToolSchemas.EDIT_EVENT -> R.string.card_event_edit_title
+        LocalToolSchemas.RUN_MACRO -> R.string.card_macro_title
         "morning_summary" -> R.string.card_morning_title
         "save_shared" -> R.string.card_shared_title
         "online_action" -> R.string.card_online_title
@@ -250,6 +304,149 @@ private fun ConfirmLocalContent(p: PendingAction.ConfirmLocal, onConfirm: () -> 
         Spacer(Modifier.height(8.dp))
     }
     CardActions(R.string.card_confirm_run, onConfirm, onCancel)
+}
+
+@Composable
+private fun ScanField(label: Int, value: String, onValue: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = onValue, singleLine = true,
+        label = { Text(stringResource(label)) },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun ContactReview(read: CardScan.Contact, onSave: (CardScan.Contact) -> Unit, onCancel: () -> Unit) {
+    var c by remember(read) { mutableStateOf(read) }
+    Text(stringResource(R.string.card_contact_title), style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+        ScanField(R.string.scan_name, c.name) { c = c.copy(name = it) }
+        ScanField(R.string.scan_phone, c.phone) { c = c.copy(phone = it) }
+        ScanField(R.string.scan_phone2, c.secondPhone) { c = c.copy(secondPhone = it) }
+        ScanField(R.string.scan_email, c.email) { c = c.copy(email = it) }
+        ScanField(R.string.scan_company, c.company) { c = c.copy(company = it) }
+        ScanField(R.string.scan_title, c.title) { c = c.copy(title = it) }
+        ScanField(R.string.scan_website, c.website) { c = c.copy(website = it) }
+        ScanField(R.string.scan_address, c.address) { c = c.copy(address = it) }
+    }
+    Spacer(Modifier.height(8.dp))
+    CardActions(R.string.card_contact_open, { onSave(c) }, onCancel)
+}
+
+@Composable
+private fun ReceiptReview(read: CardScan.Receipt, onSave: (CardScan.Receipt) -> Unit, onCancel: () -> Unit) {
+    var r by remember(read) { mutableStateOf(read) }
+    Text(stringResource(R.string.card_receipt_title), style = MaterialTheme.typography.titleSmall)
+    ScanField(R.string.scan_amount, r.amount) { r = r.copy(amount = it) }
+    ScanField(R.string.scan_what, r.what) { r = r.copy(what = it) }
+    ScanField(R.string.scan_date, r.date) { r = r.copy(date = it) }
+    if (r.amount.trim().toDoubleOrNull()?.let { it > 0 } != true) {
+        Text(stringResource(R.string.scan_amount_needed), color = MaterialTheme.colorScheme.error)
+    }
+    Spacer(Modifier.height(8.dp))
+    CardActions(R.string.card_receipt_save, { onSave(r) }, onCancel)
+}
+
+/** The new file, editable. What is shown here is what gets written (idea 17). */
+@Composable
+private fun CreateFileContent(
+    p: PendingAction.CreateFile, onCreate: (String, String, String, String) -> Unit,
+    onPreview: (String, String) -> Unit, onCancel: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    var name by remember(p) { mutableStateOf(p.name) }
+    var content by remember(p) { mutableStateOf(p.content) }
+    var path by remember(p) { mutableStateOf(p.path) }
+    var place by remember(p) { mutableStateOf(p.places.firstOrNull { it.id == p.place } ?: p.places.first()) }
+    val safe = DeviceFiles.fileName(name)
+
+    Text(stringResource(R.string.card_file_create_title), style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        p.notes.forEach { note ->
+            Text(
+                "⚠ " + stringResource(when (note) {
+                    FileNote.WRITTEN -> R.string.card_file_note_written
+                    FileNote.TEXT_ONLY -> R.string.card_file_note_text_only
+                    FileNote.FIRST_SHEET -> R.string.card_file_note_first_sheet
+                    FileNote.PARTIAL -> R.string.card_file_note_partial
+                }),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        ScanField(R.string.card_file_name, name) { name = it }
+        // The name as it will be written, when it differs from what was typed.
+        if (safe == null) Text(stringResource(R.string.card_file_bad_name), color = colors.error)
+        else if (safe != name) Text(stringResource(R.string.card_file_saved_as, safe), style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = content, onValueChange = { content = it },
+            label = { Text(stringResource(R.string.card_file_content)) },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+            minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.card_file_place), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        p.places.forEach { option ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().toggleable(value = option == place, onValueChange = { place = option })
+            ) {
+                RadioButton(selected = option == place, onClick = null)
+                Text(option.label.ifEmpty { stringResource(R.string.card_file_chat_only) }, modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
+            }
+        }
+        if (place.allFiles) ScanField(R.string.card_file_path, path) { path = it }
+    }
+    if (p.failed) Text(stringResource(R.string.card_file_failed), color = colors.error)
+    Spacer(Modifier.height(8.dp))
+    val ready = safe != null && content.isNotBlank()
+    TextButton(enabled = ready, onClick = { if (safe != null) onPreview(safe, content) }) {
+        Text(stringResource(R.string.files_preview))
+    }
+    CardActions(R.string.card_file_create, { if (ready) onCreate(place.id, path, safe!!, content) }, onCancel)
+}
+
+/** The whole skill, editable: what is read here is what is saved (idea 19). */
+@Composable
+internal fun SkillReview(p: PendingAction.ReviewSkill, onSave: (String, String, String) -> Unit, onCancel: () -> Unit) {
+    var name by remember(p) { mutableStateOf(p.name) }
+    var description by remember(p) { mutableStateOf(p.description) }
+    var body by remember(p) { mutableStateOf(p.body) }
+    val ready = Skills.parse(Skills.markdown(name, description, body)) != null
+
+    Text(stringResource(R.string.skill_review_title), style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        if (p.written) Text("⚠ " + stringResource(R.string.card_file_note_written), style = MaterialTheme.typography.bodySmall)
+        ScanField(R.string.skill_name, name) { name = it }
+        ScanField(R.string.skill_description, description) { description = it }
+        OutlinedTextField(
+            value = body, onValueChange = { body = it },
+            label = { Text(stringResource(R.string.skill_body)) },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+            minLines = 4, modifier = Modifier.fillMaxWidth()
+        )
+        if (p.files.isNotEmpty()) Text(p.files.keys.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+        if (p.files.keys.any { it.startsWith("scripts/") }) {
+            Text("⚠ " + stringResource(R.string.skill_scripts), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    if (p.failed) Text(stringResource(R.string.skill_failed), color = MaterialTheme.colorScheme.error)
+    Spacer(Modifier.height(8.dp))
+    CardActions(R.string.skill_save, { if (ready) onSave(name, description, body) }, onCancel)
+}
+
+@Composable
+private fun ReadFileContent(p: PendingAction.ReadFile, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    Text(stringResource(R.string.card_file_read_title), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(10.dp))
+    Field(R.string.card_file_name, p.hit.name)
+    if (p.hit.where.isNotEmpty()) Field(R.string.card_file_place, p.hit.where)
+    Text(
+        stringResource(R.string.card_file_read_hint),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    CardActions(R.string.card_file_read, onConfirm, onCancel)
 }
 
 /** Generic preview of a model-chosen call: the exact tool name and arguments that will run. */

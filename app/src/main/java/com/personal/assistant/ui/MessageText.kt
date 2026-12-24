@@ -15,7 +15,9 @@ fun MessageBody.resolve(context: Context): String = when (this) {
     is MessageBody.Forgotten ->
         context.getString(if (found) R.string.msg_forgotten else R.string.msg_not_remembered, alias)
     is MessageBody.Local -> text
+    is MessageBody.Personal -> text
     is MessageBody.Web -> text
+    is MessageBody.FromFile -> text
     is MessageBody.FactSaved -> context.getString(R.string.msg_fact_saved, key, value)
     is MessageBody.FactAnswer -> "$key: $value"
     is MessageBody.TaskScheduled ->
@@ -40,6 +42,10 @@ fun MessageBody.resolve(context: Context): String = when (this) {
             NoticeKind.STT_MISSING -> context.getString(R.string.notice_stt_missing, name)
             NoticeKind.STT_NOT_LOCAL -> context.getString(R.string.notice_stt_not_local)
             NoticeKind.STT_LOW_MEMORY -> context.getString(R.string.notice_stt_low_memory)
+            NoticeKind.VOICE_TAP -> context.getString(R.string.notice_voice_tap)
+            NoticeKind.VOICE_LOCKED -> context.getString(R.string.notice_voice_locked)
+            NoticeKind.TAKE_BREAK -> context.getString(R.string.notice_break)
+            NoticeKind.STOPPED -> context.getString(R.string.notice_stopped)
             NoticeKind.TTS_MISSING -> context.getString(R.string.notice_tts_missing, name)
         }
     }
@@ -77,6 +83,8 @@ fun MessageBody.resolve(context: Context): String = when (this) {
         }
     )
     MessageBody.NotUnderstood -> context.getString(R.string.msg_not_understood)
+    MessageBody.Undone -> context.getString(R.string.msg_undone)
+    MessageBody.PrivateNotSaved -> context.getString(R.string.msg_private_not_saved)
     MessageBody.BackendError -> context.getString(R.string.msg_backend_error)
 }
 

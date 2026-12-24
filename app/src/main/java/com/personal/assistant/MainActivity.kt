@@ -1,17 +1,35 @@
 package com.personal.assistant
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.personal.assistant.ui.readDocument
+import com.personal.assistant.ui.displayName
+import com.personal.assistant.R
+import android.widget.Toast
+import android.net.Uri
+import com.personal.assistant.features.Usage
+import com.personal.assistant.contacts.People
 import com.personal.assistant.net.AndroidKeys
 import com.personal.assistant.net.Keys
 import com.personal.assistant.net.Services
 import com.personal.assistant.net.Watches
 import com.personal.assistant.net.scheduleWatches
+import com.personal.assistant.net.ActionLog
+import com.personal.assistant.net.CountingTransport
 import com.personal.assistant.net.HttpsTransport
+import com.personal.assistant.net.Quota
 import com.personal.assistant.net.Online
 import com.personal.assistant.net.WebSearch
 import android.content.Intent
 import com.personal.assistant.features.AndroidCalendarSource
 import com.personal.assistant.features.AndroidPhone
+import com.personal.assistant.features.AndroidAdhanSwitch
+import com.personal.assistant.features.Alerts
+import com.personal.assistant.contacts.AndroidBirthdays
 import com.personal.assistant.features.Features
+import com.personal.assistant.features.shareTextFile
+import com.personal.assistant.features.ChatPresence
+import com.personal.assistant.notify.DoneNotifier
 import com.personal.assistant.notify.NotificationFormatter
 import android.content.Context
 import android.os.Bundle
@@ -52,6 +70,7 @@ import com.personal.assistant.assistant.AnvoWidget
 import com.personal.assistant.memory.PersonalMemory
 import com.personal.assistant.tasks.AndroidTaskScheduler
 import com.personal.assistant.tasks.taskStore
+import com.personal.assistant.tasks.Reminders
 import com.personal.assistant.notify.AndroidNotificationSource
 import com.personal.assistant.ui.AnvoTheme
 import com.personal.assistant.ui.AssistantSetupScreen
@@ -85,10 +104,14 @@ open class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppLock.returned()
+        ChatPresence.activityStarted()
+        // Coming back to the chat answers the "work finished" notification.
+        if (ChatPresence.visible) DoneNotifier.clear(this)
     }
 
     override fun onStop() {
         super.onStop()
+        ChatPresence.activityStopped()
         if (!isChangingConfigurations) AppLock.left()
     }
 
@@ -104,6 +127,13 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = applicationContext
+        Thread {
+            com.personal.assistant.features.AndroidPlaces.schedule(app)
+            if (com.personal.assistant.data.AutoBackup.runIfDue(app) == false) android.os.Handler(app.mainLooper).post {
+                android.widget.Toast.makeText(app, R.string.backup_failed, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }.start()
         intentVersion = savedInstanceState?.getInt(KEY_INTENT) ?: 0
         setContent {
             AnvoTheme {
@@ -136,8 +166,21 @@ open class MainActivity : ComponentActivity() {
                         notificationSummary = {
                             val source = AndroidNotificationSource(applicationContext)
                             if (source.hasAccess()) source.current()?.let { NotificationFormatter.summary(it) } else null
-                        }
+                        },
+                        hijriAdjust = { settings.hijriAdjust },
+                        birthdays = AndroidBirthdays(applicationContext),
+                        adhan = AndroidAdhanSwitch(applicationContext, settings),
+                        onPrayerChange = {
+                            Alerts.adhan(applicationContext, force = true)
+                            Reminders.reschedule(applicationContext)
+                        },
+                        share = { name, content -> shareTextFile(applicationContext, name, content) }
                     )
+                    }
+                    // Sets the alerts again after an update or a restore; a restart is handled by AlertReceiver.
+                    LaunchedEffect(Unit) {
+                        Alerts.reschedule(applicationContext)
+                        Reminders.reschedule(applicationContext)
                     }
                     val models = remember { LocalModels.get(applicationContext, settings) }
                     val keys = remember { AndroidKeys.get(applicationContext) }
@@ -146,6 +189,40 @@ open class MainActivity : ComponentActivity() {
                         Conversations(
                             File(applicationContext.filesDir, "chats"),
                             File(applicationContext.filesDir, "chat_log.txt")
+                        )
+                    }
+                    val actionLog = remember { ActionLog(applicationContext.filesDir) }
+                    val quota = remember { Quota(applicationContext.filesDir) }
+                    val services = remember {
+                        val contacts = ContactResolver(applicationContext)
+                        val memory = PersonalMemory(File(applicationContext.filesDir, "memory.txt"))
+                        // Reading every contact on each message would be slow: kept for a minute.
+                        var names = emptyList<String>()
+                        var readAt = 0L
+                        Services(
+                            CountingTransport(HttpsTransport(), quota), keys, Watches(applicationContext.filesDir),
+                            reschedule = { scheduleWatches(applicationContext) },
+                            known = {
+                                val now = System.currentTimeMillis()
+                                if (now - readAt > 60_000L) {
+                                    names = (contacts.loadAll().map { it.displayName } + memory.all().map { it.name }).distinct()
+                                    readAt = now
+                                }
+                                names
+                            },
+                            actions = actionLog,
+                            quota = quota
+                        )
+                    }
+                    val online = remember {
+                        Online(
+                            CountingTransport(HttpsTransport(), quota),
+                            enabled = { keys.flag(Keys.ONLINE) },
+                            searchKey = { keys.get(Keys.SEARCH_KEY) },
+                            savedCity = { features.savedCity() },
+                            feeds = { features.feeds() },
+                            web = WebSearch(CountingTransport(HttpsTransport(), quota), { keys.get(it.keyId) }, keys::get, keys::set),
+                            answer = services::answer
                         )
                     }
                     vm.attach(
@@ -169,20 +246,25 @@ open class MainActivity : ComponentActivity() {
                             taskStore(applicationContext),
                             AndroidTaskScheduler(applicationContext),
                             features,
-                            Online(
-                                HttpsTransport(),
-                                enabled = { keys.flag(Keys.ONLINE) },
-                                searchKey = { keys.get(Keys.SEARCH_KEY) },
-                                savedCity = { features.savedCity() },
-                                feeds = { features.feeds() },
-                                web = WebSearch(HttpsTransport(), { keys.get(it.keyId) }, keys::get, keys::set)
-                            ),
-                            Services(
-                                HttpsTransport(), keys, Watches(applicationContext.filesDir),
-                                reschedule = { scheduleWatches(applicationContext) }
-                            ),
+                            online,
+                            services,
+                            actions = actionLog,
                             ChatTitler(models.engine)::title,
-                            models.backend.partial
+                            models.backend.partial,
+                            people = People(applicationContext.filesDir),
+                            usage = Usage(applicationContext.filesDir),
+                            storage = com.personal.assistant.files.AndroidDeviceStorage(applicationContext),
+                            pdf = com.personal.assistant.files.AndroidPdf::make,
+                            skills = com.personal.assistant.skills.Skills(java.io.File(applicationContext.filesDir, "skills")),
+                            notifyDone = { kind, chat ->
+                                if (settings.notifyDone) DoneNotifier.post(applicationContext, kind, chat)
+                            },
+                            memoryDir = applicationContext.filesDir,
+                            projects = com.personal.assistant.projects.Projects(java.io.File(applicationContext.filesDir, "projects")),
+                            calendarEditor = com.personal.assistant.features.AndroidCalendarEditor(applicationContext),
+                            switches = settings,
+                            learningSwitches = settings,
+                            share = { name, content -> shareTextFile(applicationContext, name, content) }
                         )
                     )
                     // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory, 5 people. First run starts on the assistant setup
@@ -200,7 +282,23 @@ open class MainActivity : ComponentActivity() {
                     LaunchedEffect(locked, intentVersion) {
                         if (!locked && handled != intentVersion) {
                             handled = intentVersion
-                            if (intent.action == Intent.ACTION_SEND) {
+                            if (intent.getBooleanExtra(DoneNotifier.EXTRA_OPEN, false)) {
+                                screen = SCREEN_CHAT
+                                intent.getStringExtra(DoneNotifier.EXTRA_CHAT)?.let(vm::openChat)
+                            } else if (intent.action == Intent.ACTION_SEND && !intent.hasExtra(Intent.EXTRA_TEXT) &&
+                                intent.hasExtra(Intent.EXTRA_STREAM)
+                            ) {
+                                screen = SCREEN_CHAT
+                                @Suppress("DEPRECATION")
+                                val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                                // Only content of other apps: a file path or our own provider could name private data.
+                                Toast.makeText(applicationContext, R.string.attach_reading, Toast.LENGTH_SHORT).show()
+                                val read = uri?.takeIf { it.scheme == "content" && it.authority != "$packageName.files" }?.let {
+                                    withContext(Dispatchers.IO) { readDocument(applicationContext, it, displayName(applicationContext, it)) }
+                                }
+                                if (read == null) Toast.makeText(applicationContext, R.string.attach_failed, Toast.LENGTH_LONG).show()
+                                else vm.attachFile(read, resources.configuration.locales[0].language == "ar")
+                            } else if (intent.action == Intent.ACTION_SEND) {
                                 intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let {
                                     screen = SCREEN_CHAT
                                     vm.offerShared(it)
@@ -232,7 +330,11 @@ open class MainActivity : ComponentActivity() {
                             models = models,
                             onOpenDiagnostics = { screen = SCREEN_DIAGNOSTICS },
                             log = log,
-                            onRestored = { vm.reloadChats() },
+                            onRestored = {
+                                vm.reloadChats()
+                                Alerts.reschedule(applicationContext, force = true)
+                                Reminders.reschedule(applicationContext)
+                            },
                             onOpenPersona = { screen = SCREEN_PERSONA }
                         )
                         SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
@@ -260,6 +362,11 @@ open class MainActivity : ComponentActivity() {
                     }
                     // Drawn over the screens, so a pending file picker keeps its result.
                     if (locked) LockScreen()
+                    // A locked screen hides the chat: what arrives meanwhile is announced.
+                    DisposableEffect(locked) {
+                        if (locked) ChatPresence.covered(true)
+                        onDispose { if (locked) ChatPresence.covered(false) }
+                    }
                 }
                 }
             }

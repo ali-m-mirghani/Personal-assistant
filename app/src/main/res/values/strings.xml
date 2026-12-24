@@ -212,7 +212,11 @@
     <string name="attach_share">Share</string>
     <string name="attach_save_note">Save as note</string>
     <string name="attach_remove">Remove</string>
-    <string name="attach_hint">The on-device model reads text only.</string>
+    <string name="attach_hint">Read here: text, CSV, PDF, DOCX, XLSX pictures and the names inside a ZIP. Share sends it to another app.</string>
+    <string name="attach_read">Read here</string>
+    <string name="attach_reading">Reading the file…</string>
+    <string name="check_ocr">Reading text in pictures</string>
+    <string name="attach_failed">Could not open the file.</string>
     <string name="command_tasks">My tasks</string>
     <string name="command_notes">My notes</string>
     <string name="command_shopping">Shopping list</string>
@@ -298,6 +302,31 @@
     <string name="memory_tasks">Tasks</string>
     <string name="memory_notes">Notes</string>
     <string name="memory_shopping">Shopping list</string>
+    <string name="card_export_expenses_title">Export expenses?</string>
+    <string name="memory_debts">Debts</string>
+    <string name="memory_budget">Budget</string>
+    <string name="memory_about">Facts about you</string>
+    <string name="memory_pause">Pause memory</string>
+    <string name="memory_sensitive">Remember sensitive topics</string>
+    <string name="memory_chat_search">Search past chats</string>
+    <string name="memory_clear_sensitive">Clear sensitive memory</string>
+    <string name="memory_clear_all">Clear all memory</string>
+    <string name="memory_clear_warning">This cannot be undone.</string>
+    <string name="card_import_title">Save these facts?</string>
+    <string name="rating_question">Was this reply useful?</string>
+    <string name="rating_stop">Do not ask</string>
+    <string name="rating_wrong">Wrong</string>
+    <string name="rating_long">Too long</string>
+    <string name="rating_missed">Missed my point</string>
+    <string name="card_learn_title">Learn this phrase?</string>
+    <string name="card_clear_learned_title">Erase what was learned?</string>
+    <string name="card_export_missed_title">Share these commands?</string>
+    <string name="card_share_crash_title">Share the crash report?</string>
+    <string name="memory_phrases">Learned phrases</string>
+    <string name="memory_ratings">Ratings</string>
+    <string name="memory_missed">Misunderstood commands</string>
+    <string name="memory_log_missed">Save misunderstood commands</string>
+    <string name="memory_ask_rating">Ask about replies now and then</string>
     <string name="memory_expenses">Expenses</string>
     <string name="memory_routines">Routines</string>
     <string name="memory_delete">Delete</string>
@@ -391,4 +420,430 @@
     <string name="persona_messages">Stored messages</string>
     <string name="persona_me">Me</string>
     <string name="persona_more">Show older</string>
+    <string name="cd_speech_language">Speech input language</string>
+    <string name="setting_haptics">Vibrate on listening and confirmation</string>
+    <string name="history_off_title">Stop saving conversations?</string>
+    <string name="history_off_body">Saved conversations: %1$d. You can keep them (hidden until saving is on again) or delete them for good.</string>
+    <string name="history_clear_title">Delete all conversations?</string>
+    <string name="history_clear_body">%1$d conversations will be deleted for good.</string>
+    <string name="history_keep">Stop saving and keep them</string>
+    <string name="history_delete">Delete all</string>
+    <string name="warning_unencrypted">Encryption is not working on this phone, so some settings or service keys are stored unencrypted inside the app. Avoid entering sensitive numbers or keys.</string>
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy_body">Your settings and conversations are kept on this phone. The internet is used to download models and for the online features you turn on; what you ask there is sent to the service that answers it.</string>
+    <string name="about_licenses_title">Open-source licenses</string>
+    <string name="about_licenses_body">llama.cpp and whisper.cpp: MIT\nAndroidX, Jetpack Compose, Kotlin: Apache 2.0\nQwen3 models: Apache 2.0</string>
+    <string name="about_feedback">Send feedback</string>
+    <string name="permissions_title">Permissions</string>
+    <string name="perm_granted">Allowed</string>
+    <string name="perm_denied">Not allowed</string>
+    <string name="perm_mic">Microphone</string>
+    <string name="perm_mic_why">For voice input.</string>
+    <string name="perm_contacts">Contacts</string>
+    <string name="perm_contacts_why">To find who you mean when you call or message, and for birthdays.</string>
+    <string name="perm_phone">Phone calls</string>
+    <string name="perm_phone_why">Only for placing a call directly after you confirm.</string>
+    <string name="perm_calendar">Calendar</string>
+    <string name="perm_calendar_why">To read your appointments.</string>
+    <string name="perm_notify">Notifications</string>
+    <string name="perm_notify_why">For reminders and download progress.</string>
+    <string name="perm_listener">Reading notifications</string>
+    <string name="perm_listener_why">Optional, for notification commands.</string>
+    <string name="perm_open_app">Open app settings</string>
+    <string name="perm_open_listener">Notification access settings</string>
+    <string name="notice_stopped">Stopped.</string>
+    <string name="msg_undone">Undone.</string>
+    <string name="msg_private_not_saved">This is a private chat, so nothing was saved to memory.</string>
+    <string name="setting_speech_rate">Reading speed</string>
+    <string name="voice_of_arabic">Arabic voice: %1$s</string>
+    <string name="voice_of_english">English voice: %1$s</string>
+    <string name="voice_default">default</string>
+    <string name="cd_private_on">Start a private chat</string>
+    <string name="cd_private_off">Leave the private chat</string>
+    <string name="private_banner">Private chat: not saved in history or memory. Online requests still reach their service.</string>
+    <string name="undo_hint">Saved</string>
+    <string name="undo">Undo</string>
+    <string name="stop_answer">Stop</string>
+    <string name="read_aloud">Read aloud</string>
+    <string name="stop_reading">Stop reading</string>
+    <string name="setting_nickname">What should I call you?</string>
+    <string name="setting_job">What is your work?</string>
+    <string name="section_reply_style">How Anvo replies</string>
+    <string name="reply_style_hint">Your name, work and these choices go to the on-device model only, never to an internet service. They do not change fixed replies.</string>
+    <string name="style_default">Default</string>
+    <string name="style_brief">Very short</string>
+    <string name="style_friendly">Friendly</string>
+    <string name="style_formal">Formal</string>
+    <string name="style_simple">Simple words</string>
+    <string name="setting_instructions">Your own instructions (length, dialect, style)</string>
+    <string name="commands_title">What can I say?</string>
+    <string name="commands_hint">Tap an example to put it in the message box, then edit and send.</string>
+    <string name="commands_search">Search commands</string>
+    <string name="commands_none">No matching command.</string>
+    <string name="commands_online">Needs the internet</string>
+    <string name="font_latin">Reading font, Latin</string>
+    <string name="font_arabic">Reading font, Arabic</string>
+    <string name="font_choose">Choose file</string>
+    <string name="font_remove">Remove</string>
+    <string name="font_bad">This file is not a usable font.</string>
+    <string name="font_import_hint">Download a .ttf or .otf font (such as OpenDyslexic or Atkinson Hyperlegible for Latin letters), then choose it here. It applies to messages and the message box.</string>
+    <string name="channel_places">Place reminders</string>
+    <string name="place_permission">Allow location “all the time”, then send the command again (a reminder already added is kept).</string>
+    <string name="place_saved">Saved place: %1$s</string>
+    <string name="place_failed">Could not get the location.</string>
+    <string name="place_unknown">Unknown place or list full: %1$s. Stand there and send “save this place as …”.</string>
+    <string name="place_added">I will remind you on arriving at %1$s.</string>
+    <string name="place_none">No place reminders.</string>
+    <string name="place_deleted">Deleted.</string>
+    <string name="setting_barge_in">Interrupt replies by speaking (experimental, needs continuous conversation)</string>
+    <string name="perm_calendar_write">Edit calendar</string>
+    <string name="perm_calendar_write_why">To move or delete an event after you confirm.</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_location_why">For place reminders; needs “all the time” as well.</string>
+    <string name="backup_auto_on">Weekly automatic backup: choose a folder</string>
+    <string name="backup_auto_off">Stop automatic backup</string>
+    <string name="setting_continuous_voice">Keep listening after spoken replies (say “stop” to end)</string>
+    <string name="setting_hold_to_talk">Hold the microphone to talk</string>
+    <string name="setting_voice_confirm">Confirm cards by voice</string>
+    <string name="voice_confirm_hint">Say “yes” or “cancel”. Messages, calls, deleting and reading notifications always need a tap.</string>
+    <string name="setting_voice_locked">Allow while the phone is locked</string>
+    <string name="section_comfort">Comfort</string>
+    <string name="setting_quiet">Quiet hours</string>
+    <string name="quiet_hint">No automatic reading or vibration, and page watches arrive silently. Your alarms and reminders still sound.</string>
+    <string name="quiet_from">From %1$d:00</string>
+    <string name="quiet_to">To %1$d:00</string>
+    <string name="setting_break">Break reminder</string>
+    <string name="break_minutes">After %1$d minutes of chatting</string>
+    <string name="cd_amounts_hide">Hide amounts</string>
+    <string name="cd_amounts_show">Show amounts</string>
+    <string name="channel_watches_quiet">Page watches (quiet hours)</string>
+    <string name="notice_voice_tap">This action needs a tap on the button.</string>
+    <string name="notice_voice_locked">The phone is locked. Unlock it, or allow this in Settings.</string>
+    <string name="notice_break">You have been chatting for a while. A short break may help.</string>
+    <string name="ask_anvo">Ask Anvo</string>
+    <string name="card_always">Always use my choice for “%1$s”</string>
+    <string name="memory_choices">Chosen contacts</string>
+    <string name="setting_learn_buttons">Start buttons follow what I use</string>
+    <string name="share_cloud_note">Summarize and translate send this text to your cloud model.</string>
+    <string name="share_summarize">Summarize</string>
+    <string name="share_translate">Translate</string>
+    <string name="share_task">Add as task</string>
+    <string name="share_save">Save as note</string>
+    <string name="share_ask">Ask</string>
+    <string name="share_task_start">remind me tomorrow at 9 am to</string>
+    <string name="share_ask_start">About the text “%1$s”, my question: </string>
+    <string name="section_occasions">Occasions and adhan</string>
+    <string name="hijri_today">Hijri date: %1$s</string>
+    <string name="hijri_adjust">Day correction: %1$s</string>
+    <string name="setting_birthdays">Birthday reminders (9:00)</string>
+    <string name="birthdays_denied">Contacts permission is needed for birthdays. You can allow it in the system settings.</string>
+    <string name="setting_adhan">Adhan alerts</string>
+    <string name="adhan_city">Times for %1$s. To change it, type: my city is …</string>
+    <string name="adhan_no_city">No city yet. In the chat, type: my city is Khartoum</string>
+    <string name="adhan_no_notifications">Notifications are off for Anvo, so no alert will show.</string>
+    <string name="adhan_before">Also alert %1$d minutes before</string>
+    <string name="adhan_before_off">No early alert</string>
+    <string name="adhan_inexact">Alerts may be a few minutes late without exact alarms.</string>
+    <string name="adhan_allow_exact">Allow exact alarms</string>
+    <string name="adhan_now">Time for %1$s prayer</string>
+    <string name="adhan_soon">%1$s prayer in %2$d minutes</string>
+    <string name="channel_adhan">Adhan</string>
+    <string name="channel_birthdays">Birthdays today</string>
+    <string-array name="prayer_names">
+        <item>Fajr</item><item>Sunrise</item><item>Dhuhr</item><item>Asr</item><item>Maghrib</item><item>Isha</item>
+    </string-array>
+    <string name="export_title">Share conversation</string>
+    <string name="export_note">Notifications and contact lists are left out, and phone numbers are masked.</string>
+    <string name="export_all">Select all</string>
+    <string name="export_none">Select none</string>
+    <string name="export_text">Text</string>
+    <string name="export_markdown">Markdown</string>
+    <string name="export_pdf">PDF</string>
+    <string name="export_share">Share</string>
+    <string name="export_save">Save to file</string>
+    <string name="export_saved">Saved.</string>
+    <string name="export_failed">Could not export.</string>
+    <string name="check_title">Self check</string>
+    <string name="check_legend">✓ works  ✗ needs attention  ○ optional, off</string>
+    <string name="check_yes">Yes</string>
+    <string name="check_no">No</string>
+    <string name="check_missing">Not downloaded</string>
+    <string name="check_ready">Ready</string>
+    <string name="check_cpu">This processor cannot run it</string>
+    <string name="check_notifications">Notifications enabled</string>
+    <string name="check_exact">Exact alarms</string>
+    <string name="check_engine">On-device engine</string>
+    <string name="check_rules_only">Rules only on this phone tier</string>
+    <string name="check_model_off">Switched off in Settings</string>
+    <string name="check_whisper">Speech recognition</string>
+    <string name="check_system_speech">System recognizer</string>
+    <string name="check_reminders">Reminders</string>
+    <string name="check_tasks">%1$d saved</string>
+    <string name="check_test">Send a test reminder in one minute</string>
+    <string name="check_test_title">Test reminder</string>
+    <string name="check_test_set">Set. It may be a few minutes late.</string>
+    <string name="check_test_failed">Could not add it: the task list is full or cannot be written.</string>
+    <string name="check_manual_title">Try these yourself and tick what worked</string>
+    <string name="check_places">Place reminders (location all the time)</string>
+    <string name="check_auto_backup">Automatic backup</string>
+    <string name="check_backup_none">No copy yet</string>
+    <string name="check_echo">Echo cancelling (interrupt by voice)</string>
+    <string name="show_older">Show older messages</string>
+    <string name="check_saving">Saving data</string>
+    <string name="check_free_space">%1$d MB free</string>
+    <string name="check_copy">Copy report</string>
+    <string name="update_check">Check for update</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_note">Asks github.com only when you tap.</string>
+    <string name="update_newer">Version %1$s is available</string>
+    <string name="update_current">You have the latest version.</string>
+    <string name="update_none">No published release, or the repository is private.</string>
+    <string name="update_failed">Could not check. Try again when online.</string>
+    <string name="update_debug">This is a debug build. A release has another signature: back up before reinstalling.</string>
+    <string name="update_open">Open the download page</string>
+    <string name="section_skills">Skills</string>
+    <string name="skill_hint">Guidance the on-phone model follows. A skill runs no tool and no script. Read an imported one before saving it.</string>
+    <string name="skill_import_file">Import a file (ZIP, .skill, SKILL.md)</string>
+    <string name="skill_import_folder">Import a folder</string>
+    <string name="skill_review_title">Review the skill</string>
+    <string name="skill_name">Name</string>
+    <string name="skill_description">Description (when to use it)</string>
+    <string name="skill_body">Instructions</string>
+    <string name="skill_save">Save the skill</string>
+    <string name="skill_failed">Could not save: the name is taken, or a field is empty or too long.</string>
+    <string name="skill_bad">Not a skill: it needs SKILL.md with a name, a description and instructions, within 2 MB.</string>
+    <string name="skill_scripts">Its scripts do not run here, so it may work only in part. They are kept for export.</string>
+    <string name="skill_edit">View and edit</string>
+    <string name="skill_export">Export</string>
+    <string name="skill_delete">Delete</string>
+    <string name="skill_delete_title">Delete this skill?</string>
+    <string name="section_files">Phone files</string>
+    <string name="files_folders">Chosen folders</string>
+    <string name="files_access_all">All files</string>
+    <string name="files_add">Add a folder</string>
+    <string name="files_remove">Remove</string>
+    <string name="files_lost">Permission is gone: add the folder again</string>
+    <string name="files_stop">Stop all access</string>
+    <string name="files_hint">Both are off until you switch them on. Search looks at file names only, no file is read or made without your yes, and Anvo never deletes one.</string>
+    <string name="files_all_hint">Lets Anvo search the whole shared storage and make files in it. Android asks for this on its own page.</string>
+    <string name="files_all_unsupported">Not available: needs Android 11 or later.</string>
+    <string name="files_all_waiting">Not allowed yet on Android\'s page, so this does nothing.</string>
+    <string name="files_all_granted">Allowed.</string>
+    <string name="files_all_system">Android\'s permission page</string>
+    <string name="files_shared_storage">Shared storage</string>
+    <string name="card_file_create_title">New file</string>
+    <string name="card_file_name">File name</string>
+    <string name="card_file_bad_name">Type a name ending in txt, md, csv, html, pdf, docx, xlsx or pptx.</string>
+    <string name="card_file_saved_as">Will be saved as: %1$s</string>
+    <string name="card_file_content">Content</string>
+    <string name="card_file_place">Place</string>
+    <string name="card_file_path">Sub-folder</string>
+    <string name="card_file_failed">Could not create the file. Check the place and try again.</string>
+    <string name="card_file_create">Create file</string>
+    <string name="card_file_chat_only">In this chat only</string>
+    <string name="card_file_note_written">Written by the on-phone model. Check it before approving.</string>
+    <string name="card_file_note_text_only">Made from the text only: the formatting and pictures of the original are not kept.</string>
+    <string name="card_file_note_first_sheet">Only the first sheet is included.</string>
+    <string name="card_file_note_partial">Only the pages that were read are included.</string>
+    <string name="card_file_read_title">Read a file</string>
+    <string name="card_file_read_hint">Its text is attached to this chat and saved with it, but not in a private chat.</string>
+    <string name="card_file_read">Read it</string>
+    <string-array name="check_manual">
+        <item>Delete a test event: “delete event …”, confirm, check the calendar</item>
+        <item>Place reminder: save a place, add a reminder, leave and return</item>
+        <item>Automatic backup: enable it, find the file, restore it</item>
+        <item>Continuous voice: two commands without touching, then “stop”; try interrupting a reply</item>
+        <item>Model: open Model diagnostics and send a command; it answers</item>
+        <item>An action proposed by the model shows a card first</item>
+        <item>Airplane mode: \"set an alarm for 7 am\" works</item>
+        <item>Deny contacts, then \"call Ahmed\": a clear message, no crash</item>
+        <item>\"remember that mom is Fatima\", then \"call mom\": the card shows Fatima</item>
+        <item>\"what do you remember\", then \"forget mom\": a card before deleting</item>
+        <item>\"read my notifications\": a card, then the list</item>
+        <item>The home screen widget starts listening</item>
+        <item>\"remind me tomorrow at 9 am to call\": still arrives after a restart</item>
+        <item>Share text from another app and save it as a note</item>
+        <item>While a reply is being written, send another message: it waits, then is sent</item>
+        <item>Leave the app during a long reply: a notification arrives and opens the chat</item>
+        <item>Chats: pin, archive and delete several, then search for an old one</item>
+        <item>“remind me in 2 minutes to test”, press Snooze, then Done when it returns</item>
+        <item>A medicine reminder shows Taken and hides its text on the lock screen</item>
+        <item>A scheduled message: tapping the notification opens WhatsApp with the text</item>
+        <item>Change the time zone, then check a “before maghrib” reminder</item>
+        <item>Turn on the morning summary for the next slot and check it arrives</item>
+        <item>Set a food budget, record an expense over it, and check the warning, then type “budget”.</item>
+        <item>Export expenses, confirm, and open the CSV in a spreadsheet: Arabic reads correctly.</item>
+        <item>Record a debt, set its reminder, then check “who owes what” with amounts hidden.</item>
+        <item>Type “remember that I like black coffee”, pause memory, then check “what do you know about me”.</item>
+        <item>Start a long chat (more than 6 messages) with the local model and ask about something said at the start.</item>
+        <item>Say something in one chat, open a new one, and ask “what did i say about …”.</item>
+        <item>Type “when i say lights i mean flashlight on”, confirm, then type “lights”.</item>
+        <item>Type “set a timer” and use a button; then type it again and type the number.</item>
+        <item>Rate a model reply down, pick “Too long”, and check “what have you learned”.</item>
+        <item>\"ask cloud: my password is test123\": refused, nothing sent</item>
+        <item>\"search the web for a@b.com\" in online mode: a card appears before anything is sent</item>
+        <item>Paste an https link: a summary, and it says what was not read</item>
+        <item>Send a Telegram message, then \"action log\": it is listed</item>
+        <item>Edit a message of yours: the arrows bring back the old version and its replies</item>
+        <item>Answer again under a model reply: both replies are kept</item>
+        <item>Create a command: \"create command leaving: set a timer for 10 minutes; open maps\", type \"leaving\": one card, then both run</item>
+        <item>A chat of more than 200 messages: reopen the app, its first message is still there</item>
+        <item>After updating: old chats, tasks and expenses are all there</item>
+        <item>A long chat: “Show older messages” reaches the first one</item>
+        <item>Files: attach a CSV, ask for a column sum, then remove it</item>
+        <item>Attach a text PDF, then a photo of a printed Arabic page; compare a few lines</item>
+        <item>Attach a CSV, ask “total amount”, then close and reopen the app: the file stays with its chat</item>
+        <item>Tap a PDF, a picture and an HTML chip: the preview opens, and share, save and “Open with” work</item>
+        <item>“Chat files”: the count is right and “Go to its message” gets there</item>
+        <item>Photograph a card and a receipt: “add card to contacts” and “record receipt”</item>
+        <item>Phone files: add a folder, then “find file …” and “open result 1”</item>
+        <item>Make a file: “create file test: hello”, review the card, check the file</item>
+        <item>All files: switch on, search, then stop all access and see search refuse</item>
+        <item>Make a file: “create file test.pdf: …” with Arabic, preview it, approve, open it in another app</item>
+        <item>Make test.docx, test.xlsx and test.pptx, then open them in Office apps</item>
+        <item>Attach a file, “replace … with … in the file”, approve: the original is unchanged</item>
+        <item>Import a skill ZIP and a folder, read it, save it, then “write a file … about …” uses it</item>
+        <item>Export a skill, delete it, import the export again</item>
+        <item>Project: create it, add instructions and a file, start a chat in it and ask about the file</item>
+        <item>Project memory: “remember that I …” in a project chat, then check a chat outside it</item>
+        <item>Move a chat into a project and out, then delete the project: its chats stay</item>
+        <item>Back up and restore: projects, their files and memory return</item>
+    </string-array>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_none">No setting matches.</string>
+    <string name="section_privacy">Privacy and security</string>
+    <string name="section_notifications">Notifications</string>
+    <string name="notifications_hint">Tap a type to switch it on or off in Android settings.</string>
+    <string name="notifications_all_off">All notifications of Anvo are off.</string>
+    <string name="notification_on">On</string>
+    <string name="notification_off">Off</string>
+    <string name="notifications_app">All Anvo notification settings</string>
+    <string name="check_channels_on">All types on</string>
+    <string name="erase_title">Erase all my data</string>
+    <string name="erase_body">Deletes chats, memory, notes, lists, expenses, tasks, the people of \"A copy of me\", keys, settings and temporary files, and cancels every reminder, page watch, adhan and birthday alert. This cannot be undone. Anvo then restarts.</string>
+    <string name="erase_kept">Not deleted: copies saved outside the app (backups, shared or exported files), and what was added to the clock and calendar apps.</string>
+    <string name="erase_backup_first">Save a backup first? Keys and settings are not included.</string>
+    <string name="erase_models">Also delete the downloaded models</string>
+    <string name="erase_type">Type DELETE to confirm</string>
+    <string name="erase_confirm">Erase everything</string>
+    <string name="erase_failed">Some data could not be deleted. Try again.</string>
+    <string name="search_words_privacy">Backup and restore</string>
+    <string name="search_words_appearance">Theme, dark mode</string>
+    <string name="channel_done">Work finished</string>
+    <string name="setting_notify_done">Notify me when work finishes and the chat is not open</string>
+    <string name="done_reply">Anvo has a new reply</string>
+    <string name="done_failed">Anvo could not finish</string>
+    <string name="done_waiting">Anvo is waiting for your confirmation</string>
+    <string name="done_download">Download finished</string>
+    <string name="done_open">Tap to open</string>
+    <string name="queue_send_now">Send now</string>
+    <string name="queue_add">Send after the current reply</string>
+    <string name="chats_view_all">View all chats</string>
+    <string name="chats_count">%1$d of %2$d</string>
+    <string name="chats_count_warning">Chats: %1$d of %2$d</string>
+    <string name="chats_full">You reached the chat limit. Nothing is deleted without you: raise the limit, or archive or delete some.</string>
+    <string name="chats_near">You are close to the chat limit. You can raise it, or archive or delete some.</string>
+    <string name="chats_raise">Raise to %1$d</string>
+    <string name="chats_selected">Selected: %1$d</string>
+    <string name="chats_select">Select</string>
+    <string name="chats_select_all">Select all</string>
+    <string name="chats_pin">Pin</string>
+    <string name="chats_unpin">Unpin</string>
+    <string name="chats_archive">Archive</string>
+    <string name="chats_unarchive">Unarchive</string>
+    <string name="chats_archived">Archived</string>
+    <string name="chats_pinned">Pinned</string>
+    <string name="chats_today">Today</string>
+    <string name="chats_week">Last 7 days</string>
+    <string name="chats_older">Older</string>
+    <string name="chats_empty">No chats here.</string>
+    <string name="chats_color">Color</string>
+    <string name="chats_icon">Icon</string>
+    <string name="chats_delete_one">Delete this chat?</string>
+    <string name="chats_delete_selected">Delete the selected chats?</string>
+    <string name="setting_chat_limit">Chat limit</string>
+    <string name="chat_limit_hint">Archived chats do not count. Nothing is deleted when the limit is reached.</string>
+    <string name="chats_lower_title">Lower the limit?</string>
+    <string name="chats_lower_body">You have %1$d chats, more than %2$d. None will be deleted; you will see a warning until you archive or delete some.</string>
+    <string name="card_schedule">Schedule</string>
+    <string name="card_hint_scheduled">At %1$s a reminder opens WhatsApp with the message ready; you press Send.</string>
+    <string name="reminder_done">Done</string>
+    <string name="reminder_taken">Taken</string>
+    <string name="reminder_snooze">Snooze 10 min</string>
+    <string name="reminder_later">Later</string>
+    <string name="reminder_open_whatsapp">Open WhatsApp</string>
+    <string name="reminder_medicine">Medicine</string>
+    <string name="reminder_followup">Follow-up</string>
+    <string name="reminder_message">Scheduled message</string>
+    <string name="channel_summaries">Summaries</string>
+    <string name="digest_morning">Morning summary</string>
+    <string name="digest_weekly">Weekly review</string>
+    <string name="digest_monthly">Monthly summary</string>
+    <string name="setting_exact_reminders">Exact reminders</string>
+    <string name="battery_hint">If reminders are late, exclude Anvo from battery optimization.</string>
+    <string name="battery_open">Battery optimization settings</string>
+    <string name="setting_morning_digest">Automatic morning summary</string>
+    <string name="morning_time">Summary time: %1$s</string>
+    <string name="setting_weekly_digest">Weekly review (Friday 18:00)</string>
+    <string name="setting_monthly_digest">Monthly summary (1st at 10:00)</string>
+    <string name="message_edit">Edit message</string>
+    <string name="message_retry">Answer again</string>
+    <string name="message_send_edit">Send</string>
+    <string name="version_previous">Previous version</string>
+    <string name="version_next">Next version</string>
+    <string name="card_event_edit_title">Change this event?</string>
+    <string name="card_macro_title">Run this command?</string>
+    <string name="preview_save">Save</string>
+    <string name="preview_saved">File saved.</string>
+    <string name="preview_open_with">Open with</string>
+    <string name="preview_ask">Ask about it</string>
+    <string name="preview_approximate">An approximate view without the file’s layout. Use “Open with” to see it as it is.</string>
+    <string name="preview_text_only">The original is not kept, so this is only its text.</string>
+    <string name="preview_script">Run JavaScript (interactive preview)</string>
+    <string name="preview_cut">Only the first %1$d rows are shown.</string>
+    <string name="files_button">📎 Chat files (%1$d)</string>
+    <string name="files_all">All</string>
+    <string name="files_mine">Mine</string>
+    <string name="files_assistant">From the assistant</string>
+    <string name="files_none">No files here.</string>
+    <string name="files_preview">Preview</string>
+    <string name="files_go">Go to its message</string>
+    <string name="card_contact_title">Review the card</string>
+    <string name="card_contact_open">Open in Contacts</string>
+    <string name="card_receipt_title">Review the receipt</string>
+    <string name="card_receipt_save">Save expense</string>
+    <string name="scan_name">Name</string>
+    <string name="scan_phone">Phone</string>
+    <string name="scan_phone2">Second phone</string>
+    <string name="scan_email">Email</string>
+    <string name="scan_company">Company</string>
+    <string name="scan_title">Job title</string>
+    <string name="scan_website">Website</string>
+    <string name="scan_address">Address</string>
+    <string name="scan_amount">Amount</string>
+    <string name="scan_what">Description</string>
+    <string name="scan_date">Date (yyyy-mm-dd)</string>
+    <string name="scan_amount_needed">Enter an amount above zero.</string>
+    <string name="projects_title">Projects</string>
+    <string name="projects_empty">No projects here.</string>
+    <string name="project_new_name">New project name</string>
+    <string name="project_create">Create</string>
+    <string name="project_show_active">Show active</string>
+    <string name="project_show_archived">Show archived</string>
+    <string name="project_new_chat">New chat in this project</string>
+    <string name="project_name">Name</string>
+    <string name="project_description">Description</string>
+    <string name="project_instructions">Instructions</string>
+    <string name="project_instructions_note">The on-phone model gets the first %1$d characters.</string>
+    <string name="project_link_memory">Share memory with the general one</string>
+    <string name="project_files">Knowledge files</string>
+    <string name="project_add_file">Add a file</string>
+    <string name="project_memory">Project memory</string>
+    <string name="project_memory_empty">Nothing yet. In a project chat, say “remember that I …”.</string>
+    <string name="project_move">Project</string>
+    <string name="project_none">None</string>
+    <string name="project_delete_title">Delete “%1$s”?</string>
+    <string name="project_delete_text">Its instructions, files and memory are deleted. Its chats stay and leave the project.</string>
 </resources>

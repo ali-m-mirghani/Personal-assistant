@@ -27,6 +27,8 @@ interface Keys {
         const val CLOUD_URL = "cloud_url"
         const val CLOUD_KEY = "cloud_key"
         const val CLOUD_NAME = "cloud_name"
+        /** "low", "medium", "high", or empty for the model's own choice. */
+        const val CLOUD_EFFORT = "cloud_effort"
         const val TELEGRAM_TOKEN = "telegram_token"
         const val TELEGRAM_CHAT = "telegram_chat"
         const val HA_URL = "ha_url"

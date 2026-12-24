@@ -82,3 +82,51 @@
 
 ## المرحلة 12 (ويسبر)
 الشيفرة مكتوبة (2026-12-22)، بانتظار CI وتجربة الهاتف. التفاصيل في HANDOFF.md.
+
+## 0.23.0 — Batch 6 (ideas 39, 56, 47)
+
+Hijri date, occasions and contact birthdays; adhan alerts; share or export the conversation (text, Markdown, PDF).
+Written without an Android SDK or Kotlin compiler: batches 3 to 6 are not compiled and their tests not run.
+
+## 0.24.0 — Batch 7 (ideas 33, 29, 30)
+
+Self check screen, signed release workflow (release.yml, RELEASE.md, CHANGELOG.md), update check button.
+Not compiled; neither workflow has run.
+
+## 0.25.0 — Batch 8 (ideas 114, 125, 122, 120)
+
+Privacy and security section, erase all data (data/DataWipe.kt, data/AndroidWipe.kt), notification types (notify/Channels.kt), settings search (features/SettingsSearch.kt), SettingsToolsTest.
+Not compiled and tests not run: no Kotlin compiler here. Checked: resources in both languages, R references, bracket balance, and a Java copy of the search matching.
+
+## 0.28.0 — Batch 11 (ideas 38, 55)
+
+features/Money.kt (budget.txt, debts.txt, optional 4th column in expenses.txt), features/AndroidShare.kt (CSV share), MoneyTest.
+
+## 0.29.0 — Batch 12 (ideas 106, 67, 119, 118, 107, 68, 46)
+
+memory/Guard.kt, MemoryContext.kt, MemoryDesk.kt (about.txt), LlmRequest.context (on-device only), MemoryTest.
+
+## 0.30.0 — Batch 13 (ideas 9, 32, 31, 63, 108)
+
+learning/ (Learning.kt, Clarifier.kt, CrashLog.kt), AnvoApp.kt, LearningTest.
+
+## 0.31.0 — Batch 14 (ideas 99, 101, 100, 69, 65, 23; 94 partly)
+
+net/PrivacyFilter.kt, net/Records.kt (actions.txt, quota.txt), net/Services.kt, PrivacyFilterTest, OutboundTest.
+Not compiled and tests not run: no Kotlin compiler and no network here.
+Left: local-model pass of the filter (99); skill import checking (94, there is no import feature yet); a picker screen for model and thinking level (65).
+
+## 0.32.0 — Batch 15, part 1 (ideas 43, 98)
+
+data/ChatTree.kt (chats/<id>.tree), ChatTreeTest. Not compiled and tests not run.
+Left: idea 41 (several chats at once): needs per-chat state in ChatViewModel.
+
+## 0.33.0 — Batch 16, part 1 (ideas 6; 11 already there)
+
+features/Macros.kt (macros.txt), MacrosTest. Not compiled and tests not run.
+Idea 95 added (features/CalendarEdit.kt, AndroidCalendarEditor.kt, CalendarEditTest). Not compiled.
+Idea 36 added (SettingsStore.continuousVoice, SpeechOutput.onCompleted, ChatScreen). Not compiled.
+Idea 53 added (data/AutoBackup.kt, BackupSchedule.kt). Not compiled.
+Idea 54 added (features/Places.kt, AndroidPlaces.kt, ui/PlaceRequests.kt). Not compiled.
+Idea 102 added, experimental (voice/BargeIn.kt, BargeGate.kt). Not compiled.
+Batch 16 ideas all written; needs CI build and phone tests.

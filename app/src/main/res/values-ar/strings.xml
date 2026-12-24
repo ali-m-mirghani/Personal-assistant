@@ -212,7 +212,11 @@
     <string name="attach_share">مشاركة</string>
     <string name="attach_save_note">حفظ كملاحظة</string>
     <string name="attach_remove">إزالة</string>
-    <string name="attach_hint">النموذج المحلي يقرأ النص فقط.</string>
+    <string name="attach_hint">«اقرأه هنا» للنصوص وCSV وPDF وDOCX وXLSX والصور وأسماء محتويات ZIP. «مشاركة» ترسله إلى تطبيق آخر.</string>
+    <string name="attach_read">اقرأه هنا</string>
+    <string name="attach_reading">جارٍ قراءة الملف…</string>
+    <string name="check_ocr">قراءة النص من الصور</string>
+    <string name="attach_failed">تعذّر فتح الملف.</string>
     <string name="command_tasks">مهامي</string>
     <string name="command_notes">ملاحظاتي</string>
     <string name="command_shopping">قائمة التسوق</string>
@@ -298,6 +302,31 @@
     <string name="memory_tasks">المهام</string>
     <string name="memory_notes">الملاحظات</string>
     <string name="memory_shopping">قائمة التسوق</string>
+    <string name="card_export_expenses_title">هل أصدّر المصاريف؟</string>
+    <string name="memory_debts">الديون</string>
+    <string name="memory_budget">الميزانية</string>
+    <string name="memory_about">معلومات عنك</string>
+    <string name="memory_pause">إيقاف الذاكرة مؤقتاً</string>
+    <string name="memory_sensitive">حفظ المواضيع الحساسة</string>
+    <string name="memory_chat_search">البحث في المحادثات السابقة</string>
+    <string name="memory_clear_sensitive">مسح المعلومات الحساسة</string>
+    <string name="memory_clear_all">مسح كل الذاكرة</string>
+    <string name="memory_clear_warning">لا يمكن التراجع.</string>
+    <string name="card_import_title">هل أحفظ هذه المعلومات؟</string>
+    <string name="rating_question">هل كان الرد مفيداً؟</string>
+    <string name="rating_stop">لا تسأل</string>
+    <string name="rating_wrong">خطأ</string>
+    <string name="rating_long">طويل</string>
+    <string name="rating_missed">لم يفهم قصدي</string>
+    <string name="card_learn_title">هل أتعلم هذه العبارة؟</string>
+    <string name="card_clear_learned_title">هل أمسح ما تعلمته؟</string>
+    <string name="card_export_missed_title">هل أشارك هذه الأوامر؟</string>
+    <string name="card_share_crash_title">هل أشارك تقرير الأعطال؟</string>
+    <string name="memory_phrases">عبارات تعلمتها</string>
+    <string name="memory_ratings">التقييمات</string>
+    <string name="memory_missed">أوامر لم أفهمها</string>
+    <string name="memory_log_missed">حفظ الأوامر غير المفهومة</string>
+    <string name="memory_ask_rating">السؤال أحياناً عن فائدة الرد</string>
     <string name="memory_expenses">المصاريف</string>
     <string name="memory_routines">الروتينات</string>
     <string name="memory_delete">حذف</string>
@@ -391,4 +420,430 @@
     <string name="persona_messages">الرسائل المحفوظة</string>
     <string name="persona_me">أنا</string>
     <string name="persona_more">عرض الأقدم</string>
+    <string name="cd_speech_language">لغة الكلام</string>
+    <string name="setting_haptics">الاهتزاز عند الاستماع والتأكيد</string>
+    <string name="history_off_title">إيقاف حفظ المحادثات؟</string>
+    <string name="history_off_body">المحادثات المحفوظة: %1$d. يمكنك الإبقاء عليها (مخفية حتى تعيد تشغيل الحفظ) أو حذفها نهائياً.</string>
+    <string name="history_clear_title">حذف كل المحادثات؟</string>
+    <string name="history_clear_body">سيُحذف نهائياً عدد من المحادثات: %1$d.</string>
+    <string name="history_keep">إيقاف الحفظ مع إبقائها</string>
+    <string name="history_delete">حذف الكل</string>
+    <string name="warning_unencrypted">تعذر التشفير على هذا الهاتف، فبعض الإعدادات أو مفاتيح الخدمات محفوظة دون تشفير داخل التطبيق. تجنب إدخال أرقام أو مفاتيح حساسة.</string>
+    <string name="about_title">حول التطبيق</string>
+    <string name="about_version">الإصدار %1$s</string>
+    <string name="about_privacy_title">الخصوصية</string>
+    <string name="about_privacy_body">إعداداتك ومحادثاتك تُحفظ على هذا الهاتف. يُستعمل الإنترنت لتنزيل النماذج وللميزات المتصلة التي تشغلها، وما تطلبه فيها يُرسل إلى الخدمة التي تجيب عنه.</string>
+    <string name="about_licenses_title">تراخيص المكتبات والنماذج</string>
+    <string name="about_licenses_body">llama.cpp وwhisper.cpp: ‏MIT\nAndroidX وJetpack Compose وKotlin: ‏Apache 2.0\nنماذج Qwen3: ‏Apache 2.0</string>
+    <string name="about_feedback">إرسال ملاحظة</string>
+    <string name="permissions_title">الصلاحيات</string>
+    <string name="perm_granted">مسموح</string>
+    <string name="perm_denied">غير مسموح</string>
+    <string name="perm_mic">الميكروفون</string>
+    <string name="perm_mic_why">للإدخال الصوتي.</string>
+    <string name="perm_contacts">جهات الاتصال</string>
+    <string name="perm_contacts_why">لمعرفة من تقصد عند الاتصال أو المراسلة، ولأعياد الميلاد.</string>
+    <string name="perm_phone">المكالمات</string>
+    <string name="perm_phone_why">للاتصال المباشر بعد تأكيدك فقط.</string>
+    <string name="perm_calendar">التقويم</string>
+    <string name="perm_calendar_why">لقراءة مواعيدك.</string>
+    <string name="perm_notify">الإشعارات</string>
+    <string name="perm_notify_why">للتذكيرات وتقدم التنزيل.</string>
+    <string name="perm_listener">قراءة الإشعارات</string>
+    <string name="perm_listener_why">اختيارية، لأوامر الإشعارات.</string>
+    <string name="perm_open_app">فتح إعدادات التطبيق</string>
+    <string name="perm_open_listener">إعدادات الوصول للإشعارات</string>
+    <string name="notice_stopped">توقف.</string>
+    <string name="msg_undone">تم التراجع.</string>
+    <string name="msg_private_not_saved">هذه محادثة خاصة، فلم يُحفظ شيء في الذاكرة.</string>
+    <string name="setting_speech_rate">سرعة القراءة</string>
+    <string name="voice_of_arabic">الصوت العربي: %1$s</string>
+    <string name="voice_of_english">الصوت الإنجليزي: %1$s</string>
+    <string name="voice_default">الافتراضي</string>
+    <string name="cd_private_on">بدء محادثة خاصة</string>
+    <string name="cd_private_off">الخروج من المحادثة الخاصة</string>
+    <string name="private_banner">محادثة خاصة: لا تُحفظ في السجل ولا في الذاكرة. الطلبات المتصلة تصل إلى خدمتها كالمعتاد.</string>
+    <string name="undo_hint">تم الحفظ</string>
+    <string name="undo">تراجع</string>
+    <string name="stop_answer">إيقاف</string>
+    <string name="read_aloud">قراءة بصوت</string>
+    <string name="stop_reading">إيقاف القراءة</string>
+    <string name="setting_nickname">بماذا أناديك؟</string>
+    <string name="setting_job">ما طبيعة عملك؟</string>
+    <string name="section_reply_style">أسلوب الرد</string>
+    <string name="reply_style_hint">اسمك وعملك وهذه الخيارات تصل إلى النموذج الذي على الهاتف فقط، ولا تُرسل إلى أي خدمة إنترنت. ولا تغيّر الردود الثابتة.</string>
+    <string name="style_default">الافتراضي</string>
+    <string name="style_brief">مختصر جداً</string>
+    <string name="style_friendly">ودود</string>
+    <string name="style_formal">رسمي</string>
+    <string name="style_simple">بسيط وسهل</string>
+    <string name="setting_instructions">تعليماتك الخاصة (الطول، اللهجة، الأسلوب)</string>
+    <string name="commands_title">ماذا أستطيع أن أقول؟</string>
+    <string name="commands_hint">اضغط على مثال ليوضع في شريط الكتابة، ثم عدّله وأرسله.</string>
+    <string name="commands_search">ابحث في الأوامر</string>
+    <string name="commands_none">لا يوجد أمر مطابق.</string>
+    <string name="commands_online">يحتاج إلى الإنترنت</string>
+    <string name="font_latin">خط القراءة للحروف اللاتينية</string>
+    <string name="font_arabic">خط القراءة العربي</string>
+    <string name="font_choose">اختر ملفاً</string>
+    <string name="font_remove">إزالة</string>
+    <string name="font_bad">هذا الملف ليس خطاً صالحاً.</string>
+    <string name="font_import_hint">نزّل ملف خط ‎.ttf أو ‎.otf (مثل OpenDyslexic أو Atkinson Hyperlegible للحروف اللاتينية) ثم اختره هنا. يطبَّق على الرسائل وشريط الكتابة.</string>
+    <string name="channel_places">تذكيرات الأماكن</string>
+    <string name="place_permission">اسمح بالموقع «طوال الوقت» ثم أعد إرسال أمر حفظ المكان (التذكير المضاف يبقى).</string>
+    <string name="place_saved">حفظت المكان: %1$s</string>
+    <string name="place_failed">تعذّر تحديد الموقع.</string>
+    <string name="place_unknown">المكان غير محفوظ أو القائمة ممتلئة: %1$s. وأنت فيه اكتب «احفظ هذا المكان باسم …».</string>
+    <string name="place_added">سأذكرك حين تصل %1$s.</string>
+    <string name="place_none">لا توجد تذكيرات أماكن.</string>
+    <string name="place_deleted">حُذف.</string>
+    <string name="setting_barge_in">مقاطعة الرد بصوتك (تجريبي، يحتاج المحادثة المتصلة)</string>
+    <string name="perm_calendar_write">تعديل التقويم</string>
+    <string name="perm_calendar_write_why">لنقل موعد أو حذفه بعد تأكيدك.</string>
+    <string name="perm_location">الموقع</string>
+    <string name="perm_location_why">لتذكيرات الأماكن، ويلزم أيضاً «طوال الوقت».</string>
+    <string name="backup_auto_on">نسخ تلقائي أسبوعي: اختر مجلداً</string>
+    <string name="backup_auto_off">إيقاف النسخ التلقائي</string>
+    <string name="setting_continuous_voice">محادثة متصلة: استمع بعد الرد المنطوق (قل «توقف» للإنهاء)</string>
+    <string name="setting_hold_to_talk">اضغط الميكروفون مطولاً للتحدث</string>
+    <string name="setting_voice_confirm">تأكيد البطاقات بالصوت</string>
+    <string name="voice_confirm_hint">قل «نعم» أو «إلغاء». الرسائل والمكالمات والحذف وقراءة الإشعارات تحتاج دائماً إلى الضغط.</string>
+    <string name="setting_voice_locked">السماح والهاتف مقفل</string>
+    <string name="section_comfort">الراحة</string>
+    <string name="setting_quiet">ساعات الهدوء</string>
+    <string name="quiet_hint">لا قراءة تلقائية ولا اهتزاز، وتنبيهات مراقبة الصفحات تصل صامتة. منبهاتك وتذكيراتك تعمل كالمعتاد.</string>
+    <string name="quiet_from">من الساعة %1$d:00</string>
+    <string name="quiet_to">إلى الساعة %1$d:00</string>
+    <string name="setting_break">تذكير بالاستراحة</string>
+    <string name="break_minutes">بعد %1$d دقيقة من المحادثة</string>
+    <string name="cd_amounts_hide">إخفاء المبالغ</string>
+    <string name="cd_amounts_show">إظهار المبالغ</string>
+    <string name="channel_watches_quiet">مراقبة الصفحات (ساعات الهدوء)</string>
+    <string name="notice_voice_tap">هذا الفعل يحتاج إلى الضغط على الزر.</string>
+    <string name="notice_voice_locked">الهاتف مقفل. افتح القفل أو اسمح بذلك من الإعدادات.</string>
+    <string name="notice_break">مضى وقت وأنت تحادثني. خذ استراحة قصيرة.</string>
+    <string name="ask_anvo">اسأل Anvo</string>
+    <string name="card_always">استعمل اختياري دائماً لـ «%1$s»</string>
+    <string name="memory_choices">جهات اخترتها دائماً</string>
+    <string name="setting_learn_buttons">أزرار البداية تتعلم من استعمالي</string>
+    <string name="share_cloud_note">«لخّص» و«ترجم» يرسلان هذا النص إلى نموذجك السحابي.</string>
+    <string name="share_summarize">لخّص</string>
+    <string name="share_translate">ترجم</string>
+    <string name="share_task">أضف كمهمة</string>
+    <string name="share_save">احفظ كملاحظة</string>
+    <string name="share_ask">اسأل</string>
+    <string name="share_task_start">ذكرني غداً الساعة 9 صباحاً أن</string>
+    <string name="share_ask_start">عن النص «%1$s»، سؤالي: </string>
+    <string name="section_occasions">المناسبات والأذان</string>
+    <string name="hijri_today">التاريخ الهجري: %1$s</string>
+    <string name="hijri_adjust">تعديل اليوم: %1$s</string>
+    <string name="setting_birthdays">تذكير بأعياد الميلاد (9:00)</string>
+    <string name="birthdays_denied">أعياد الميلاد تحتاج إذن جهات الاتصال. يمكنك السماح به من إعدادات النظام.</string>
+    <string name="setting_adhan">تنبيه الأذان</string>
+    <string name="adhan_city">المواقيت لمدينة %1$s. لتغييرها اكتب: مدينتي …</string>
+    <string name="adhan_no_city">لم تحدد مدينتك. اكتب في المحادثة: مدينتي الخرطوم</string>
+    <string name="adhan_no_notifications">إشعارات Anvo متوقفة، فلن يظهر أي تنبيه.</string>
+    <string name="adhan_before">تنبيه إضافي قبلها بـ %1$d دقيقة</string>
+    <string name="adhan_before_off">بلا تنبيه مبكر</string>
+    <string name="adhan_inexact">قد يتأخر التنبيه دقائق دون إذن المنبهات الدقيقة.</string>
+    <string name="adhan_allow_exact">السماح بالمنبهات الدقيقة</string>
+    <string name="adhan_now">حان وقت صلاة %1$s</string>
+    <string name="adhan_soon">صلاة %1$s بعد %2$d دقيقة</string>
+    <string name="channel_adhan">الأذان</string>
+    <string name="channel_birthdays">أعياد ميلاد اليوم</string>
+    <string-array name="prayer_names">
+        <item>الفجر</item><item>الشروق</item><item>الظهر</item><item>العصر</item><item>المغرب</item><item>العشاء</item>
+    </string-array>
+    <string name="export_title">مشاركة المحادثة</string>
+    <string name="export_note">تُستثنى الإشعارات وقوائم جهات الاتصال، وتُخفى أرقام الهواتف.</string>
+    <string name="export_all">تحديد الكل</string>
+    <string name="export_none">إلغاء التحديد</string>
+    <string name="export_text">نص</string>
+    <string name="export_markdown">Markdown</string>
+    <string name="export_pdf">PDF</string>
+    <string name="export_share">مشاركة</string>
+    <string name="export_save">حفظ كملف</string>
+    <string name="export_saved">تم الحفظ.</string>
+    <string name="export_failed">تعذّر التصدير.</string>
+    <string name="check_title">الفحص الذاتي</string>
+    <string name="check_legend">✓ يعمل  ✗ يحتاج انتباهاً  ○ اختياري، غير مفعّل</string>
+    <string name="check_yes">نعم</string>
+    <string name="check_no">لا</string>
+    <string name="check_missing">غير منزَّل</string>
+    <string name="check_ready">جاهز</string>
+    <string name="check_cpu">معالج الهاتف لا يشغّله</string>
+    <string name="check_notifications">الإشعارات مفعّلة</string>
+    <string name="check_exact">المنبهات الدقيقة</string>
+    <string name="check_engine">المحرك المحلي</string>
+    <string name="check_rules_only">القواعد فقط في مستوى هذا الهاتف</string>
+    <string name="check_model_off">مطفأ من الإعدادات</string>
+    <string name="check_whisper">التعرف على الكلام</string>
+    <string name="check_system_speech">متعرّف النظام</string>
+    <string name="check_reminders">التذكيرات</string>
+    <string name="check_tasks">المحفوظ: %1$d</string>
+    <string name="check_test">أرسل تذكيراً تجريبياً بعد دقيقة</string>
+    <string name="check_test_title">تذكير تجريبي</string>
+    <string name="check_test_set">ضُبط. قد يتأخر دقائق.</string>
+    <string name="check_test_failed">تعذّرت الإضافة: قائمة المهام ممتلئة أو لا يمكن الكتابة.</string>
+    <string name="check_manual_title">جرّبها بنفسك وعلّم ما نجح</string>
+    <string name="check_places">تذكير المكان (الموقع طوال الوقت)</string>
+    <string name="check_auto_backup">النسخ التلقائي</string>
+    <string name="check_backup_none">لا توجد نسخة بعد</string>
+    <string name="check_echo">إلغاء الصدى (المقاطعة بالصوت)</string>
+    <string name="show_older">عرض الأقدم</string>
+    <string name="check_saving">حفظ البيانات</string>
+    <string name="check_free_space">المساحة الحرة: %1$d م.ب</string>
+    <string name="check_copy">انسخ التقرير</string>
+    <string name="update_check">تحقق من التحديث</string>
+    <string name="update_checking">جارٍ التحقق…</string>
+    <string name="update_note">لا يتصل بـ github.com إلا عند الضغط.</string>
+    <string name="update_newer">الإصدار %1$s متاح</string>
+    <string name="update_current">لديك أحدث إصدار.</string>
+    <string name="update_none">لا يوجد إصدار منشور، أو المستودع خاص.</string>
+    <string name="update_failed">تعذّر التحقق. أعد المحاولة عند الاتصال.</string>
+    <string name="update_debug">هذه نسخة debug. نسخة release بتوقيع مختلف: خذ نسخة احتياطية قبل إعادة التثبيت.</string>
+    <string name="update_open">افتح صفحة التنزيل</string>
+    <string name="section_skills">المهارات</string>
+    <string name="skill_hint">إرشادات يتبعها نموذج الهاتف. المهارة لا تشغّل أداة ولا سكربتاً. راجع المستوردة قبل حفظها.</string>
+    <string name="skill_import_file">استيراد ملف (ZIP أو ‎.skill أو SKILL.md)</string>
+    <string name="skill_import_folder">استيراد مجلد</string>
+    <string name="skill_review_title">مراجعة المهارة</string>
+    <string name="skill_name">الاسم</string>
+    <string name="skill_description">الوصف (متى تُستعمل)</string>
+    <string name="skill_body">التعليمات</string>
+    <string name="skill_save">حفظ المهارة</string>
+    <string name="skill_failed">تعذّر الحفظ: الاسم مستعمل، أو حقل فارغ أو طويل.</string>
+    <string name="skill_bad">ليست مهارة: يلزم SKILL.md فيه اسم ووصف وتعليمات، ضمن 2 ميغابايت.</string>
+    <string name="skill_scripts">سكربتاتها لا تعمل هنا، فقد تعمل جزئياً. تُحفظ للتصدير.</string>
+    <string name="skill_edit">عرض وتعديل</string>
+    <string name="skill_export">تصدير</string>
+    <string name="skill_delete">حذف</string>
+    <string name="skill_delete_title">حذف هذه المهارة؟</string>
+    <string name="section_files">ملفات الهاتف</string>
+    <string name="files_folders">المجلدات المختارة</string>
+    <string name="files_access_all">كل الملفات</string>
+    <string name="files_add">أضف مجلداً</string>
+    <string name="files_remove">إزالة</string>
+    <string name="files_lost">انتهى الإذن: أضف المجلد من جديد</string>
+    <string name="files_stop">أوقف الوصول كله</string>
+    <string name="files_hint">الخياران مطفآن حتى تشغّلهما. البحث بأسماء الملفات فقط، ولا يُقرأ ملف ولا يُنشأ قبل موافقتك، ولا يحذف Anvo ملفاً.</string>
+    <string name="files_all_hint">يتيح البحث في التخزين المشترك كله وإنشاء الملفات فيه. يطلبه أندرويد من صفحة خاصة به.</string>
+    <string name="files_all_unsupported">غير متاح: يحتاج أندرويد 11 أو أحدث.</string>
+    <string name="files_all_waiting">لم يُمنح الإذن بعد من صفحة أندرويد، فالخيار لا يعمل.</string>
+    <string name="files_all_granted">الإذن ممنوح.</string>
+    <string name="files_all_system">صفحة الإذن في أندرويد</string>
+    <string name="files_shared_storage">التخزين المشترك</string>
+    <string name="card_file_create_title">ملف جديد</string>
+    <string name="card_file_name">اسم الملف</string>
+    <string name="card_file_bad_name">اكتب اسماً ينتهي بـ txt أو md أو csv أو html أو pdf أو docx أو xlsx أو pptx.</string>
+    <string name="card_file_saved_as">سيُحفظ باسم: %1$s</string>
+    <string name="card_file_content">المحتوى</string>
+    <string name="card_file_place">المكان</string>
+    <string name="card_file_path">المجلد الفرعي</string>
+    <string name="card_file_failed">تعذّر إنشاء الملف. تحقق من المكان ثم أعد المحاولة.</string>
+    <string name="card_file_create">أنشئ الملف</string>
+    <string name="card_file_chat_only">في هذه المحادثة فقط</string>
+    <string name="card_file_note_written">كتبه نموذج الهاتف. راجعه قبل الموافقة.</string>
+    <string name="card_file_note_text_only">صُنع من النص فقط: تنسيق الأصل وصوره لا تُنقل.</string>
+    <string name="card_file_note_first_sheet">تضمّن الورقة الأولى فقط.</string>
+    <string name="card_file_note_partial">يضم الصفحات التي قُرئت فقط.</string>
+    <string name="card_file_read_title">قراءة ملف</string>
+    <string name="card_file_read_hint">يُرفق نصه بهذه المحادثة ويُحفظ معها، ولا يُحفظ في المحادثة الخاصة.</string>
+    <string name="card_file_read">اقرأه</string>
+    <string-array name="check_manual">
+        <item>احذف موعداً تجريبياً: «احذف موعد …» ثم أكد وتحقق من التقويم</item>
+        <item>تذكير المكان: احفظ مكاناً وأضف تذكيراً ثم اخرج وعد</item>
+        <item>النسخ التلقائي: فعّله وتأكد من الملف ثم استعده</item>
+        <item>المحادثة المتصلة: أمران دون لمس ثم «توقف»، وجرّب مقاطعة الرد</item>
+        <item>النموذج: افتح «تشخيص النموذج» وأرسل أمراً فيجيب</item>
+        <item>الإجراء الذي يقترحه النموذج تظهر له بطاقة أولاً</item>
+        <item>وضع الطيران: «اضبط منبه الساعة 7 صباحاً» يعمل</item>
+        <item>ارفض صلاحية الجهات ثم «اتصل بأحمد»: رسالة واضحة دون انهيار</item>
+        <item>«تذكر أن أمي هي فاطمة» ثم «اتصل بأمي»: البطاقة تعرض فاطمة</item>
+        <item>«ماذا تتذكر» ثم «انسى أمي»: بطاقة قبل الحذف</item>
+        <item>«اقرأ الإشعارات»: بطاقة ثم القائمة</item>
+        <item>أداة الشاشة الرئيسية تبدأ الاستماع</item>
+        <item>«ذكرني غداً الساعة 9 صباحاً أن أتصل»: يصل حتى بعد إعادة التشغيل</item>
+        <item>شارك نصاً من تطبيق آخر واحفظه ملاحظة</item>
+        <item>أثناء كتابة الرد أرسل رسالة أخرى: تنتظر ثم تُرسل</item>
+        <item>غادر التطبيق أثناء رد طويل: يصل إشعار يفتح المحادثة</item>
+        <item>المحادثات: ثبّت وأرشف واحذف عدة، ثم ابحث عن محادثة قديمة</item>
+        <item>«ذكرني بعد دقيقتين أن أجرب» ثم اضغط «غفوة»، وبعد رجوعه «تم»</item>
+        <item>تذكير دواء: يظهر زر «أخذته»، ومحتواه مخفي على شاشة القفل</item>
+        <item>جدول رسالة: ضغط الإشعار يفتح واتساب والرسالة جاهزة</item>
+        <item>غيّر المنطقة الزمنية ثم تحقق من وقت «ذكرني قبل المغرب…»</item>
+        <item>فعّل الملخص الصباحي لأقرب وقت وتأكد من وصوله</item>
+        <item>حدد ميزانية للطعام، وسجّل مصروفاً يتجاوزها وتأكد من التنبيه، ثم اكتب «الميزانية».</item>
+        <item>صدّر المصاريف وأكّد، وافتح ملف CSV في جدول: العربية تظهر سليمة.</item>
+        <item>سجّل ديناً وضع تذكيره، ثم اسأل «كم لي وكم عليّ» مع إخفاء المبالغ.</item>
+        <item>اكتب «تذكر أني أحب القهوة بدون سكر»، وأوقف الذاكرة، ثم اسأل «ماذا تعرف عني».</item>
+        <item>ابدأ محادثة طويلة (أكثر من 6 رسائل) مع النموذج المحلي، واسأل عن شيء قيل في أولها.</item>
+        <item>قل شيئاً في محادثة، وافتح أخرى، ثم اسأل «ماذا قلت عن …».</item>
+        <item>اكتب «لما أقول نور أقصد شغل المصباح»، وأكّد، ثم اكتب «نور».</item>
+        <item>اكتب «اضبط مؤقت» واضغط أحد الأزرار، ثم أعده واكتب الرقم بنفسك.</item>
+        <item>قيّم رداً للنموذج بـ👎 واختر «طويل»، ثم اسأل «ماذا تعلمت».</item>
+        <item>\"اسأل السحابة: كلمة السر test123\": يُرفض ولا يُرسل شيء</item>
+        <item>\"ابحث في الانترنت عن a@b.com\" في وضع الاتصال: بطاقة قبل أي إرسال</item>
+        <item>الصق رابط https: ملخص، ويذكر ما لم يُقرأ</item>
+        <item>أرسل رسالة تلغرام ثم \"سجل الأفعال\": تظهر فيه</item>
+        <item>عدّل رسالة لك: الأسهم تعيد النسخة القديمة وردودها</item>
+        <item>«إعادة التوليد» تحت رد النموذج: يُحفظ الردان</item>
+        <item>أنشئ أمراً: \"أنشئ أمر أنا خارج: مؤقت 10 دقائق\" ثم اكتب \"أنا خارج\": بطاقة واحدة ثم التنفيذ</item>
+        <item>محادثة تتجاوز 200 رسالة: أغلق التطبيق وافتحه وتأكد من بقاء أولها</item>
+        <item>بعد الترقية: المحادثات والمهام والمصاريف القديمة كاملة</item>
+        <item>محادثة طويلة: زر «عرض الأقدم» يصل إلى أول رسالة</item>
+        <item>الملفات: أرفق CSV، واطلب مجموع عمود، ثم أزله</item>
+        <item>أرفق PDF نصياً ثم صورة صفحة عربية مطبوعة، وقارن بعض الأسطر</item>
+        <item>أرفق ملف CSV واسأل «كم مجموع المبلغ؟»، ثم أغلق التطبيق وافتحه: يبقى الملف مع محادثته</item>
+        <item>المس بطاقة PDF وصورة وHTML: تفتح المعاينة، وتعمل المشاركة والحفظ و«فتح بتطبيق آخر»</item>
+        <item>«ملفات المحادثة»: العدد صحيح، و«اذهب إلى رسالته» يصل إليها</item>
+        <item>صوّر بطاقة وإيصالاً: «أضف البطاقة إلى جهات الاتصال» و«سجل الإيصال»</item>
+        <item>ملفات الهاتف: أضف مجلداً، ثم «ابحث عن ملف …» و«افتح النتيجة 1»</item>
+        <item>إنشاء ملف: «أنشئ ملف تجربة: مرحباً»، راجع البطاقة ثم تأكد من الملف</item>
+        <item>كل الملفات: فعّله، ابحث، ثم أوقف الوصول كله وتأكد أن البحث يرفض</item>
+        <item>أنشئ ملفاً: «أنشئ ملف تجربة.pdf: …» بالعربية، وعاينه، ووافق، وافتحه بتطبيق آخر</item>
+        <item>أنشئ test.docx وtest.xlsx وtest.pptx، وافتحها بتطبيقات Office</item>
+        <item>أرفق ملفاً، ثم «استبدل … بـ … في الملف»، ووافق: الأصل لا يتغير</item>
+        <item>استورد مهارة من ZIP ومن مجلد، وراجعها واحفظها، ثم تحقق أن «اكتب ملف … عن …» يستعملها</item>
+        <item>صدّر مهارة، واحذفها، ثم استورد المصدَّر</item>
+        <item>مشروع: أنشئه، أضف تعليمات وملفاً، ابدأ فيه محادثة واسأل عن الملف</item>
+        <item>ذاكرة المشروع: «تذكر أني …» في محادثة المشروع ثم تحقق من محادثة خارجه</item>
+        <item>انقل محادثة إلى مشروع ومنه، ثم احذف المشروع: المحادثات تبقى</item>
+        <item>نسخ احتياطي واستعادة: تعود المشاريع وملفاتها وذاكرتها</item>
+    </string-array>
+    <string name="settings_search">ابحث في الإعدادات</string>
+    <string name="settings_search_none">لا يوجد إعداد مطابق.</string>
+    <string name="section_privacy">الخصوصية والأمان</string>
+    <string name="section_notifications">الإشعارات</string>
+    <string name="notifications_hint">اضغط على النوع لتشغيله أو إيقافه من إعدادات أندرويد.</string>
+    <string name="notifications_all_off">كل إشعارات Anvo متوقفة.</string>
+    <string name="notification_on">مفعّل</string>
+    <string name="notification_off">متوقف</string>
+    <string name="notifications_app">كل إعدادات إشعارات Anvo</string>
+    <string name="check_channels_on">كل الأنواع مفعّلة</string>
+    <string name="erase_title">مسح كل بياناتي</string>
+    <string name="erase_body">يحذف المحادثات والذاكرة والملاحظات والقوائم والمصاريف والمهام وأشخاص «نسخة مني» والمفاتيح والإعدادات والملفات المؤقتة، ويلغي كل التذكيرات ومراقبة الصفحات وتنبيهات الأذان وأعياد الميلاد. لا يمكن التراجع. ثم يُعاد تشغيل Anvo.</string>
+    <string name="erase_kept">لا يُحذف: النسخ المحفوظة خارج التطبيق (النسخ الاحتياطية والملفات المشارَكة أو المصدَّرة)، وما أُضيف إلى تطبيقَي الساعة والتقويم.</string>
+    <string name="erase_backup_first">تحفظ نسخة احتياطية أولاً؟ لا تشمل المفاتيح والإعدادات.</string>
+    <string name="erase_models">احذف أيضاً النماذج المنزَّلة</string>
+    <string name="erase_type">اكتب «حذف» للتأكيد</string>
+    <string name="erase_confirm">امسح كل شيء</string>
+    <string name="erase_failed">تعذّر حذف بعض البيانات. أعد المحاولة.</string>
+    <string name="search_words_privacy">نسخة احتياطية واستعادة</string>
+    <string name="search_words_appearance">السمة والوضع الداكن</string>
+    <string name="channel_done">اكتمال العمل</string>
+    <string name="setting_notify_done">أشعرني عند اكتمال العمل والمحادثة ليست أمامي</string>
+    <string name="done_reply">رد جديد من Anvo</string>
+    <string name="done_failed">تعذّر على Anvo إكمال العمل</string>
+    <string name="done_waiting">Anvo ينتظر تأكيدك</string>
+    <string name="done_download">اكتمل التنزيل</string>
+    <string name="done_open">اضغط لفتحه</string>
+    <string name="queue_send_now">أرسل الآن</string>
+    <string name="queue_add">إرسال بعد الرد الحالي</string>
+    <string name="chats_view_all">عرض كل المحادثات</string>
+    <string name="chats_count">%1$d من %2$d</string>
+    <string name="chats_count_warning">المحادثات: %1$d من %2$d</string>
+    <string name="chats_full">بلغت حد المحادثات. لا يُحذف شيء دون موافقتك: ارفع الحد، أو أرشف أو احذف بعضها.</string>
+    <string name="chats_near">اقتربت من حد المحادثات. يمكنك رفعه، أو أرشفة بعضها أو حذفه.</string>
+    <string name="chats_raise">ارفع الحد إلى %1$d</string>
+    <string name="chats_selected">المحدد: %1$d</string>
+    <string name="chats_select">تحديد</string>
+    <string name="chats_select_all">تحديد الكل</string>
+    <string name="chats_pin">تثبيت</string>
+    <string name="chats_unpin">إلغاء التثبيت</string>
+    <string name="chats_archive">أرشفة</string>
+    <string name="chats_unarchive">إخراج من الأرشيف</string>
+    <string name="chats_archived">المؤرشفة</string>
+    <string name="chats_pinned">المثبتة</string>
+    <string name="chats_today">اليوم</string>
+    <string name="chats_week">آخر 7 أيام</string>
+    <string name="chats_older">أقدم</string>
+    <string name="chats_empty">لا توجد محادثات هنا.</string>
+    <string name="chats_color">اللون</string>
+    <string name="chats_icon">الأيقونة</string>
+    <string name="chats_delete_one">حذف هذه المحادثة؟</string>
+    <string name="chats_delete_selected">حذف المحادثات المحددة؟</string>
+    <string name="setting_chat_limit">حد المحادثات</string>
+    <string name="chat_limit_hint">المؤرشفة لا تُحسب. لا يُحذف شيء عند بلوغ الحد.</string>
+    <string name="chats_lower_title">خفض الحد؟</string>
+    <string name="chats_lower_body">لديك %1$d محادثة، أكثر من %2$d. لن يُحذف شيء، وسيظهر تنبيه حتى تؤرشف بعضها أو تحذفه.</string>
+    <string name="card_schedule">جدولة</string>
+    <string name="card_hint_scheduled">سيصلك تذكير في %1$s يفتح واتساب والرسالة جاهزة، وأنت تضغط «إرسال».</string>
+    <string name="reminder_done">تم</string>
+    <string name="reminder_taken">أخذته</string>
+    <string name="reminder_snooze">غفوة 10 دقائق</string>
+    <string name="reminder_later">لاحقاً</string>
+    <string name="reminder_open_whatsapp">افتح واتساب</string>
+    <string name="reminder_medicine">موعد الدواء</string>
+    <string name="reminder_followup">متابعة</string>
+    <string name="reminder_message">رسالة مجدولة</string>
+    <string name="channel_summaries">الملخصات</string>
+    <string name="digest_morning">ملخص الصباح</string>
+    <string name="digest_weekly">المراجعة الأسبوعية</string>
+    <string name="digest_monthly">الملخص الشهري</string>
+    <string name="setting_exact_reminders">تذكيرات دقيقة في وقتها</string>
+    <string name="battery_hint">إن تأخرت التذكيرات فاستثنِ Anvo من توفير البطارية.</string>
+    <string name="battery_open">إعدادات توفير البطارية</string>
+    <string name="setting_morning_digest">ملخص صباحي تلقائي</string>
+    <string name="morning_time">وقت الملخص: %1$s</string>
+    <string name="setting_weekly_digest">مراجعة أسبوعية (الجمعة 18:00)</string>
+    <string name="setting_monthly_digest">ملخص شهري (أول الشهر 10:00)</string>
+    <string name="message_edit">تعديل الرسالة</string>
+    <string name="message_retry">إعادة التوليد</string>
+    <string name="message_send_edit">إرسال</string>
+    <string name="version_previous">النسخة السابقة</string>
+    <string name="version_next">النسخة التالية</string>
+    <string name="card_event_edit_title">تعديل هذا الموعد؟</string>
+    <string name="card_macro_title">تشغيل هذا الأمر؟</string>
+    <string name="preview_save">حفظ</string>
+    <string name="preview_saved">حُفظ الملف.</string>
+    <string name="preview_open_with">فتح بتطبيق آخر</string>
+    <string name="preview_ask">اسأل عنه</string>
+    <string name="preview_approximate">معاينة تقريبية لا تطابق تنسيق الملف. استعمل «فتح بتطبيق آخر» لرؤيته كما هو.</string>
+    <string name="preview_text_only">الملف الأصلي غير محفوظ، فهذا نصه المستخرج فقط.</string>
+    <string name="preview_script">تشغيل JavaScript (معاينة تفاعلية)</string>
+    <string name="preview_cut">تُعرض أول %1$d سطراً فقط.</string>
+    <string name="files_button">📎 ملفات المحادثة (%1$d)</string>
+    <string name="files_all">الكل</string>
+    <string name="files_mine">مني</string>
+    <string name="files_assistant">من المساعد</string>
+    <string name="files_none">لا ملفات هنا.</string>
+    <string name="files_preview">معاينة</string>
+    <string name="files_go">اذهب إلى رسالته</string>
+    <string name="card_contact_title">راجع البطاقة</string>
+    <string name="card_contact_open">افتح جهات الاتصال</string>
+    <string name="card_receipt_title">راجع الإيصال</string>
+    <string name="card_receipt_save">احفظ المصروف</string>
+    <string name="scan_name">الاسم</string>
+    <string name="scan_phone">الهاتف</string>
+    <string name="scan_phone2">هاتف آخر</string>
+    <string name="scan_email">البريد</string>
+    <string name="scan_company">الشركة</string>
+    <string name="scan_title">المسمى</string>
+    <string name="scan_website">الموقع</string>
+    <string name="scan_address">العنوان</string>
+    <string name="scan_amount">المبلغ</string>
+    <string name="scan_what">الوصف</string>
+    <string name="scan_date">التاريخ (سنة-شهر-يوم)</string>
+    <string name="scan_amount_needed">اكتب مبلغاً أكبر من صفر.</string>
+    <string name="projects_title">المشاريع</string>
+    <string name="projects_empty">لا مشاريع هنا.</string>
+    <string name="project_new_name">اسم المشروع الجديد</string>
+    <string name="project_create">إنشاء</string>
+    <string name="project_show_active">عرض النشطة</string>
+    <string name="project_show_archived">عرض المؤرشفة</string>
+    <string name="project_new_chat">محادثة جديدة في المشروع</string>
+    <string name="project_name">الاسم</string>
+    <string name="project_description">الوصف</string>
+    <string name="project_instructions">التعليمات</string>
+    <string name="project_instructions_note">يصل نموذج الهاتف أول %1$d حرفاً منها.</string>
+    <string name="project_link_memory">ربط الذاكرة بالعامة</string>
+    <string name="project_files">ملفات المعرفة</string>
+    <string name="project_add_file">أضف ملفاً</string>
+    <string name="project_memory">ذاكرة المشروع</string>
+    <string name="project_memory_empty">لا شيء بعد. في محادثة المشروع قل «تذكر أني …».</string>
+    <string name="project_move">المشروع</string>
+    <string name="project_none">بلا مشروع</string>
+    <string name="project_delete_title">حذف «%1$s»؟</string>
+    <string name="project_delete_text">تُحذف تعليماته وملفاته وذاكرته. محادثاته تبقى وتخرج منه.</string>
 </resources>

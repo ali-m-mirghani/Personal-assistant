@@ -13,7 +13,7 @@ sealed interface DeviceOutcome {
     /** Command that needs no confirmation (open an app, a settings panel, navigation). */
     data class Run(val command: DeviceCommand) : DeviceOutcome
 
-    data class ChooseCall(val options: List<ContactChoice>, val onlyTransliterated: Boolean) : DeviceOutcome
+    data class ChooseCall(val options: List<ContactChoice>, val onlyTransliterated: Boolean, val query: String = "") : DeviceOutcome
     data class ContactNotFound(val query: String) : DeviceOutcome
     data class AppNotFound(val name: String) : DeviceOutcome
     object NeedContactsPermission : DeviceOutcome
@@ -31,7 +31,8 @@ class DeviceFlow(
     private val contacts: ContactSource,
     private val apps: InstalledAppsSource,
     private val directCall: () -> Boolean = { false },
-    private val zone: ZoneId = ZoneId.systemDefault()
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    private val chosen: (String) -> String? = { null }
 ) {
 
     fun handles(toolName: String): Boolean = toolName in TOOLS
@@ -65,6 +66,11 @@ class DeviceFlow(
         if (!contacts.hasPermission()) return DeviceOutcome.NeedContactsPermission
         val all = contacts.loadAll()
         for (q in queryVariants(query)) {
+            chosen(q)?.let { number ->
+                all.firstOrNull { PhoneNumbers.toInternational(it.number, cc) == number }?.let {
+                    return DeviceOutcome.Confirm(DeviceCommand.Dial(number, it.displayName, directCall()))
+                }
+            }
             when (val decision = ContactMatcher.decide(ContactMatcher.match(all, q))) {
                 ContactDecision.NotFound -> continue
                 is ContactDecision.Single -> {
@@ -78,7 +84,7 @@ class DeviceFlow(
                             ?.let { ContactChoice(m.entry.displayName, it, m.entry.label) }
                     }
                     if (options.isEmpty()) return DeviceOutcome.InvalidNumber
-                    return DeviceOutcome.ChooseCall(options, decision.onlyTransliterated)
+                    return DeviceOutcome.ChooseCall(options, decision.onlyTransliterated, q)
                 }
             }
         }

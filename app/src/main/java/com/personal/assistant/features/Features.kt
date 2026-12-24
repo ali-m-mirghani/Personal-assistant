@@ -1,11 +1,16 @@
 package com.personal.assistant.features
 
+import com.personal.assistant.data.SafeFile
+import com.personal.assistant.ai.LocalToolSchemas
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.lang.TextNormalizer
+import com.personal.assistant.tasks.Digests
+import com.personal.assistant.tasks.ReminderLog
 import com.personal.assistant.tasks.TaskStore
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.YearMonth
 import java.time.ZonedDateTime
 
 /** One entry per line in the app's private storage. */
@@ -18,8 +23,17 @@ class Lines(private val file: File, private val max: Int = 500) {
 
     fun add(line: String): Boolean = all().let { it.size < max && save(it + line.replace(Regex("[\r\n]+"), " ")) }
 
+    /** Takes back the last line equal to [line]. */
+    fun removeLast(line: String): Boolean {
+        val lines = all().toMutableList()
+        val i = lines.lastIndexOf(line.replace(Regex("[\r\n]+"), " "))
+        if (i < 0) return false
+        lines.removeAt(i)
+        return save(lines)
+    }
+
     fun save(lines: List<String>): Boolean = try {
-        file.writeText(lines.joinToString("") { "$it\n" }, Charsets.UTF_8)
+        SafeFile.write(file, lines.joinToString("") { "$it\n" })
         true
     } catch (e: IOException) {
         false
@@ -27,7 +41,8 @@ class Lines(private val file: File, private val max: Int = 500) {
 }
 
 sealed interface Outcome {
-    data class Say(val text: String) : Outcome
+    /** [personal]: holds contacts' data, so it is not saved, spoken or exported. */
+    data class Say(val text: String, val personal: Boolean = false) : Outcome
     /** Needs a card: [detail] is what the card shows, [call] is what runs on confirm. */
     data class Ask(val call: ToolCall, val detail: String) : Outcome
 }
@@ -43,14 +58,34 @@ class Features(
     private val tasks: TaskStore? = null,
     /** Null when notifications are not accessible; otherwise one "app: count" line per app. */
     private val notificationSummary: () -> List<String>? = { null },
-    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() }
+    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+    private val hijriAdjust: () -> Int = { 0 },
+    private val birthdays: BirthdaySource? = null,
+    private val adhan: AdhanSwitch? = null,
+    /** Told when the city or the method changed, so alerts move with it. */
+    private val onPrayerChange: () -> Unit = {},
+    /** Hands a file (name, content) to the share sheet. */
+    share: ((String, String) -> Boolean)? = null
 ) {
+    private val money = Money(directory, clock, share)
     private val shopping = Lines(File(directory, "shopping.txt"))
     private val jots = Lines(File(directory, "jots.txt"))
     private val expenses = Lines(File(directory, "expenses.txt"), max = 5000)
     private val routines = Lines(File(directory, "routines.txt"), max = 30)
     private val cityFile = Lines(File(directory, "city.txt"), max = 3)
     private val feedFile = Lines(File(directory, "feeds.txt"), max = 3)
+
+    private val reminderLog = ReminderLog(File(directory, "reminder_log.txt"))
+    private val usage = Usage(directory)
+    private val missedAsk by lazy { phrases("ما فاتني", "ماذا فاتني", "سجل الدواء", "what did i miss", "medicine log") }
+    private val weekAsk by lazy { phrases("مراجعة الأسبوع", "المراجعة الأسبوعية", "weekly review") }
+    private val monthAsk by lazy { phrases("ملخص الشهر", "الملخص الشهري", "monthly summary") }
+
+    /** The text of an automatic weekly or monthly summary (ideas 59 and 74). */
+    fun weekly(ar: Boolean): String = Digests.weekly(reminderLog.all(), expenses.all(), clock(), ar)
+
+    fun monthly(month: YearMonth, ar: Boolean): String =
+        Digests.monthly(month, usage.counts(month), reminderLog.all(), expenses.all(), clock().zone, ar)
 
     private fun n(text: String) = TextNormalizer.normalize(text)
 
@@ -84,7 +119,6 @@ class Features(
     private val removeJot = rx("^(?:احذف ملاحظة|delete note)\\s+(.+)$")
     private val showJots = phrases("ملاحظاتي", "اعرض ملاحظاتي", "my notes", "show my notes")
     private val clearJots = phrases("امسح ملاحظاتي", "احذف كل الملاحظات", "delete all notes")
-    private val spent = listOf(rx("^(?:صرفت|دفعت)\\s+(\\d+(?:\\.\\d+)?)\\s+(?:على|علي|في)\\s+(.+)$"), rx("^i spent\\s+(\\d+(?:\\.\\d+)?)\\s+on\\s+(.+)$"))
     private val spentAsk = rx("^(?:كم صرفت|مصاريفي|how much did i spend|my expenses)(?:\\s+(اليوم|هذا الشهر|today|this month))?$")
     private val dropExpense = phrases("احذف آخر مصروف", "delete last expense")
     private val eventsAsk = rx("^(?:(?:ما|ماهي|ما هي)\\s+مواعيدي|مواعيدي|what(?:'s| is) on my calendar|my appointments)(?:\\s+(اليوم|غدا|غداً|بكرة|today|tomorrow))?$")
@@ -105,12 +139,39 @@ class Features(
     /** For the online features: the city the user saved, and their news sources. */
     fun savedCity(): City? = city()
     fun feeds(): List<String> = feedFile.all()
+    fun savedMethod(): String? = city()?.let { method(it) }
+
+    private val hijriAsk = phrases(
+        "التاريخ الهجري", "كم التاريخ الهجري", "ما التاريخ الهجري", "ما هو التاريخ الهجري",
+        "hijri date", "the hijri date", "what is the hijri date"
+    )
+    private val occasionsAsk = phrases("المناسبات", "المناسبات القادمة", "occasions", "upcoming occasions")
+    private val countdown = rx(
+        "^(?:(?:كم\\s+)?(?:باقي|بقي|متبقي|يوم)\\s+(?:على|علي|ل)\\s*|متى\\s+|how (?:long|many days) (?:until|till|to)\\s+|when is\\s+)" +
+            "(رمضان|عيد الفطر|عيد الأضحى|عيد الاضحى|العيد|يوم عرفة|عرفة|ramadan|eid al[- ]fitr|eid al[- ]adha|eid|arafah)$"
+    )
+    private val birthdaysAsk = phrases("أعياد الميلاد", "أعياد الميلاد القادمة", "birthdays", "upcoming birthdays")
+    private val adhanOn = phrases("فعل تنبيه الأذان", "شغل تنبيه الأذان", "enable adhan alerts", "turn on adhan alerts")
+    private val adhanOff = phrases("أوقف تنبيه الأذان", "الغ تنبيه الأذان", "disable adhan alerts", "turn off adhan alerts")
+    private val adhanBefore = listOf(
+        rx("^تنبيه\\s+ال[أا]ذان\\s+قبل(?:ها)?\\s*(?:ب\\s*)?(\\d{1,2})\\s*(?:دقيقة|دقائق)$"),
+        rx("^adhan alert\\s+(\\d{1,2})\\s+minutes?\\s+before$")
+    )
 
     private val addFeed = rx("^(?:أضف مصدر أخبار|اضف مصدر اخبار|add news source)\\s+(https://\\S+)$")
     private val showFeeds = phrases("مصادر الأخبار", "news sources")
     private val dropFeeds = phrases("احذف مصادر الأخبار", "delete news sources")
 
-    fun plan(text: String): Outcome? {
+    private var undo: (() -> Unit)? = null
+
+    /** How to take back what the last [plan] or [run] added; handed out once. */
+    fun takeUndo(): (() -> Unit)? = undo.also { undo = null }
+
+    private fun added(store: Lines, line: String): Boolean =
+        store.add(line).also { ok -> if (ok) undo = { store.removeLast(line) } }
+
+    /** [private]: a private chat records no money. */
+    fun plan(text: String, private: Boolean = false): Outcome? {
         val t = westernDigits(text).trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
         if (t.isEmpty() || t.length > 500) return null
         val key = n(t)
@@ -139,7 +200,7 @@ class Features(
         // Lists, notes and expenses.
         addShopping.firstNotNullOfOrNull { it.matchEntire(t) }?.let {
             val item = it.groupValues[1]
-            return if (shopping.add(item)) say("أضفت «$item» إلى قائمة التسوق.", "Added “$item” to the shopping list.") else failed(ar)
+            return if (added(shopping, item)) say("أضفت «$item» إلى قائمة التسوق.", "Added “$item” to the shopping list.") else failed(ar)
         }
         removeShopping.firstNotNullOfOrNull { it.matchEntire(t) }?.let { return ask("shopping", it.groupValues[1], shopping, ar) }
         if (key in showShopping) return list(shopping.all(), ar)
@@ -148,14 +209,9 @@ class Features(
         if (key in showJots) return list(jots.all(), ar)
         if (key in clearJots) return ask("note", "", jots, ar)
         addJot.matchEntire(t)?.let {
-            return if (jots.add(it.groupValues[1])) say("دوّنتها.", "Noted.") else failed(ar)
+            return if (added(jots, it.groupValues[1])) say("دوّنتها.", "Noted.") else failed(ar)
         }
-        spent.firstNotNullOfOrNull { it.matchEntire(t) }?.let {
-            val (amount, what) = it.destructured
-            return if (expenses.add("${clock().toInstant().toEpochMilli()}\t$amount\t$what")) {
-                say("سجّلت $amount على $what.", "Recorded $amount on $what.")
-            } else failed(ar)
-        }
+        money.plan(t, ar, private)?.let { o -> undo = money.takeUndo() ?: undo; return o }
         spentAsk.matchEntire(t)?.let { return total(it.groupValues[1].lowercase(), ar) }
         if (key in dropExpense) {
             val last = expenses.all().lastOrNull()?.split('\t') ?: return say("لا مصاريف مسجلة.", "No expenses recorded.")
@@ -176,6 +232,13 @@ class Features(
             )
         }
 
+        if (key in missedAsk) return Outcome.Say(Digests.missed(reminderLog.all(), clock(), ar), personal = true)
+        if (key in weekAsk) return Outcome.Say(weekly(ar), personal = true)
+        if (key in monthAsk) return Outcome.Say(monthly(YearMonth.from(clock()), ar), personal = true)
+
+        occasions(t, key, ar)?.let { return it }
+        adhanCommand(t, key, ar)?.let { return Outcome.Say(it) }
+
         // Tools.
         convertAsk.matchEntire(t)?.let {
             val (value, from, to) = it.destructured
@@ -186,6 +249,66 @@ class Features(
         prayer(t, key, ar)?.let { return Outcome.Say(it) }
 
         return routine(t, key, ar)
+    }
+
+    private fun occasions(t: String, key: String, ar: Boolean): Outcome? {
+        val today = clock().toLocalDate()
+        fun left(o: Hijri.Occasion) = Hijri.daysUntil(o, today, hijriAdjust())
+        fun line(o: Hijri.Occasion) = "${if (ar) o.ar else o.en}: ${Hijri.inDays(left(o), ar)}" +
+            " (${Hijri.next(o, today, hijriAdjust())})"
+        fun date() = (if (ar) "اليوم " else "Today is ") + Hijri.text(today, hijriAdjust(), ar) + " ($today)."
+        if (key in hijriAsk) return Outcome.Say(date())
+        if (key in occasionsAsk) {
+            return Outcome.Say((listOf(date()) + Hijri.Occasion.values().sortedBy { left(it) }.map { line(it) }).joinToString("\n"))
+        }
+        countdown.matchEntire(t)?.let { m ->
+            val asked = m.groupValues[1].lowercase().replace('-', ' ').replace("الاضحى", "الأضحى")
+            val occasion = when (asked) {
+                "رمضان", "ramadan" -> Hijri.Occasion.RAMADAN
+                "عيد الفطر", "eid al fitr" -> Hijri.Occasion.FITR
+                "عيد الأضحى", "eid al adha" -> Hijri.Occasion.ADHA
+                "العيد", "eid" -> listOf(Hijri.Occasion.FITR, Hijri.Occasion.ADHA).minByOrNull { left(it) }!!
+                else -> Hijri.Occasion.ARAFAH
+            }
+            return Outcome.Say(line(occasion))
+        }
+        if (key !in birthdaysAsk) return null
+        val source = birthdays ?: return Outcome.Say(if (ar) "أعياد الميلاد غير متاحة هنا." else "Birthdays are not available here.")
+        if (!source.hasAccess()) {
+            source.openAccessSettings()
+            return Outcome.Say(
+                if (ar) "اسمح لـ Anvo بقراءة جهات الاتصال من الأذونات، ثم أعد الطلب."
+                else "Allow Anvo to read contacts under Permissions, then ask again."
+            )
+        }
+        val next = Birthdays.upcoming(source.all(), today).take(10)
+        if (next.isEmpty()) return Outcome.Say(if (ar) "لا أعياد ميلاد في جهات الاتصال." else "No birthdays in your contacts.")
+        return Outcome.Say(next.joinToString("\n") { "• ${it.first.name}: ${Hijri.inDays(it.second, ar)}" }, personal = true)
+    }
+
+    private fun adhanCommand(t: String, key: String, ar: Boolean): String? {
+        val minutes = adhanBefore.firstNotNullOfOrNull { it.matchEntire(t) }?.groupValues?.get(1)?.toInt()
+        val on = key in adhanOn
+        if (minutes == null && !on && key !in adhanOff) return null
+        val alerts = adhan ?: return if (ar) "تنبيه الأذان غير متاح هنا." else "Adhan alerts are not available here."
+        if (minutes != null && minutes > PrayerAlerts.MAX_BEFORE) {
+            return if (ar) "أقصى مدة ${PrayerAlerts.MAX_BEFORE} دقيقة." else "At most ${PrayerAlerts.MAX_BEFORE} minutes."
+        }
+        val problem = if (minutes != null) alerts.before(minutes) else alerts.enable(on)
+        val done = when {
+            minutes == 0 -> if (ar) "أوقفت التنبيه المبكر." else "Early alert off."
+            minutes != null -> if (ar) "التنبيه المبكر قبل الأذان بـ $minutes دقيقة." else "Early alert $minutes minutes before the adhan."
+            on -> if (ar) "فعّلت تنبيه الأذان." else "Adhan alerts are on."
+            else -> return if (ar) "أوقفت تنبيه الأذان." else "Adhan alerts are off."
+        }
+        val note = when (problem) {
+            AdhanProblem.NONE -> ""
+            AdhanProblem.NO_CITY -> if (ar) " حدد مدينتك أولاً، مثلاً: مدينتي الخرطوم" else " Set your city first, e.g. my city is Khartoum"
+            AdhanProblem.NO_NOTIFICATIONS -> if (ar) " اسمح بإشعارات Anvo حتى يصلك." else " Allow Anvo notifications to receive it."
+            AdhanProblem.INEXACT -> if (ar) " قد يتأخر دقائق: اسمح بالمنبهات الدقيقة من الإعدادات."
+            else " It may be a few minutes late: allow exact alarms in Settings."
+        }
+        return done + note
     }
 
     private fun failed(ar: Boolean) = Outcome.Say(if (ar) "تعذّر الحفظ." else "Could not save it.")
@@ -268,6 +391,7 @@ class Features(
                 ?: return if (ar) "لا أعرف هذه المدينة. المتاح: " + Prayer.cities.joinToString("، ") { it.names.first() }
                 else "Unknown city. Known: " + Prayer.cities.joinToString(", ") { it.names.last() }
             cityFile.save(listOf(found.names.first()))
+            onPrayerChange()
             return if (ar) "مدينتك الآن ${found.names.first()}." else "Your city is now ${found.names.last()}."
         }
         val one = onePrayer.matchEntire(t)
@@ -278,6 +402,7 @@ class Features(
             val id = Prayer.methods.entries.firstOrNull { method.groupValues[1].lowercase() in it.value }?.key
                 ?: return Prayer.methods.values.joinToString(if (ar) "، " else ", ") { if (ar) it.first() else it.last() }
             cityFile.save(listOf(city.names.first(), id))
+            onPrayerChange()
             return if (ar) "تم تغيير طريقة الحساب." else "Calculation method changed."
         }
         val cityName = if (ar) city.names.first() else city.names.last()
@@ -343,6 +468,12 @@ class Features(
         Outcome.Ask(ToolCall("run_routine", mapOf("steps" to steps.joinToString("،"))), name + "\n" + steps.joinToString("\n") { "• $it" })
 
     /** Only for a call whose card the user confirmed. Null when the call is not one of these. */
+    /** Saves a reviewed receipt as an expense; null when the amount is not a number above zero. */
+    fun addReceipt(amount: String, what: String, on: String, ar: Boolean): Pair<String, (() -> Unit)?>? {
+        val said = money.addReceipt(amount, what, on, ar) as? Outcome.Say ?: return null
+        return said.text to money.takeUndo()
+    }
+
     fun run(call: ToolCall): String? {
         fun arg(name: String) = call.args[name] as? String ?: ""
         return when (call.name) {
@@ -351,6 +482,7 @@ class Features(
                 val query = arg("query")
                 when (kind) {
                     "expense" -> expenses.save(expenses.all().dropLast(1))
+                    "debt" -> money.deleteLastDebt()
                     "feeds" -> feedFile.save(emptyList())
                     "routine" -> routines.save(routines.all().filterNot { it.substringBefore('\t') == query })
                     else -> {
@@ -360,12 +492,13 @@ class Features(
                     }
                 }.let { if (it) "✓" else "✗" }
             }
+            LocalToolSchemas.EXPORT_EXPENSES -> if (money.export()) "✓" else "✗"
             "run_routine" -> stepsOf(arg("steps")).joinToString("\n") { step ->
                 val done = controlFor(n(step))?.let { phone?.perform(it) } == true
                 (if (done) "✓ " else "✗ ") + step
             }
             "morning_summary" -> summary(arg("lang") == "ar", withNotifications = true)
-            "save_shared" -> if (jots.add(arg("text"))) "✓" else "✗"
+            "save_shared" -> if (added(jots, arg("text"))) "✓" else "✗"
             else -> null
         }
     }

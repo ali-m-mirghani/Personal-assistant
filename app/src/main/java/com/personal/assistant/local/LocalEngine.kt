@@ -1,6 +1,8 @@
 package com.personal.assistant.local
 
 import com.personal.assistant.ai.ModelIssue
+import com.personal.assistant.ai.PartialReply
+import com.personal.assistant.ai.RunawayReply
 import com.personal.assistant.data.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -11,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,7 +94,11 @@ class LocalEngine(
         val present = candidates.filter { manager.hasFile(it) }
         if (present.isEmpty()) return Resolution.Unavailable(ModelIssue.NOT_DOWNLOADED)
 
-        if (marker(present.first()).consumeCrash()) return Resolution.Unavailable(ModelIssue.CRASHED)
+        if (marker(present.first()).consumeCrash()) {
+            // Why the system ended the process, for the diagnostics screen: a kill for memory is not the only one.
+            note(ModelIssue.CRASHED, probe.lastExit())
+            return Resolution.Unavailable(ModelIssue.CRASHED)
+        }
 
         val mem = probe.snapshot()
         val fits = present.firstOrNull { MemoryGuard.canLoad(mem.availMb, mem.lowMemory, it.sizeBytes, it.nCtx).allowed }
@@ -105,7 +112,7 @@ class LocalEngine(
     override suspend fun generate(spec: ModelSpec, job: EngineJob): EngineOutcome = coroutineScope {
         lock.withLock {
             idleJob?.cancel()
-            val work = async(dispatcher) { generateBlocking(spec, job) }
+            val work = async(dispatcher) { generateBlocking(spec, job) { isActive } }
             try {
                 work.await()
             } catch (e: CancellationException) {
@@ -114,6 +121,8 @@ class LocalEngine(
             }
         }
     }
+
+    val generating: Boolean get() = lock.isLocked
 
     /** Unloads the model now (app trimmed, model deleted, user asked). A running generation is cancelled first. */
     fun unload() {
@@ -144,7 +153,7 @@ class LocalEngine(
 
     // ------------------------------------------------------------------ on the engine thread
 
-    private fun generateBlocking(spec: ModelSpec, job: EngineJob): EngineOutcome {
+    private fun generateBlocking(spec: ModelSpec, job: EngineJob, wanted: () -> Boolean): EngineOutcome {
         val tier = spec.tier
         try {
             val llama = marker(spec).guard { ensureLoaded(spec) }
@@ -153,12 +162,16 @@ class LocalEngine(
             var pieces = 0
             var memoryAbort = false
             val written = java.io.ByteArrayOutputStream()
+            val expired = java.util.concurrent.atomic.AtomicBoolean()
             val sink = TokenSink { piece ->
-                job.onPartial?.let { listener ->
-                    written.write(piece)
-                    listener(written.toString("UTF-8"))
-                }
+                if (!wanted()) return@TokenSink false // stopped by the user
+                written.write(piece)
+                job.onPartial?.invoke(written.toString("UTF-8"))
                 pieces++
+                // A reply that only repeats itself is ended here, not at the length limit.
+                if (pieces % MemoryPolicy.MEMORY_CHECK_EVERY_PIECES == 0 &&
+                    RunawayReply.repeated(written.toString("UTF-8")) > 0
+                ) return@TokenSink false
                 if (pieces % MemoryPolicy.MEMORY_CHECK_EVERY_PIECES == 0 &&
                     MemoryGuard.shouldAbortGeneration(probe.availMb())
                 ) {
@@ -166,16 +179,34 @@ class LocalEngine(
                     false
                 } else true
             }
-            val result = marker(spec).guard {
-                llama.generate(
-                    job.messages, job.assistantPrefix, job.grammar,
-                    job.maxTokens.coerceAtMost(MemoryPolicy.MAX_NEW_TOKENS), threads, sink,
-                )
+            // Stopped while the model was loading: llama.cancel() had nothing to cancel then.
+            if (!wanted()) return EngineOutcome.Failed("cancelled")
+            val watchdog = scope.launch {
+                delay(MemoryPolicy.GENERATION_LIMIT_SECONDS * 1_000L)
+                expired.set(true)
+                llama.cancel()
+            }
+            val result = try {
+                marker(spec).guard {
+                    llama.generate(
+                        job.messages, job.assistantPrefix, job.grammar,
+                        job.maxTokens.coerceAtMost(MemoryPolicy.MAX_NEW_TOKENS), threads, sink,
+                    )
+                }
+            } finally {
+                watchdog.cancel()
             }
             if (memoryAbort) {
                 unloadLocked()
                 note(ModelIssue.LOW_MEMORY, "free memory fell below ${MemoryPolicy.CRITICAL_FREE_MB} MB during generation")
                 return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+            }
+            // Ended by the time limit or by the system asking for memory, with nothing to show: asking the model
+            // again at once, as for a bad answer, would only repeat the same work.
+            if (result.stats.stop == StopReason.CANCELLED && wanted() && PartialReply.of(result.text).isNullOrBlank()) {
+                if (!expired.get()) return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+                note(null, "no answer within ${MemoryPolicy.GENERATION_LIMIT_SECONDS} s")
+                return EngineOutcome.Failed("timeout")
             }
             val s = result.stats
             _report.value = _report.value.copy(

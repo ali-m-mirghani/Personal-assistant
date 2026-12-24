@@ -20,6 +20,7 @@ import java.time.ZonedDateTime
 class LocalBackend(
     private val engine: TextEngine,
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+    private val profile: () -> Profile = { Profile() },
 ) : LLMBackend {
 
     private val partialText = MutableStateFlow("")
@@ -44,7 +45,15 @@ class LocalBackend(
             return LlmResponse(stopReason = StopReason.ERROR)
         }
         val maxNew = engine.maxNewTokens()
-        val system = LocalPrompts.systemJsonGbnf(request.tools, clock())
+        val now = clock()
+        val personal = LocalPrompts.systemJsonGbnf(request.tools, now, profile())
+        // The personal lines are dropped rather than cutting the user's message.
+        val full = LocalPrompts.systemJsonGbnf(request.tools, now, profile(), request.context)
+        // A request without tools (a question about a file) brings its own instructions and nothing else.
+        val system = if (request.tools.isEmpty()) request.system + "\nOutput exactly one JSON object: {\"reply\": <text>}.\n/no_think"
+        else if (LocalPrompts.leavesRoom(full, spec.nCtx, maxNew)) full
+        else if (LocalPrompts.leavesRoom(personal, spec.nCtx, maxNew)) personal
+        else LocalPrompts.systemJsonGbnf(request.tools, now)
         val messages = LocalPrompts.chatMessages(
             system, request.messages, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
         )
@@ -66,7 +75,7 @@ class LocalBackend(
                 is ParsedModelOutput.Call ->
                     LlmResponse(toolCalls = listOf(ToolCall(p.name, p.args)), stopReason = StopReason.TOOL_CALL)
                 is ParsedModelOutput.Reply -> LlmResponse(text = p.text)
-                is ParsedModelOutput.Invalid -> LlmResponse(text = null)
+                is ParsedModelOutput.Invalid -> LlmResponse(text = RunawayReply.salvage(outcome.text))
             }
         }
     }

@@ -28,7 +28,7 @@ data class ContactChoice(val name: String, val international: String, val label:
 sealed interface FlowOutcome {
     /** Ready for the preview card. [recipientName] is null for a message to the user's own number. */
     data class Confirm(val recipientName: String?, val international: String, val body: String, val business: Boolean) : FlowOutcome
-    data class Choose(val options: List<ContactChoice>, val body: String, val business: Boolean, val onlyTransliterated: Boolean) : FlowOutcome
+    data class Choose(val options: List<ContactChoice>, val body: String, val business: Boolean, val onlyTransliterated: Boolean, val query: String = "") : FlowOutcome
     data class NotFound(val query: String) : FlowOutcome
     object NeedPermission : FlowOutcome
     object SelfNumberMissing : FlowOutcome
@@ -46,7 +46,12 @@ sealed interface LookupOutcome {
  * Nothing here opens WhatsApp: the user always sees the preview first (section 9 of SPEC.md).
  * Pure Kotlin, so the whole decision path is unit-tested on the JVM.
  */
-class WhatsAppFlow(private val settings: FlowSettings, private val contacts: ContactSource) {
+class WhatsAppFlow(
+    private val settings: FlowSettings,
+    private val contacts: ContactSource,
+    /** The number the user chose "always" for a name, or null. */
+    private val chosen: (String) -> String? = { null }
+) {
 
     fun requestFrom(call: ToolCall, fromRules: Boolean, userText: String): WhatsAppRequest {
         val query = call.args["recipient_query"] as? String ?: ""
@@ -79,6 +84,12 @@ class WhatsAppFlow(private val settings: FlowSettings, private val contacts: Con
         if (!contacts.hasPermission()) return FlowOutcome.NeedPermission
         val all = contacts.loadAll()
         for (split in req.splits) {
+            // A chosen number counts only while the contacts still hold it.
+            chosen(split.recipient)?.let { number ->
+                all.firstOrNull { PhoneNumbers.toInternational(it.number, cc) == number }?.let {
+                    return FlowOutcome.Confirm(it.displayName, number, split.body, req.business)
+                }
+            }
             val decision = ContactMatcher.decide(ContactMatcher.match(all, split.recipient))
             when (decision) {
                 ContactDecision.NotFound -> continue
@@ -92,7 +103,7 @@ class WhatsAppFlow(private val settings: FlowSettings, private val contacts: Con
                         PhoneNumbers.toInternational(m.entry.number, cc)?.let { ContactChoice(m.entry.displayName, it, m.entry.label) }
                     }
                     if (options.isEmpty()) return FlowOutcome.InvalidNumber
-                    return FlowOutcome.Choose(options, split.body, req.business, decision.onlyTransliterated)
+                    return FlowOutcome.Choose(options, split.body, req.business, decision.onlyTransliterated, split.recipient)
                 }
             }
         }

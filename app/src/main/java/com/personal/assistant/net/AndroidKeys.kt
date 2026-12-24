@@ -13,6 +13,10 @@ class AndroidKeys private constructor(private val prefs: SharedPreferences) : Ke
     companion object {
         @Volatile private var instance: Keys? = null
 
+        /** True after [get] had to fall back to unencrypted storage for the service keys. */
+        @Volatile var unencrypted = false
+            private set
+
         fun get(context: Context): Keys = instance ?: synchronized(this) {
             instance ?: create(context.applicationContext).also { instance = it }
         }
@@ -28,6 +32,7 @@ class AndroidKeys private constructor(private val prefs: SharedPreferences) : Ke
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                 )
             } catch (e: Exception) {
+                unencrypted = true
                 app.getSharedPreferences("online_keys_fallback", Context.MODE_PRIVATE)
             }
             return AndroidKeys(prefs)

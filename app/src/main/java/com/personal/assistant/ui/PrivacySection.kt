@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
+import com.personal.assistant.data.AndroidWipe
 import com.personal.assistant.data.Backup
+import com.personal.assistant.data.DataWipe
 import com.personal.assistant.data.SettingsStore
 import com.personal.assistant.persona.personaStore
 import com.personal.assistant.tasks.AndroidTaskScheduler
@@ -39,7 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
-/** App lock, and the encrypted backup of the user's data. */
+/** App lock, the encrypted backup of the user's data, and erasing all of it. */
 @Composable
 fun PrivacySection(settings: SettingsStore, onRestored: () -> Unit) {
     val context = LocalContext.current
@@ -50,6 +57,9 @@ fun PrivacySection(settings: SettingsStore, onRestored: () -> Unit) {
     var status by remember { mutableStateOf(0) }
     var chosen by remember { mutableStateOf<Uri?>(null) }
     val secure = AppLock.possible(context)
+    var erasing by remember { mutableStateOf(false) }
+    var eraseModels by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
@@ -60,6 +70,18 @@ fun PrivacySection(settings: SettingsStore, onRestored: () -> Unit) {
                     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
                 }.isSuccess
             }
+            status = if (ok) R.string.backup_saved else R.string.backup_failed
+        }
+    }
+    var auto by remember { mutableStateOf(com.personal.assistant.data.AutoBackup.enabled(context)) }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            status = R.string.backup_working
+            val ok = withContext(Dispatchers.IO) {
+                com.personal.assistant.data.AutoBackup.enable(context, uri, password) &&
+                    com.personal.assistant.data.AutoBackup.runIfDue(context) == true
+            }
+            auto = com.personal.assistant.data.AutoBackup.enabled(context)
             status = if (ok) R.string.backup_saved else R.string.backup_failed
         }
     }
@@ -134,7 +156,77 @@ fun PrivacySection(settings: SettingsStore, onRestored: () -> Unit) {
                 Text(stringResource(R.string.backup_import))
             }
         }
+        if (auto) {
+            OutlinedButton(onClick = { com.personal.assistant.data.AutoBackup.disable(context); auto = false }) {
+                Text(stringResource(R.string.backup_auto_off))
+            }
+        } else {
+            OutlinedButton(enabled = ready, onClick = { guarded { folder.launch(null) } }) {
+                Text(stringResource(R.string.backup_auto_on))
+            }
+        }
         if (status != 0) Text(stringResource(status), style = MaterialTheme.typography.bodySmall)
+
+        Text(stringResource(R.string.erase_title), style = MaterialTheme.typography.titleSmall)
+        OutlinedButton(
+            onClick = { typed = ""; eraseModels = false; status = 0; erasing = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.erase_title), color = MaterialTheme.colorScheme.error) }
+    }
+
+    if (erasing) {
+        val working = status == R.string.backup_working
+        fun guarded(action: () -> Unit) = if (mode != 0) ask(action) else action()
+        AlertDialog(
+            onDismissRequest = { erasing = false },
+            title = { Text(stringResource(R.string.erase_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(stringResource(R.string.erase_body))
+                    Text(stringResource(R.string.erase_kept), style = MaterialTheme.typography.bodySmall)
+
+                    Text(stringResource(R.string.erase_backup_first), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.backup_password)) },
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        enabled = !working && password.length >= Backup.MIN_PASSWORD,
+                        onClick = { guarded { export.launch("anvo-backup.anvo") } }
+                    ) { Text(stringResource(R.string.backup_export)) }
+                    if (status != 0) Text(stringResource(status), style = MaterialTheme.typography.bodySmall)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().toggleable(value = eraseModels, onValueChange = { eraseModels = it }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = eraseModels, onCheckedChange = null)
+                        Text(stringResource(R.string.erase_models), modifier = Modifier.padding(start = 8.dp))
+                    }
+                    OutlinedTextField(
+                        value = typed, onValueChange = { typed = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.erase_type)) }, modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !working && DataWipe.confirmed(typed),
+                    onClick = {
+                        guarded {
+                            val ok = AndroidWipe.erase(context, eraseModels)
+                            status = if (ok) 0 else R.string.erase_failed
+                            if (ok) AndroidWipe.restart(context)
+                        }
+                    }
+                ) { Text(stringResource(R.string.erase_confirm), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { erasing = false }) { Text(stringResource(R.string.card_cancel)) } }
+        )
     }
 
     chosen?.let { uri ->

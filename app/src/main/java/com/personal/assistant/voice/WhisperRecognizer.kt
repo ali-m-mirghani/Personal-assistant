@@ -22,10 +22,10 @@ class WhisperRecognizer(private val models: LocalModels) {
 
     val active: Boolean get() = listener != null
 
-    fun start(spec: ModelSpec, language: String, fast: Boolean, listener: SpeechListener) {
+    fun start(spec: ModelSpec, language: String, fast: Boolean, listener: SpeechListener, hold: Boolean = false) {
         cancel()
         val mine = ++session
-        val audio = AudioCapture()
+        val audio = AudioCapture(endOnSilence = !hold)
         capture = audio
         this.listener = listener
         worker.execute { run(mine, spec, language, fast, audio, listener) }

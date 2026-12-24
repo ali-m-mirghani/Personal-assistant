@@ -26,7 +26,7 @@ class AgentClient(
     private val maxRounds: Int = 2
 ) {
 
-    suspend fun handle(userText: String, history: List<LlmMessage> = emptyList()): AgentResult {
+    suspend fun handle(userText: String, history: List<LlmMessage> = emptyList(), context: String = ""): AgentResult {
         val ruleCall = ruleRouter.match(userText)
         if (ruleCall != null) {
             return when (val v = toolRouter.validate(ruleCall)) {
@@ -40,7 +40,7 @@ class AgentClient(
 
         for (round in 1..maxRounds) {
             val response = try {
-                backend.complete(LlmRequest(systemPrompt, ArrayList(messages), toolRouter.schemas))
+                backend.complete(LlmRequest(systemPrompt, ArrayList(messages), toolRouter.schemas, context))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

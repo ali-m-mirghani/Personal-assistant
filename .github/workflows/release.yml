@@ -1,0 +1,106 @@
+name: Release APK
+
+# A signed release, published in GitHub Releases. Push a tag v<versionName>, or run it by hand.
+# Needs the four ANVO_* secrets: see RELEASE.md.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      # Must equal ndkVersion in app/build.gradle.kts
+      NDK_VERSION: '26.1.10909125'
+      CMAKE_VERSION: '3.22.1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Version, tag and notes
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^ *versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          test -n "$VERSION" || { echo "versionName not found"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match versionName $VERSION"; exit 1
+          fi
+          # The section of this version in CHANGELOG.md, up to the next one.
+          awk -v v="## $VERSION" '$0==v {on=1; next} /^## / {on=0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "CHANGELOG.md has no '## $VERSION' section"; exit 1; }
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANVO_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANVO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANVO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANVO_KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            test -n "${!v}" || { echo "Secret for $v is not set (see RELEASE.md)"; exit 1; }
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install NDK and CMake
+        run: |
+          SDKM="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate wrapper if missing
+        run: test -f gradlew || gradle wrapper --gradle-version 8.7
+
+      # The OCR language files go into the APK; they are not kept in the repository.
+      - name: Download OCR language files
+        run: |
+          DIR=app/src/main/assets/tessdata
+          mkdir -p "$DIR"
+          for l in ara eng; do
+            curl -fsSL --retry 3 -o "$DIR/$l.traineddata" "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/$l.traineddata"
+          done
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Assemble release APK
+        env:
+          ANVO_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          ANVO_KEYSTORE_PASSWORD: ${{ secrets.ANVO_KEYSTORE_PASSWORD }}
+          ANVO_KEY_ALIAS: ${{ secrets.ANVO_KEY_ALIAS }}
+          ANVO_KEY_PASSWORD: ${{ secrets.ANVO_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Check the APK (signed, native library present, no model inside)
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "No signed APK at $APK"; ls app/build/outputs/apk/release; exit 1; }
+          APKSIGNER=$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK"
+          unzip -l "$APK" > /tmp/apk-list.txt
+          grep -q "lib/arm64-v8a/libanvo_llama.so" /tmp/apk-list.txt || { echo "libanvo_llama.so is missing"; exit 1; }
+          if grep -qi "\.gguf" /tmp/apk-list.txt; then echo "A model file is inside the APK"; exit 1; fi
+          cp "$APK" "anvo-${{ steps.version.outputs.name }}.apk"
+          sha256sum "anvo-${{ steps.version.outputs.name }}.apk" > "anvo-${{ steps.version.outputs.name }}.apk.sha256"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          gh release create "v$VERSION" "anvo-$VERSION.apk" "anvo-$VERSION.apk.sha256" \
+            --title "Anvo $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"

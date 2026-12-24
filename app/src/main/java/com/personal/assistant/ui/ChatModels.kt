@@ -8,7 +8,7 @@ import com.personal.assistant.ai.ModelIssue
 import com.personal.assistant.ai.Source
 import com.personal.assistant.ai.ToolCall
 
-enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING, STT_LOW_MEMORY }
+enum class NoticeKind { MIC_DENIED, NO_SPEECH, STT_ERROR, STT_MISSING, STT_NOT_LOCAL, TTS_MISSING, STT_LOW_MEMORY, STOPPED, VOICE_TAP, VOICE_LOCKED, TAKE_BREAK }
 
 /** Assistant messages are stored as kinds, not text, so they follow the interface language. */
 sealed interface MessageBody {
@@ -20,6 +20,8 @@ sealed interface MessageBody {
     /** The model exists but cannot answer now; [issue] picks the message. Rules still work. */
     data class ModelUnavailable(val issue: ModelIssue) : MessageBody
     object NotUnderstood : MessageBody
+    object Undone : MessageBody
+    object PrivateNotSaved : MessageBody
     object BackendError : MessageBody
 
     // Contacts and WhatsApp (phase 3)
@@ -57,8 +59,12 @@ sealed interface MessageBody {
     data class MemoryList(val lines: List<String>) : MessageBody
     /** An offline feature's answer, already worded. Not sent to the model. */
     data class Local(val text: String) : MessageBody
+    /** Holds contacts' data: shown only, never saved, spoken or exported. */
+    data class Personal(val text: String) : MessageBody
     /** Text fetched from the internet: shown with its links, never spoken and never sent to the model. */
     data class Web(val text: String) : MessageBody
+    /** Words of an attached file (idea 16): shown as they are; never saved, spoken or given to the model. */
+    data class FromFile(val text: String) : MessageBody
     data class FactSaved(val key: String, val value: String) : MessageBody
     data class FactAnswer(val key: String, val value: String) : MessageBody
     /** [canNotify] false: notifications are off for Anvo, so the user is told to allow them. */
@@ -77,8 +83,13 @@ data class ChatMessage(
     val fromUser: Boolean,
     val body: MessageBody,
     val lang: String? = null,
-    val source: Source? = null
+    val source: Source? = null,
+    /** Written to the saved chat, so it can have versions. */
+    val stored: Boolean = false
 )
+
+/** WRITTEN: by the on-phone model. TEXT_ONLY: the formatting of the original is not kept. */
+enum class FileNote { WRITTEN, TEXT_ONLY, FIRST_SHEET, PARTIAL }
 
 /** A step that waits for the user before anything happens. Shown as a card above the input. */
 sealed interface PendingAction {
@@ -88,7 +99,11 @@ sealed interface PendingAction {
         val business: Boolean,
         val onlyTransliterated: Boolean,
         /** True when the choice is for a phone call: [body] and [business] are then unused. */
-        val forCall: Boolean = false
+        val forCall: Boolean = false,
+        /** The name that was looked up, for "always use this one". */
+        val query: String = "",
+        /** Set for a scheduled message. */
+        val sendAt: Long? = null
     ) : PendingAction
 
     /** [recipientName] is null for a message to the user's own number. */
@@ -96,7 +111,9 @@ sealed interface PendingAction {
         val recipientName: String?,
         val international: String,
         val body: String,
-        val business: Boolean
+        val business: Boolean,
+        /** When set, confirming schedules a reminder that opens WhatsApp instead of opening it now. */
+        val sendAt: Long? = null
     ) : PendingAction
 
     /** Preview of a sensitive device task (call, alarm, timer, calendar event). Confirming runs [command]. */
@@ -107,6 +124,41 @@ sealed interface PendingAction {
      * navigation, contact lookup). Confirming runs it through the normal flow. See policy.confirm_all_model_tool_calls.
      */
     data class ConfirmModelCall(val call: ToolCall, val userText: String) : PendingAction
+
+    /** A card or receipt read from a picture, to be reviewed and edited (idea 58). */
+    data class ReviewScan(
+        val contact: com.personal.assistant.files.CardScan.Contact? = null,
+        val receipt: com.personal.assistant.files.CardScan.Receipt? = null
+    ) : PendingAction
+
+    /** A new or changed file, to be previewed and approved before it is made (ideas 17 and 18). */
+    data class CreateFile(
+        val name: String,
+        val content: String,
+        val places: List<com.personal.assistant.files.DeviceFiles.Place>,
+        /** Set when the last try failed, so the card can say so and keeps what was chosen. */
+        val failed: Boolean = false,
+        val place: String = "",
+        val path: String = "Documents",
+        /** What the user should know before approving. */
+        val notes: List<FileNote> = emptyList()
+    ) : PendingAction
+
+    /** A skill to be read and approved before it is saved (idea 19). [id] is set when one is being changed. */
+    data class ReviewSkill(
+        val name: String,
+        val description: String,
+        val body: String,
+        val id: String? = null,
+        val files: Map<String, ByteArray> = emptyMap(),
+        val written: Boolean = false,
+        val failed: Boolean = false
+    ) : PendingAction
+
+    data class DeleteSkill(val id: String, val name: String) : PendingAction
+
+    /** Reading a file that a search found (idea 17). */
+    data class ReadFile(val hit: com.personal.assistant.files.DeviceFiles.Hit) : PendingAction
 
     /** A memory, task or notification action. [detail] is exactly what the card shows. */
     data class ConfirmLocal(val call: ToolCall, val detail: String = "") : PendingAction

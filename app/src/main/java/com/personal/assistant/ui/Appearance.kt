@@ -21,6 +21,9 @@ data class Look(
     val corner: Int = 18,
     val spacing: Int = 16,
     val userBubble: Boolean = true,
+    /** Imported reading fonts (see [ReadingFonts]); empty means the phone's own. */
+    val latinFont: String = "",
+    val arabicFont: String = "",
 ) {
     companion object {
         const val LIGHT = 1
@@ -52,6 +55,7 @@ object Appearance {
             p.getString("accent", "") ?: "", p.getString("background", "") ?: "", p.getString("bubble", "") ?: "",
             p.getInt("text", d.textPercent), p.getInt("line", d.linePercent), p.getInt("corner", d.corner),
             p.getInt("spacing", d.spacing), p.getBoolean("user_bubble", d.userBubble),
+            p.getString("latin_font", "") ?: "", p.getString("arabic_font", "") ?: "",
         )
     }
 
@@ -62,6 +66,7 @@ object Appearance {
             .putString("accent", value.accent).putString("background", value.background).putString("bubble", value.bubble)
             .putInt("text", value.textPercent).putInt("line", value.linePercent).putInt("corner", value.corner)
             .putInt("spacing", value.spacing).putBoolean("user_bubble", value.userBubble)
+            .putString("latin_font", value.latinFont).putString("arabic_font", value.arabicFont)
             .apply()
     }
 

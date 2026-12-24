@@ -37,20 +37,21 @@ class SpeechInput(context: Context) {
     private var whisper: WhisperRecognizer? = null
 
     /** Starts Whisper when a chosen model is ready. False means: use the system recognizer. */
-    private fun startWhisper(language: String, listener: SpeechListener): Boolean {
+    private fun startWhisper(language: String, listener: SpeechListener, hold: Boolean): Boolean {
         val spec = WhisperCatalog.byFile(settings.speechModel) ?: return false
         if (NativeLlama.availability() != null) return false
         val models = LocalModels.get(app, settings)
         if (!models.manager.isReady(spec)) return false
         cancel()
         val w = whisper ?: WhisperRecognizer(models).also { whisper = it }
-        w.start(spec, if (language == "ar") "ar" else "en", settings.fastSpeech, listener)
+        w.start(spec, if (language == "ar") "ar" else "en", settings.fastSpeech, listener, hold)
         return true
     }
 
-    fun start(language: String, listener: SpeechListener) {
+    /** [hold]: the caller ends the recording with [stop]; the phone's own recognizer may still end at silence. */
+    fun start(language: String, listener: SpeechListener, hold: Boolean = false) {
         try {
-            if (startWhisper(language, listener)) return
+            if (startWhisper(language, listener, hold)) return
             startRecognizer(language, listener)
         } catch (e: RuntimeException) { // some vendors' recognizers throw instead of reporting an error
             release()

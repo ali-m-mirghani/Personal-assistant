@@ -14,8 +14,17 @@ class SafetyTest {
 
     @Test fun onlyTheDownloaderAndHttpUseTheNetwork() = assertEquals(
         listOf("Http.kt", "ModelDownloader.kt"),
-        matching("""java\.net\.|okhttp|retrofit|io\.ktor|android\.webkit|<sys/socket\.h>""")
+        matching("""java\.net\.|okhttp|retrofit|io\.ktor|<sys/socket\.h>""")
     )
+
+    @Test fun webViewOnlyShowsPagesAndIsSealed() {
+        assertEquals(listOf("HtmlPreview.kt"), matching("""android\.webkit"""))
+        val view = sources.single { it.name == "HtmlPreview.kt" }.readText()
+        listOf("blockNetworkLoads = true", "allowFileAccess = false", "allowContentAccess = false", "javaScriptEnabled = script")
+            .forEach { assertTrue(it, view.contains(it)) }
+        assertTrue(sources.single { it.name == "PreviewScreen.kt" }.readText().contains("var script by remember { mutableStateOf(false) }"))
+        assertEquals(emptyList<String>(), matching("""addJavascriptInterface"""))
+    }
 
     @Test fun noEmbeddedKeys() = assertEquals(
         emptyList<String>(), matching("""\b(hf_|sk-|ghp_)[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{30,}""")

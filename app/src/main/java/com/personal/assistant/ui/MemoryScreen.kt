@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.contacts.People
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,13 @@ import androidx.compose.ui.res.stringResource
 import com.personal.assistant.R
 import com.personal.assistant.features.Lines
 import com.personal.assistant.memory.PersonalMemory
+import com.personal.assistant.memory.ChatMemory
+import com.personal.assistant.memory.MemoryDesk
+import com.personal.assistant.ai.LocalToolSchemas
+import com.personal.assistant.ai.ToolCall
+import com.personal.assistant.data.SettingsStore
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.key
 import com.personal.assistant.tasks.AndroidTaskScheduler
 import com.personal.assistant.tasks.taskStore
 import java.io.File
@@ -42,6 +50,8 @@ fun MemoryScreen(onBack: () -> Unit) {
     var version by remember { mutableStateOf(0) }
     var deleting by remember { mutableStateOf<Item?>(null) }
     val sections = remember(version) { load(context) }
+    val settings = remember { SettingsStore(context) }
+    var clearing by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onBack)
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -50,6 +60,16 @@ fun MemoryScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.memory_title), style = MaterialTheme.typography.titleMedium)
         }
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            // [version] is read so a change redraws the switches.
+            key(version) {
+                Toggle(R.string.memory_pause, settings.memoryPaused) { settings.memoryPaused = it; version++ }
+                Toggle(R.string.memory_sensitive, settings.memorySensitive) { settings.memorySensitive = it; version++ }
+                Toggle(R.string.memory_chat_search, settings.chatSearch) { settings.chatSearch = it; version++ }
+                Toggle(R.string.memory_log_missed, settings.logMisunderstood) { settings.logMisunderstood = it; version++ }
+                Toggle(R.string.memory_ask_rating, settings.askRating) { settings.askRating = it; version++ }
+            }
+            TextButton(onClick = { clearing = LocalToolSchemas.CLEAR_SENSITIVE }) { Text(stringResource(R.string.memory_clear_sensitive)) }
+            TextButton(onClick = { clearing = LocalToolSchemas.CLEAR_MEMORY }) { Text(stringResource(R.string.memory_clear_all)) }
             if (sections.all { it.second.isEmpty() }) Text(stringResource(R.string.memory_empty))
             sections.filter { it.second.isNotEmpty() }.forEach { (title, items) ->
                 Text(
@@ -74,6 +94,24 @@ fun MemoryScreen(onBack: () -> Unit) {
         }
     }
 
+    clearing?.let { name ->
+        val label = if (name == LocalToolSchemas.CLEAR_MEMORY) R.string.memory_clear_all else R.string.memory_clear_sensitive
+        AlertDialog(
+            onDismissRequest = { clearing = null },
+            title = { Text(stringResource(label)) },
+            text = { Text(stringResource(R.string.memory_clear_warning)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    MemoryDesk(context.filesDir, settings, object : ChatMemory { override var off = false })
+                        .run(ToolCall(name, emptyMap()))
+                    clearing = null
+                    version++
+                }) { Text(stringResource(R.string.memory_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { clearing = null }) { Text(stringResource(R.string.card_cancel)) } }
+        )
+    }
+
     deleting?.let { item ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -86,6 +124,14 @@ fun MemoryScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.card_cancel)) } }
         )
+    }
+}
+
+@Composable
+private fun Toggle(label: Int, checked: Boolean, set: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(label), modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = set)
     }
 }
 
@@ -110,6 +156,15 @@ private fun load(context: android.content.Context): List<Pair<Int, List<Item>>> 
     val scheduler = AndroidTaskScheduler(context)
     return listOf(
         R.string.memory_people to memory("memory.txt", 50),
+        R.string.memory_choices to People(dir).let { people ->
+            people.all().map { fact -> Item("${fact.alias} → +${fact.name}") { people.forget(fact.alias) } }
+        },
+        R.string.memory_about to lines("about.txt", 200),
+        R.string.memory_phrases to lines("phrases.txt", 200) { it.joinToString(" ← ") },
+        R.string.memory_ratings to lines("ratings.txt", 300) { p ->
+            (if (p.getOrNull(1) == "up") "👍 " else "👎 ") + p.getOrElse(3) { "" }
+        },
+        R.string.memory_missed to lines("missed.txt", 300),
         R.string.memory_facts to memory("notes.txt", 200),
         R.string.memory_tasks to tasks.all().map { task ->
             Item("${task.title} · ${dates.format(Date(task.atMillis))}") {
@@ -122,6 +177,11 @@ private fun load(context: android.content.Context): List<Pair<Int, List<Item>>> 
         R.string.memory_expenses to lines("expenses.txt", 5000) { p ->
             val at = p.getOrNull(0)?.toLongOrNull()
             if (at == null) p.joinToString(" · ") else p.drop(1).joinToString(" · ") + " · " + dates.format(Date(at))
+        },
+        R.string.memory_budget to lines("budget.txt", 30) { it.joinToString(": ") },
+        R.string.memory_debts to lines("debts.txt", 5000) { p ->
+            val sign = if (p.getOrNull(1) == "lent" || p.getOrNull(1) == "paid") "+" else "−"
+            "${p.getOrElse(2) { "" }} · $sign${p.getOrElse(3) { "" }}"
         },
         R.string.memory_routines to lines("routines.txt", 30) { it.joinToString(": ") },
     )

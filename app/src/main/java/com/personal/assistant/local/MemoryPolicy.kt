@@ -42,6 +42,9 @@ object MemoryPolicy {
     /** Generation checks free memory every this many pieces of text. */
     const val MEMORY_CHECK_EVERY_PIECES = 8
 
+    /** One generation, reading the prompt included. A first value, to be tuned on a phone. */
+    const val GENERATION_LIMIT_SECONDS = 150
+
     /** Longest reply, in tokens. A tool call is about 60; a short chat reply fits easily. */
     const val MAX_NEW_TOKENS = 200
     const val MAX_NEW_TOKENS_REDUCED = 96

@@ -13,8 +13,11 @@ android {
         applicationId = "com.personal.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "0.17.0"
+        versionCode = 42
+        versionName = "0.42.0"
+
+        // "owner/name" on GitHub Actions, for "check for update"; empty elsewhere.
+        buildConfigField("String", "ANVO_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
 
         // Native inference (llama.cpp) runs on arm64 phones only; other ABIs simply have no model engine.
         ndk {
@@ -38,11 +41,22 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The release key comes from the environment (GitHub secrets in release.yml), never from the repository.
+        System.getenv("ANVO_KEYSTORE_FILE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("ANVO_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANVO_KEY_ALIAS")
+                keyPassword = System.getenv("ANVO_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Without the key the release APK stays unsigned.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -80,5 +94,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.pdfbox.android)
+    implementation(libs.tesseract)
     testImplementation(libs.junit)
 }

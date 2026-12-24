@@ -13,6 +13,10 @@ import android.os.IBinder
 import com.personal.assistant.MainActivity
 import com.personal.assistant.R
 import com.personal.assistant.data.SettingsStore
+import com.personal.assistant.features.ChatPresence
+import com.personal.assistant.features.Completion
+import com.personal.assistant.notify.DoneNotifier
+import com.personal.assistant.notify.NotificationKind
 import com.personal.assistant.ui.LocaleContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,14 +93,25 @@ class DownloadService : Service() {
             }
             is ModelState.Failed -> {
                 show(build(target.name, texts.getString(R.string.model_download_failed), null, listOf(resume, cancel), ongoing = false))
+                announce(Completion.Kind.FAILED)
                 finish(keep = true)
             }
             ModelState.Idle -> {
                 val done = models.manager.isReady(target)
                 if (done) show(build(target.name, texts.getString(R.string.model_state_ready), null, emptyList(), ongoing = false))
-                finish(keep = done)
+                // The "finished" alert replaces the quiet progress notification.
+                finish(keep = done && !(done && announce(Completion.Kind.DOWNLOADED)))
             }
         }
+    }
+
+    /** True when a "work finished" notification was posted (idea 62). */
+    private fun announce(kind: Completion.Kind): Boolean {
+        if (ChatPresence.visible || !models.settings.notifyDone || !manager.areNotificationsEnabled() ||
+            !NotificationKind.DONE.enabled(manager)
+        ) return false
+        DoneNotifier.post(this, kind, null)
+        return true
     }
 
     private fun percent(done: Long, total: Long) = if (total > 0) (done * 100 / total).toInt() else 0

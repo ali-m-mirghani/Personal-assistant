@@ -29,7 +29,9 @@ class Online(
     private val savedCity: () -> City?,
     private val feeds: () -> List<String>,
     /** All search services with their settings; without it only Tavily with [searchKey] is used. */
-    private val web: WebSearch = WebSearch(transport, { if (it == SearchProvider.TAVILY) searchKey() else "" })
+    private val web: WebSearch = WebSearch(transport, { if (it == SearchProvider.TAVILY) searchKey() else "" }),
+    /** Writes an answer from the results; null shows the results. */
+    private val answer: (String, List<SearchHit>, Boolean) -> String? = { _, _, _ -> null }
 ) {
     fun parse(text: String): OnlineRequest? {
         val t = westernDigits(text).trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
@@ -104,6 +106,7 @@ class Online(
             (if (r.arabic) "المصدر: " else "Source: ") + found.provider.title +
                 if (skipped.isEmpty()) "" else if (r.arabic) " (تعذّر: $skipped)" else " (failed: $skipped)"
         if (found.hits.isEmpty()) return (if (r.arabic) "لا نتائج." else "No results.") + if (note.isEmpty()) "" else "\n" + note
+        answer(r.query, found.hits, r.arabic)?.let { return it + if (note.isEmpty()) "" else "\n\n" + note }
         return found.hits.joinToString("\n\n") { "${it.title}\n${it.snippet.take(200)}\n${it.url}" } + if (note.isEmpty()) "" else "\n\n" + note
     }
 

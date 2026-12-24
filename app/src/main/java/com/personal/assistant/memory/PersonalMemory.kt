@@ -1,5 +1,6 @@
 package com.personal.assistant.memory
 
+import com.personal.assistant.data.SafeFile
 import com.personal.assistant.lang.TextNormalizer
 import java.io.File
 import java.io.IOException
@@ -43,7 +44,7 @@ class PersonalMemory(private val file: File, private val maxEntries: Int = 50) {
     private fun key(s: String): String = TextNormalizer.normalize(s).removePrefix("my ")
 
     private fun save(facts: List<Fact>): Boolean = try {
-        file.writeText(facts.joinToString("") { "${it.alias}\t${it.name}\n" }, Charsets.UTF_8)
+        SafeFile.write(file, facts.joinToString("") { "${it.alias}\t${it.name}\n" })
         true
     } catch (e: IOException) {
         false

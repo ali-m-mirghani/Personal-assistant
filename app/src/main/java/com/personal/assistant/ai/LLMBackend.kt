@@ -16,7 +16,9 @@ enum class ModelIssue {
 data class LlmRequest(
     val system: String,
     val messages: List<LlmMessage>,
-    val tools: List<ToolSchema>
+    val tools: List<ToolSchema>,
+    /** Memory and earlier turns. Only an on-device backend may use it. */
+    val context: String = ""
 )
 
 data class LlmResponse(

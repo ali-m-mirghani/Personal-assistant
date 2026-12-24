@@ -1,5 +1,6 @@
 package com.personal.assistant.persona
 
+import com.personal.assistant.data.SafeFile
 import java.io.File
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -73,7 +74,7 @@ class PersonaStore(private val dir: File, private val sealer: Sealer) {
 
     @Synchronized
     fun delete(id: String) {
-        file(id).delete()
+        SafeFile.delete(file(id))
     }
 
     fun newId(): String {
@@ -101,9 +102,7 @@ class PersonaStore(private val dir: File, private val sealer: Sealer) {
 
     private fun write(target: File, bytes: ByteArray) {
         dir.mkdirs()
-        val part = File(dir, target.name + ".part")
-        part.writeBytes(bytes)
-        check(part.renameTo(target)) { "cannot save" }
+        SafeFile.write(target, bytes)
     }
 
     companion object {
