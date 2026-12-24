@@ -19,7 +19,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
-enum class ManagerError { OFFLINE, NEED_WIFI, NO_SPACE, NETWORK, HTTP, BAD_SIZE, HASH_MISMATCH, IMPORT_FAILED }
+enum class ManagerError {
+    OFFLINE, NEED_WIFI, NO_SPACE, NETWORK, HTTP, BAD_SIZE, HASH_MISMATCH, IMPORT_FAILED,
+    FOLDER_WRITE, FOLDER_MISSING, NOT_LOADABLE, HASH_MISMATCH_KEPT
+}
 
 sealed interface ModelState {
     object Idle : ModelState
@@ -39,7 +42,8 @@ enum class FileState { NONE, PARTIAL, UNVERIFIED, READY }
  * Where the model file lives and how it gets there: a one-time download from the settings screen (Wi-Fi only
  * unless the user allows mobile data), resumed after any interruption, or an import of a GGUF file the user
  * picked. Every file is checked against the SHA-256 of models.json before it counts as ready; a file that
- * fails is deleted. The model lives in filesDir/models, never in the APK or the repository.
+ * fails is deleted. The model lives in filesDir/models, or in a folder the user chose (idea 175), never in the
+ * APK or the repository.
  *
  * The work runs in the app's own scope, so it survives the screen being recreated; if the process is killed
  * the partial file stays and the next tap continues from it.
@@ -49,7 +53,12 @@ class LocalModelManager(
     private val downloader: ModelDownloader = ModelDownloader(),
 ) {
     private val app = context.applicationContext
-    private val dir = File(app.filesDir, "models").also { it.mkdirs() }
+    /** The app's own model folder: downloads, imports, markers and the crash note. */
+    val dir = File(app.filesDir, "models").also { it.mkdirs() }
+    private val prefs = app.getSharedPreferences("model_store", Context.MODE_PRIVATE)
+
+    /** The folder chosen for language models, or null. Speech models always stay in the app. */
+    val folder: File? get() = prefs.getString("folder", null)?.let(::File)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow<ModelState>(ModelState.Idle)
@@ -66,11 +75,20 @@ class LocalModelManager(
 
     val busy: Boolean get() = job?.isActive == true
 
-    fun fileFor(spec: ModelSpec) = File(dir, spec.file)
+    private fun internalFile(spec: ModelSpec) = File(dir, spec.file)
+
+    private fun folderFile(spec: ModelSpec): File? =
+        folder?.takeIf { spec.file.endsWith(".gguf") }?.let { File(it, spec.file) }
+
+    /** The copy in the chosen folder when it can be read, else the one in the app. */
+    fun fileFor(spec: ModelSpec): File = folderFile(spec)?.takeIf { it.isFile } ?: internalFile(spec)
+
+    /** True when the model in use is read from the chosen folder. */
+    fun inFolder(spec: ModelSpec): Boolean = folderFile(spec)?.isFile == true
     private fun partFor(spec: ModelSpec) = File(dir, spec.file + ".part")
 
     fun hasFile(spec: ModelSpec): Boolean = fileFor(spec).isFile
-    fun isReady(spec: ModelSpec): Boolean = ModelFiles.isVerified(fileFor(spec), spec)
+    fun isReady(spec: ModelSpec): Boolean = ModelFiles.isVerified(fileFor(spec), spec, dir)
     fun partialBytes(spec: ModelSpec): Long = partFor(spec).let { if (it.isFile) it.length() else 0L }
 
     fun fileState(spec: ModelSpec): FileState = when {
@@ -93,6 +111,47 @@ class LocalModelManager(
         if (busy || !spec.usable) return
         cancelled = false
         job = scope.launch { runGuarded(spec) { import(resolver, uri, spec) } }
+    }
+
+    /**
+     * Idea 175: moves the model into [target], or takes the one already there. [works] loads it once before
+     * the copy in the app is removed.
+     */
+    fun moveToFolder(spec: ModelSpec, target: File, works: (File) -> Boolean) =
+        relocate(spec, fileFor(spec), File(target, spec.file), works) {
+            prefs.edit().putString("folder", target.absolutePath).commit()
+        }
+
+    /** Back into the app's storage; the copy in the folder is removed. */
+    fun moveToApp(spec: ModelSpec, works: (File) -> Boolean) {
+        val source = folderFile(spec) ?: return
+        relocate(spec, source, internalFile(spec), works) {}
+    }
+
+    private fun relocate(spec: ModelSpec, source: File, dest: File, works: (File) -> Boolean, done: () -> Unit) {
+        if (busy || !spec.usable) return
+        cancelled = false
+        discarding = false
+        _state.value = ModelState.Downloading(spec, 0, spec.sizeBytes, importing = true)
+        job = scope.launch {
+            runGuarded(spec) {
+                val result = ModelFolder.move(
+                    source, dest, spec, dir, { cancelled },
+                    progress = { _state.value = ModelState.Downloading(spec, it, spec.sizeBytes, importing = true) },
+                    verifying = { _state.value = ModelState.Verifying(spec) },
+                    works = works
+                )
+                if (result == ModelFolder.Result.OK) done()
+                when (result) {
+                    ModelFolder.Result.OK, ModelFolder.Result.CANCELLED -> _state.value = ModelState.Idle
+                    ModelFolder.Result.MISSING -> fail(spec, ManagerError.FOLDER_MISSING, "")
+                    ModelFolder.Result.NO_SPACE -> fail(spec, ManagerError.NO_SPACE, "not enough space")
+                    ModelFolder.Result.CANNOT_WRITE -> fail(spec, ManagerError.FOLDER_WRITE, "")
+                    ModelFolder.Result.BAD_COPY -> fail(spec, ManagerError.HASH_MISMATCH_KEPT, "")
+                    ModelFolder.Result.NOT_LOADABLE -> fail(spec, ManagerError.NOT_LOADABLE, "")
+                }
+            }
+        }
     }
 
     /** Stops a running download. The partial file is kept, so the next start resumes it. */
@@ -120,7 +179,8 @@ class LocalModelManager(
             discarding = true
             cancelled = true
         }
-        ModelFiles.deleteWithMarker(fileFor(spec))
+        ModelFiles.deleteWithMarker(fileFor(spec), dir)
+        ModelFiles.deleteWithMarker(internalFile(spec), dir)
         partFor(spec).delete()
         if (current) _state.value = ModelState.Idle
         bump()
@@ -221,14 +281,14 @@ class LocalModelManager(
     /** The bytes are all there: move the file into place and check its SHA-256. A bad file is deleted. */
     private fun finish(spec: ModelSpec, part: File) {
         _state.value = ModelState.Verifying(spec)
-        val dest = fileFor(spec)
-        ModelFiles.deleteWithMarker(dest)
+        val dest = internalFile(spec)
+        ModelFiles.deleteWithMarker(dest, dir)
         if (!part.renameTo(dest)) return fail(spec, ManagerError.IMPORT_FAILED, "cannot move the file into place")
-        when (ModelFiles.verify(dest, spec) { cancelled }) {
+        when (ModelFiles.verify(dest, spec, dir) { cancelled }) {
             FileCheck.OK -> _state.value = ModelState.Idle
             null -> _state.value = ModelState.Idle // cancelled while hashing; checked again at the first load
-            FileCheck.HASH_MISMATCH -> { ModelFiles.deleteWithMarker(dest); fail(spec, ManagerError.HASH_MISMATCH, "SHA-256 does not match") }
-            FileCheck.SIZE_MISMATCH -> { ModelFiles.deleteWithMarker(dest); fail(spec, ManagerError.BAD_SIZE, "size does not match") }
+            FileCheck.HASH_MISMATCH -> { ModelFiles.deleteWithMarker(dest, dir); fail(spec, ManagerError.HASH_MISMATCH, "SHA-256 does not match") }
+            FileCheck.SIZE_MISMATCH -> { ModelFiles.deleteWithMarker(dest, dir); fail(spec, ManagerError.BAD_SIZE, "size does not match") }
             FileCheck.MISSING -> fail(spec, ManagerError.IMPORT_FAILED, "file disappeared")
         }
     }

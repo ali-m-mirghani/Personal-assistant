@@ -846,4 +846,15 @@
     <string name="project_none">None</string>
     <string name="project_delete_title">Delete “%1$s”?</string>
     <string name="project_delete_text">Its instructions, files and memory are deleted. Its chats stay and leave the project.</string>
+    <string name="model_folder_save">"Save the model in a folder"</string>
+    <string name="model_folder_use">"Use a model saved in a folder"</string>
+    <string name="model_folder_back">"Move the model back into the app"</string>
+    <string name="model_in_folder">"Read from: %1$s"</string>
+    <string name="model_folder_lost">"No model can be read in %1$s. Choose the folder again or download it."</string>
+    <string name="model_folder_access">"This needs “all files access”. Tap the button to allow it, then tap it again."</string>
+    <string name="model_folder_unsupported">"This folder cannot be used. Choose one in the phone storage or the memory card, such as Documents/Anvo."</string>
+    <string name="model_err_folder_write">"Could not write to the folder. The model is where it was."</string>
+    <string name="model_err_folder_missing">"The folder does not hold this model."</string>
+    <string name="model_err_not_loadable">"The model did not load from the new place (or free memory is low), so nothing was moved."</string>
+    <string name="model_err_folder_hash">"The file does not match the model. The original was not deleted."</string>
 </resources>

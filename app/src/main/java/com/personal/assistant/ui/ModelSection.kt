@@ -3,6 +3,16 @@ package com.personal.assistant.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import androidx.annotation.RequiresApi
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.personal.assistant.files.AndroidDeviceStorage
+import com.personal.assistant.local.ModelFolder
+import java.io.File
 import com.personal.assistant.local.DownloadMeter
 import com.personal.assistant.local.DownloadService
 import android.net.Uri
@@ -147,6 +157,9 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                     }
                 }
             }
+            if (!busyHere && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                ModelFolderControls(models, spec, fileState, enabled = state !is ModelState.Downloading && state !is ModelState.Verifying)
+            }
             if (!busyHere && (fileState == FileState.NONE || fileState == FileState.PARTIAL)) {
                 OutlinedButton(
                     onClick = { picker.launch(arrayOf("*/*")) },
@@ -165,6 +178,66 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
     }
 }
 
+/** Idea 175: keep the model in a folder of the user's files. Android 11 and later, with "all files access". */
+@RequiresApi(Build.VERSION_CODES.R)
+@Composable
+private fun ModelFolderControls(models: LocalModels, spec: ModelSpec, fileState: FileState, enabled: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Looked at again on return from Android's permission page.
+    var resumes by remember { mutableStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) resumes++ }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val allowed = remember(resumes) { Environment.isExternalStorageManager() }
+    val folder = models.manager.folder
+    val inFolder = remember(resumes, fileState) { models.manager.inFolder(spec) }
+    var badFolder by remember { mutableStateOf(false) }
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            val path = ModelFolder.path(
+                uri.authority, DocumentsContract.getTreeDocumentId(uri), Environment.getExternalStorageDirectory().path
+            )
+            badFolder = path == null
+            if (path != null) scope.launch { models.moveModel(spec, File(path)) }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        if (inFolder) {
+            Text(stringResource(R.string.model_in_folder, folder?.path.orEmpty()), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(
+                onClick = { scope.launch { models.moveModel(spec, null) } }, enabled = enabled,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.model_folder_back)) }
+        } else {
+            if (folder != null && fileState == FileState.NONE) Text(
+                stringResource(R.string.model_folder_lost, folder.path),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+            )
+            if (fileState != FileState.PARTIAL) {
+                OutlinedButton(
+                    onClick = {
+                        if (allowed) pick.launch(null) else AndroidDeviceStorage(context).openAllFilesSettings(context)
+                    },
+                    enabled = enabled, modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(if (fileState == FileState.NONE) R.string.model_folder_use else R.string.model_folder_save))
+                }
+                if (!allowed) Text(stringResource(R.string.model_folder_access), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (badFolder) Text(
+            stringResource(R.string.model_folder_unsupported),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+        )
+    }
+}
+
 @Composable
 internal fun modelErrorText(error: ManagerError, detail: String): String = when (error) {
     ManagerError.OFFLINE -> stringResource(R.string.model_err_offline)
@@ -175,4 +248,8 @@ internal fun modelErrorText(error: ManagerError, detail: String): String = when 
     ManagerError.BAD_SIZE -> stringResource(R.string.model_err_bad_size)
     ManagerError.HASH_MISMATCH -> stringResource(R.string.model_err_hash)
     ManagerError.IMPORT_FAILED -> stringResource(R.string.model_err_import)
+    ManagerError.FOLDER_WRITE -> stringResource(R.string.model_err_folder_write)
+    ManagerError.FOLDER_MISSING -> stringResource(R.string.model_err_folder_missing)
+    ManagerError.NOT_LOADABLE -> stringResource(R.string.model_err_not_loadable)
+    ManagerError.HASH_MISMATCH_KEPT -> stringResource(R.string.model_err_folder_hash)
 }

@@ -72,7 +72,7 @@ class LocalEngine(
 
     @Synchronized
     private fun marker(spec: ModelSpec): CrashMarker =
-        crashMarker ?: CrashMarker(File(manager.fileFor(spec).parentFile, "engine.running")).also { crashMarker = it }
+        crashMarker ?: CrashMarker(File(manager.dir, "engine.running")).also { crashMarker = it }
     private var idleJob: Job? = null
 
     private val _report = MutableStateFlow(EngineReport())
@@ -243,12 +243,12 @@ class LocalEngine(
             unloadLocked() // a different model was asked for
         }
         val file = manager.fileFor(spec)
-        if (!ModelFiles.isVerified(file, spec)) {
-            when (ModelFiles.verify(file, spec)) {
+        if (!ModelFiles.isVerified(file, spec, manager.dir)) {
+            when (ModelFiles.verify(file, spec, manager.dir) { false }) {
                 FileCheck.OK -> Unit
                 FileCheck.MISSING -> throw Blocked(ModelIssue.NOT_DOWNLOADED, "model file is missing")
                 else -> {
-                    ModelFiles.deleteWithMarker(file) // a file that fails the check is never loaded, and is removed
+                    ModelFiles.deleteWithMarker(file, manager.dir) // a file that fails the check is never loaded, and is removed
                     throw Blocked(ModelIssue.MODEL_CORRUPT, "SHA-256 or size does not match")
                 }
             }

@@ -49,6 +49,21 @@ class LocalModels private constructor(context: Context, val settings: SettingsSt
         if (MemoryGuard.shouldUnloadOnTrim(level)) engine.unload()
     }
 
+    /** Idea 175. The model is unloaded first; the new file must load before the old one is removed. */
+    suspend fun moveModel(spec: ModelSpec, folder: java.io.File?) {
+        engine.unloadAndWait()
+        val works = { file: java.io.File ->
+            try {
+                val memory = probe.snapshot()
+                MemoryGuard.canLoad(memory.availMb, memory.lowMemory, spec.sizeBytes, spec.nCtx).allowed &&
+                    NativeLlama.load(file.absolutePath, spec.nCtx).use { true }
+            } catch (e: NativeLlamaException) {
+                false
+            }
+        }
+        if (folder == null) manager.moveToApp(spec, works) else manager.moveToFolder(spec, folder, works)
+    }
+
     suspend fun deleteModel(spec: ModelSpec) {
         engine.unloadAndWait()
         manager.delete(spec)

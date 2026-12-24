@@ -136,3 +136,9 @@ Batch 16 ideas all written; needs CI build and phone tests.
 The cloud model's reasoning (`reasoning`, `reasoning_content` or a leading `<think>` block) is shown folded above the answer; not saved, spoken or sent back.
 net/Services.kt, ChatModels.kt, ChatViewModel.kt, ChatScreen.kt, OutboundTest.
 Cloud and resource tests passed with a local kotlinc; the Android UI files are not compiled and nothing was tried on a phone.
+
+## 0.44.0 — Idea 175: model in a user folder
+
+Optional, Android 11+, uses "all files access". The model is moved (SHA-256 and a test load before the original goes) and llama.cpp reads it there. Markers stay in the app.
+local/ModelFolder.kt, LocalModelManager, LocalModels, ModelFiles, ModelSection, ModelFolderTest.
+ModelFolder and file tests passed locally; the UI, LocalEngine and LocalModels are not compiled here; reading from the folder is untried on a phone.

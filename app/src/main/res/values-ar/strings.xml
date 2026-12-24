@@ -846,4 +846,15 @@
     <string name="project_none">بلا مشروع</string>
     <string name="project_delete_title">حذف «%1$s»؟</string>
     <string name="project_delete_text">تُحذف تعليماته وملفاته وذاكرته. محادثاته تبقى وتخرج منه.</string>
+    <string name="model_folder_save">"احفظ النموذج في مجلد"</string>
+    <string name="model_folder_use">"استعمل نموذجاً محفوظاً في مجلد"</string>
+    <string name="model_folder_back">"أعد النموذج إلى التطبيق"</string>
+    <string name="model_in_folder">"يُقرأ من: %1$s"</string>
+    <string name="model_folder_lost">"لا يمكن قراءة النموذج في %1$s. اختر المجلد من جديد أو نزّله."</string>
+    <string name="model_folder_access">"تحتاج الميزة «الوصول لكل الملفات». اضغط الزر للسماح، ثم اضغطه مرة أخرى."</string>
+    <string name="model_folder_unsupported">"لا يمكن استعمال هذا المجلد. اختر مجلداً في ذاكرة الهاتف أو البطاقة، مثل Documents/Anvo."</string>
+    <string name="model_err_folder_write">"تعذّرت الكتابة في المجلد. النموذج باقٍ في مكانه."</string>
+    <string name="model_err_folder_missing">"المجلد لا يحوي هذا النموذج."</string>
+    <string name="model_err_not_loadable">"لم يعمل النموذج من المكان الجديد (أو الذاكرة الحرة قليلة)، فلم يُنقل شيء."</string>
+    <string name="model_err_folder_hash">"الملف لا يطابق النموذج. لم يُحذف الأصل."</string>
 </resources>
