@@ -730,7 +730,11 @@ class ChatViewModel : ViewModel() {
 
     /** Network work off the main thread; the answer is shown only, never spoken or given to the model. */
     private fun fetch(stoppable: Boolean = true, request: () -> String) {
-        launchBusy(stoppable) { addAssistant(MessageBody.Web(withContext(Dispatchers.IO) { request() })) }
+        launchBusy(stoppable) {
+            val services = deps?.services
+            val (text, thinking) = withContext(Dispatchers.IO) { services?.withThinking(request) ?: (request() to "") }
+            addAssistant(MessageBody.Web(text, thinking))
+        }
     }
 
     private fun local() = LocalActions(

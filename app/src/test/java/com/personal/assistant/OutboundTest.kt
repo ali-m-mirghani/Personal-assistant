@@ -17,10 +17,11 @@ import java.nio.file.Files
 class OutboundTest {
     private val sent = ArrayList<String>()
     private var page = "hello page"
+    private var message = """{"content":"ok [email 1]"}"""
     private val transport = object : Transport {
         override fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpReply {
             sent.add(url + " " + body.orEmpty())
-            return HttpReply(200, if (method == "GET") page else """{"choices":[{"message":{"content":"ok [email 1]"}}]}""")
+            return HttpReply(200, if (method == "GET") page else """{"choices":[{"message":$message}]}""")
         }
     }
     private val keys = object : Keys {
@@ -45,6 +46,24 @@ class OutboundTest {
         assertEquals("ok a@b.com", services.execute(ask.call))
         assertTrue(sent.single().contains("[email 1]"))
         assertTrue(!sent.single().contains("a@b.com"))
+    }
+
+    @Test fun thinkingComesBesideTheAnswer() {
+        fun ask() = services.withThinking { (services.plan("ask cloud: hi") as Plan.Fetch).run() }
+        for (field in listOf("reasoning", "reasoning_content")) {
+            message = """{"content":"yes","$field":"because"}"""
+            assertEquals("yes" to "because", ask())
+        }
+        message = """{"content":"<think>\nfirst\n</think>\n\nyes"}"""
+        assertEquals("yes" to "first", ask())
+        message = """{"content":"no thinking","reasoning":null}"""
+        assertEquals("no thinking" to "", ask())
+    }
+
+    @Test fun thinkingShowsTheHiddenDetailsAgain() {
+        message = """{"content":"ok","reasoning":"about [email 1]"}"""
+        val card = services.plan("ask cloud: is a@b.com valid") as Plan.Ask
+        assertEquals("ok" to "about a@b.com", services.withThinking { services.execute(card.call) })
     }
 
     @Test fun aLinkIsReadAndTruncationIsSaid() {

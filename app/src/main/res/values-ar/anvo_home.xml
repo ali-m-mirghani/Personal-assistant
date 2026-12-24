@@ -10,6 +10,7 @@
     <string name="cd_new_chat">"محادثة جديدة"</string>
     <string name="listening_title">"أسمعك"</string>
     <string name="listening_done">"تمّ"</string>
+    <string name="thinking_steps">"خطوات التفكير"</string>
     <string name="thinking_label">"أفكر…"</string>
     <string name="minds_title">"العقول"</string>
 </resources>

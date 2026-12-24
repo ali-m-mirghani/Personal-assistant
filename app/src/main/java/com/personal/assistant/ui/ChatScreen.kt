@@ -1075,6 +1075,11 @@ private fun MessageItem(
         }
 
         else -> Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            (message.body as? MessageBody.Web)?.thinking?.takeIf { it.isNotEmpty() }?.let {
+                ThinkingSection(
+                    if (hideAmounts) Amounts.hide(it) else it, context.getString(R.string.thinking_steps)
+                )
+            }
             // A file is quoted as written: no Markdown and no links.
             if (message.body is MessageBody.FromFile) Text(text, color = colors.onBackground) else MarkdownText(
                 text = text,
@@ -1097,6 +1102,24 @@ private fun MessageItem(
                     color = colors.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+/** The model's thinking above its answer: folded until tapped (idea 152). */
+@Composable
+private fun ThinkingSection(thinking: String, title: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Text(
+            text = title + if (open) "  ▴" else "  ▾",
+            style = MaterialTheme.typography.labelLarge,
+            color = color,
+            modifier = Modifier.clickable { open = !open }.padding(vertical = 8.dp)
+        )
+        if (open) SelectionContainer {
+            Text(thinking, style = MaterialTheme.typography.bodySmall, color = color)
         }
     }
 }

@@ -36,6 +36,18 @@ class Services(
     private val waiting = LinkedHashMap<String, () -> String>()
     private var nextId = 0
 
+    /** The thinking behind the answer being made. Per thread: a stopped request cannot touch the next one. */
+    private val thought = ThreadLocal<String>()
+
+    /** Runs [request] and returns its answer with the model's thinking, or "" (idea 152). */
+    fun withThinking(request: () -> String): Pair<String, String> {
+        thought.remove()
+        val text = request()
+        val thinking = thought.get().orEmpty()
+        thought.remove()
+        return text to thinking
+    }
+
     private fun scan(text: String, ar: Boolean) = PrivacyFilter.scan(text, known(), ar)
 
     private fun blocked(ar: Boolean) = Plan.Say(pick(ar,
@@ -436,13 +448,16 @@ class Services(
     private fun guarded(ar: Boolean, run: () -> String): String = try {
         run().take(4000)
     } catch (e: HttpStatusException) {
+        thought.remove()
         lastOk = false
         if (e.code == 401 || e.code == 403) pick(ar, "رُفض المفتاح (${e.code}).", "The key was rejected (${e.code}).")
         else pick(ar, "رفضت الخدمة الطلب (${e.code}).", "The service refused the request (${e.code}).")
     } catch (e: IOException) {
+        thought.remove()
         lastOk = false
         pick(ar, "تعذّر الاتصال.", "Could not connect.")
     } catch (e: RuntimeException) {
+        thought.remove()
         lastOk = false
         pick(ar, "وصل رد غير مفهوم من الخدمة.", "The service sent an unreadable answer.")
     }
@@ -462,7 +477,10 @@ class Services(
         // Every cloud request passes the filter here, whatever built it. A failing filter throws: nothing is sent.
         val scan = PrivacyFilter.scan(text, known(), text.any { it in '\u0600'..'\u06FF' })
         val user = if (raw && !scan.secret) text else scan.masked
-        return scan.restore(completeAny(system, user))
+        thought.remove()
+        val answer = scan.restore(completeAny(system, user))
+        thought.get()?.let { thought.set(scan.restore(it)) }
+        return answer
     }
 
     private fun completeAny(system: String, user: String): String {
@@ -500,7 +518,19 @@ class Services(
             post(request) // this model has no thinking level
         }
         val answer = json(reply)
-        return map(map(list(answer["choices"]).firstOrNull())["message"])["content"] as String
+        val message = map(map(list(answer["choices"]).firstOrNull())["message"])
+        var content = message["content"] as String
+        // DeepSeek names the field reasoning_content, Groq and OpenRouter reasoning.
+        var thinking = (message["reasoning_content"] as? String)?.ifBlank { null } ?: message["reasoning"] as? String
+        // Some models write it at the start of the answer instead.
+        thinkTag.find(content)?.let {
+            if (thinking.isNullOrBlank()) thinking = it.groupValues[1]
+            content = content.substring(it.range.last + 1)
+        }
+        thinking?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            thought.set(if (it.length <= MAX_THINKING) it else it.take(MAX_THINKING) + "…")
+        }
+        return content
     }
 
     private fun github(method: String, path: String, body: String?) = checked(
@@ -574,9 +604,11 @@ class Services(
 
     companion object {
         const val ACTION = "online_action"
+        private const val MAX_THINKING = 12_000
 
         private fun rx(p: String) = Regex(p, setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
+        private val thinkTag = rx("^\\s*<think>(.*?)</think>\\s*")
         private val askAsIs = rx("^(?:اسأل السحابة كما هو|اسال السحابة كما هو|ask (?:the )?cloud as is)\\s*[:\\s]\\s*(.+)$")
         private val link = rx("^(?:(?:اقرأ|اقرا|read)(?:\\s+(?:الرابط|link))?\\s+)?(https://\\S+)(?:\\s+(.+))?$")
         private val showLog = setOf("سجل الأفعال", "سجل الافعال", "action log")

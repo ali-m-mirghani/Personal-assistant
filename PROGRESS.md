@@ -130,3 +130,9 @@ Idea 53 added (data/AutoBackup.kt, BackupSchedule.kt). Not compiled.
 Idea 54 added (features/Places.kt, AndroidPlaces.kt, ui/PlaceRequests.kt). Not compiled.
 Idea 102 added, experimental (voice/BargeIn.kt, BargeGate.kt). Not compiled.
 Batch 16 ideas all written; needs CI build and phone tests.
+
+## 0.43.0 — Idea 152: thinking steps
+
+The cloud model's reasoning (`reasoning`, `reasoning_content` or a leading `<think>` block) is shown folded above the answer; not saved, spoken or sent back.
+net/Services.kt, ChatModels.kt, ChatViewModel.kt, ChatScreen.kt, OutboundTest.
+Cloud and resource tests passed with a local kotlinc; the Android UI files are not compiled and nothing was tried on a phone.

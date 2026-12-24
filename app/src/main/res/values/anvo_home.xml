@@ -10,6 +10,7 @@
     <string name="cd_new_chat">"New chat"</string>
     <string name="listening_title">"Listening"</string>
     <string name="listening_done">"Done"</string>
+    <string name="thinking_steps">"Thinking steps"</string>
     <string name="thinking_label">"Thinking…"</string>
     <string name="minds_title">"Minds"</string>
 </resources>

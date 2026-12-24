@@ -62,7 +62,8 @@ sealed interface MessageBody {
     /** Holds contacts' data: shown only, never saved, spoken or exported. */
     data class Personal(val text: String) : MessageBody
     /** Text fetched from the internet: shown with its links, never spoken and never sent to the model. */
-    data class Web(val text: String) : MessageBody
+    /** [thinking] is the cloud model's reasoning (idea 152): shown folded, under the same rules as [text]. */
+    data class Web(val text: String, val thinking: String = "") : MessageBody
     /** Words of an attached file (idea 16): shown as they are; never saved, spoken or given to the model. */
     data class FromFile(val text: String) : MessageBody
     data class FactSaved(val key: String, val value: String) : MessageBody
