@@ -1134,19 +1134,18 @@ private fun Chip(label: String, onClick: () -> Unit) {
 
 /** The contacts app opens with the details filled in; nothing is written by Anvo, so no permission is needed. */
 private fun openContact(context: android.content.Context, c: com.personal.assistant.files.CardScan.Contact): Boolean {
-    val insert = android.provider.ContactsContract.Intents.Insert
-    val intent = android.content.Intent(insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)
+    val intent = android.content.Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)
     fun put(key: String, value: String) {
         if (value.isNotBlank()) intent.putExtra(key, value.trim())
     }
-    put(insert.NAME, c.name)
-    put(insert.PHONE, c.phone)
-    put(insert.SECONDARY_PHONE, c.secondPhone)
-    put(insert.EMAIL, c.email)
-    put(insert.COMPANY, c.company)
-    put(insert.JOB_TITLE, c.title)
-    put(insert.POSTAL, c.address)
-    put(insert.NOTES, c.website)
+    put(android.provider.ContactsContract.Intents.Insert.NAME, c.name)
+    put(android.provider.ContactsContract.Intents.Insert.PHONE, c.phone)
+    put(android.provider.ContactsContract.Intents.Insert.SECONDARY_PHONE, c.secondPhone)
+    put(android.provider.ContactsContract.Intents.Insert.EMAIL, c.email)
+    put(android.provider.ContactsContract.Intents.Insert.COMPANY, c.company)
+    put(android.provider.ContactsContract.Intents.Insert.JOB_TITLE, c.title)
+    put(android.provider.ContactsContract.Intents.Insert.POSTAL, c.address)
+    put(android.provider.ContactsContract.Intents.Insert.NOTES, c.website)
     return try {
         context.startActivity(intent)
         true
