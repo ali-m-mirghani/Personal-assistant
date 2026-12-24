@@ -94,6 +94,7 @@ fun DiagnosticsScreen(models: LocalModels, onBack: () -> Unit) {
                         )
                     }
                     report.lastIssue?.let { Line(stringResource(R.string.diag_last_issue, it.name + if (report.lastError.isNotBlank()) ": " + report.lastError else "")) }
+                    if (report.lastIssue == null && report.lastError.isNotBlank()) Line(report.lastError)
                 }
             }
 

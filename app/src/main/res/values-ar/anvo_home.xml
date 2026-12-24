@@ -11,6 +11,7 @@
     <string name="listening_title">"أسمعك"</string>
     <string name="listening_done">"تمّ"</string>
     <string name="thinking_steps">"خطوات التفكير"</string>
+    <string name="thinking_reading">"أقرأ التعليمات: %1$d من %2$d (%3$d ث)"</string>
     <string name="thinking_label">"أفكر…"</string>
     <string name="minds_title">"العقول"</string>
 </resources>

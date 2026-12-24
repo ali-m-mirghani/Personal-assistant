@@ -857,4 +857,8 @@
     <string name="model_err_folder_missing">"The folder does not hold this model."</string>
     <string name="model_err_not_loadable">"The model did not load from the new place (or free memory is low), so nothing was moved."</string>
     <string name="model_err_folder_hash">"The file does not match the model. The original was not deleted."</string>
+    <string name="debug_log">"Live log"</string>
+    <string name="debug_share">"Share"</string>
+    <string name="debug_clear">"Clear"</string>
+    <string name="debug_note">"Temporary. It can hold words of your chat; look before you send it."</string>
 </resources>

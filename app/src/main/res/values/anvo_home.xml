@@ -11,6 +11,7 @@
     <string name="listening_title">"Listening"</string>
     <string name="listening_done">"Done"</string>
     <string name="thinking_steps">"Thinking steps"</string>
+    <string name="thinking_reading">"Reading the instructions: %1$d of %2$d (%3$d s)"</string>
     <string name="thinking_label">"Thinking…"</string>
     <string name="minds_title">"Minds"</string>
 </resources>

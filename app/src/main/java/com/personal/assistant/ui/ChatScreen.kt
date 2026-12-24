@@ -406,6 +406,7 @@ fun ChatScreen(
     var chatQuery by rememberSaveable { mutableStateOf("") }
     var allOpen by rememberSaveable { mutableStateOf(false) }
     var projectsOpen by rememberSaveable { mutableStateOf(false) }
+    var debugOpen by rememberSaveable { mutableStateOf(false) } // temporary: the log screen
     var editing by remember { mutableStateOf<Conversations.Summary?>(null) }
     var edited by remember { mutableStateOf<Pair<Long, String>?>(null) }
     // The latest chats and the limit warning; read off the main thread when they may have changed.
@@ -424,7 +425,7 @@ fun ChatScreen(
         else stringResource(R.string.chats_count_warning, count, limit)
     }
     // Replies that arrive while something covers the chat are announced by a notification.
-    val covered = allOpen || exportOpen
+    val covered = allOpen || exportOpen || debugOpen
     DisposableEffect(covered) {
         if (!covered) {
             ChatPresence.chatShown()
@@ -495,6 +496,7 @@ fun ChatScreen(
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = 8.sp)
             )
+            IconSlot(stringResource(R.string.debug_log), { debugOpen = true }) { Text("🐞") }
             IconSlot(
                 stringResource(if (vm.privateChat) R.string.cd_private_off else R.string.cd_private_on),
                 { speechOutput.stop(); vm.togglePrivate() }
@@ -968,6 +970,8 @@ fun ChatScreen(
             onClose = { projectsOpen = false }
         )
     }
+
+    if (debugOpen) DebugLogScreen(onClose = { debugOpen = false })
 
     // Drawn last, over the chat; a private chat is never exported.
     if (exportOpen && !vm.privateChat) {

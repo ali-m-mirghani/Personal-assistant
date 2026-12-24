@@ -857,4 +857,8 @@
     <string name="model_err_folder_missing">"المجلد لا يحوي هذا النموذج."</string>
     <string name="model_err_not_loadable">"لم يعمل النموذج من المكان الجديد (أو الذاكرة الحرة قليلة)، فلم يُنقل شيء."</string>
     <string name="model_err_folder_hash">"الملف لا يطابق النموذج. لم يُحذف الأصل."</string>
+    <string name="debug_log">"السجل المباشر"</string>
+    <string name="debug_share">"مشاركة"</string>
+    <string name="debug_clear">"مسح"</string>
+    <string name="debug_note">"مؤقت. قد يحوي كلمات من محادثتك، فراجعه قبل إرساله."</string>
 </resources>

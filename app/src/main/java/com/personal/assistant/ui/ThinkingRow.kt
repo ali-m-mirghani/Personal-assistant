@@ -13,12 +13,18 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
+import com.personal.assistant.local.ReadingProgress
+import androidx.compose.runtime.collectAsState
 
 /** The mark flipping its arms while a reply is being prepared. */
 @Composable
 fun ThinkingRow() {
+    val reading by ReadingProgress.state.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AnvoMark(96.dp, state = MarkState.THINKING)
-        Text(stringResource(R.string.thinking_label), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val at = reading
+        Text(
+            if (at == null) stringResource(R.string.thinking_label)
+            else stringResource(R.string.thinking_reading, at.done, at.total, at.seconds), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

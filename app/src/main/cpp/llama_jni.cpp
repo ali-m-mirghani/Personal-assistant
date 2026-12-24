@@ -42,7 +42,7 @@ struct Engine {
     int                n_batch = 0;
     std::atomic<bool>  cancel{false};
     // statistics of the last generate() call
-    double prompt_tokens = 0, prompt_ms = 0, gen_tokens = 0, gen_ms = 0, load_ms = 0, stop = 0;
+    double prompt_total = 0, prompt_tokens = 0, prompt_ms = 0, gen_tokens = 0, gen_ms = 0, load_ms = 0, stop = 0;
 };
 
 using Clock = std::chrono::steady_clock;
@@ -82,7 +82,7 @@ size_t complete_utf8_prefix(const std::string& s) {
 }
 
 void log_cb(ggml_log_level level, const char* text, void*) {
-    int prio = level == GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR : level == GGML_LOG_LEVEL_WARN ? ANDROID_LOG_WARN : ANDROID_LOG_DEBUG;
+    int prio = level == GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR : level == GGML_LOG_LEVEL_WARN ? ANDROID_LOG_WARN : level == GGML_LOG_LEVEL_DEBUG ? ANDROID_LOG_DEBUG : 4 /* info */;
     (void)prio;
     ANVO_LOG(prio, "%s", text ? text : "");
 }
@@ -162,7 +162,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
     if (!e || !e->ctx) { throw_java(env, "java/lang/IllegalStateException", "model not loaded"); return nullptr; }
     try {
         e->cancel.store(false);
-        e->prompt_tokens = e->prompt_ms = e->gen_tokens = e->gen_ms = 0;
+        e->prompt_total = e->prompt_tokens = e->prompt_ms = e->gen_tokens = e->gen_ms = 0;
         e->stop = kStopEog;
 
         // --- prompt text from the model's own chat template
@@ -221,18 +221,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         llama_set_n_threads(e->ctx, n_threads > 0 ? n_threads : 1, n_threads > 0 ? n_threads : 1);
         llama_memory_clear(llama_get_memory(e->ctx), true);  // each command is independent (prefix cache is a later measurement)
 
-        // --- prompt evaluation in n_batch chunks
-        auto t_prompt = Clock::now();
-        for (int32_t i = 0; i < nt; i += e->n_batch) {
-            int32_t n = nt - i < e->n_batch ? nt - i : e->n_batch;
-            int32_t rc = llama_decode(e->ctx, llama_batch_get_one(toks.data() + i, n));
-            if (rc == 2 || e->cancel.load()) { e->stop = kStopCancel; e->prompt_tokens = i; e->prompt_ms = ms_since(t_prompt); return to_bytes(env, ""); }
-            if (rc != 0) throw std::runtime_error("decode failed during prompt evaluation (code " + std::to_string(rc) + ")");
-        }
-        e->prompt_tokens = nt;
-        e->prompt_ms = ms_since(t_prompt);
-
-        // --- generation
+        // The sink also hears about the reading of the prompt: an empty piece after each chunk.
         jmethodID on_piece = nullptr;
         if (sink) {
             jclass sc = env->GetObjectClass(sink);
@@ -240,6 +229,27 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
             env->DeleteLocalRef(sc);
             if (!on_piece) throw std::runtime_error("sink has no onPiece([B)Z");
         }
+
+        // --- prompt evaluation in small chunks, so a slow phone still shows that it is moving
+        auto t_prompt = Clock::now();
+        e->prompt_total = nt;
+        const int32_t chunk = e->n_batch < 32 ? e->n_batch : 32;
+        for (int32_t i = 0; i < nt; i += chunk) {
+            int32_t n = nt - i < chunk ? nt - i : chunk;
+            int32_t rc = llama_decode(e->ctx, llama_batch_get_one(toks.data() + i, n));
+            if (rc == 2 || e->cancel.load()) { e->stop = kStopCancel; e->prompt_tokens = i; e->prompt_ms = ms_since(t_prompt); return to_bytes(env, ""); }
+            if (rc != 0) throw std::runtime_error("decode failed during prompt evaluation (code " + std::to_string(rc) + ")");
+            e->prompt_tokens = i + n;
+            e->prompt_ms = ms_since(t_prompt);
+            if (on_piece) {
+                jbyteArray none = to_bytes(env, "");
+                jboolean go = env->CallBooleanMethod(sink, on_piece, none);
+                env->DeleteLocalRef(none);
+                if (env->ExceptionCheck() || !go) { e->stop = kStopSink; return to_bytes(env, ""); }
+            }
+        }
+
+        // --- generation
         std::string out, pending;
         auto t_gen = Clock::now();
         e->stop = kStopMaxTokens;
@@ -295,13 +305,13 @@ JNIEXPORT void JNICALL Java_com_personal_assistant_local_NativeBridge_nativeUnlo
     delete e;
 }
 
-// {promptTokens, promptMs, generatedTokens, generatedMs, loadMs, stopReason(0 eog,1 max,2 cancel,3 sink)}
+// {promptTokens, promptMs, generatedTokens, generatedMs, loadMs, stopReason(0 eog,1 max,2 cancel,3 sink), promptTotal}
 JNIEXPORT jdoubleArray JNICALL Java_com_personal_assistant_local_NativeBridge_nativeStats(JNIEnv* env, jobject, jlong handle) {
     auto* e = reinterpret_cast<Engine*>(handle);
-    jdouble v[6] = {0, 0, 0, 0, 0, 0};
-    if (e) { v[0] = e->prompt_tokens; v[1] = e->prompt_ms; v[2] = e->gen_tokens; v[3] = e->gen_ms; v[4] = e->load_ms; v[5] = e->stop; }
-    jdoubleArray a = env->NewDoubleArray(6);
-    if (a) env->SetDoubleArrayRegion(a, 0, 6, v);
+    jdouble v[7] = {0, 0, 0, 0, 0, 0, 0};
+    if (e) { v[0] = e->prompt_tokens; v[1] = e->prompt_ms; v[2] = e->gen_tokens; v[3] = e->gen_ms; v[4] = e->load_ms; v[5] = e->stop; v[6] = e->prompt_total; }
+    jdoubleArray a = env->NewDoubleArray(7);
+    if (a) env->SetDoubleArrayRegion(a, 0, 7, v);
     return a;
 }
 

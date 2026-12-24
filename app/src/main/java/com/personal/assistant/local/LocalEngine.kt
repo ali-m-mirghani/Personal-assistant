@@ -156,16 +156,32 @@ class LocalEngine(
     private fun generateBlocking(spec: ModelSpec, job: EngineJob, wanted: () -> Boolean): EngineOutcome {
         val tier = spec.tier
         try {
+            Trace.log(
+                "request: ${spec.name}, ${job.messages.size} messages, free ${probe.availMb()} MB, " +
+                    "file ${manager.fileFor(spec).path}"
+            )
             val llama = marker(spec).guard { ensureLoaded(spec) }
             val reduced = probe.reducedMode()
             val threads = MemoryPolicy.threads(tier, probe.cores(), reduced)
+            Trace.log("threads $threads of ${probe.cores()} cores, reduced=$reduced, max new ${job.maxTokens}")
             var pieces = 0
             var memoryAbort = false
             val written = java.io.ByteArrayOutputStream()
             val expired = java.util.concurrent.atomic.AtomicBoolean()
             val sink = TokenSink { piece ->
                 if (!wanted()) return@TokenSink false // stopped by the user
+                if (piece.isEmpty()) { // still reading the prompt
+                    llama.lastStats()?.let {
+                        Trace.log("read ${it.promptTokens}/${it.promptTotal} tokens, ${it.promptMs.toLong()} ms")
+                    }
+                    if (job.onPartial != null) llama.lastStats()?.let {
+                        ReadingProgress.state.value =
+                            ReadingProgress.At(it.promptTokens, it.promptTotal, (it.promptMs / 1000).toInt())
+                    }
+                    return@TokenSink true
+                }
                 written.write(piece)
+                Trace.log("wrote: " + String(piece, Charsets.UTF_8))
                 job.onPartial?.invoke(written.toString("UTF-8"))
                 pieces++
                 // A reply that only repeats itself is ended here, not at the length limit.
@@ -184,8 +200,10 @@ class LocalEngine(
             val watchdog = scope.launch {
                 delay(MemoryPolicy.GENERATION_LIMIT_SECONDS * 1_000L)
                 expired.set(true)
+                Trace.log("time limit of ${MemoryPolicy.GENERATION_LIMIT_SECONDS} s reached, cancelling")
                 llama.cancel()
             }
+            Trace.log("generate: starting, ${job.messages.sumOf { it.second.length }} characters")
             val result = try {
                 marker(spec).guard {
                     llama.generate(
@@ -195,6 +213,13 @@ class LocalEngine(
                 }
             } finally {
                 watchdog.cancel()
+                ReadingProgress.state.value = null
+            }
+            result.stats.let {
+                Trace.log(
+                    "generate: ended ${it.stop}, read ${it.promptTokens}/${it.promptTotal} in ${it.promptMs.toLong()} ms, " +
+                        "wrote ${it.generatedTokens} in ${it.generatedMs.toLong()} ms"
+                )
             }
             if (memoryAbort) {
                 unloadLocked()
@@ -205,7 +230,12 @@ class LocalEngine(
             // again at once, as for a bad answer, would only repeat the same work.
             if (result.stats.stop == StopReason.CANCELLED && wanted() && PartialReply.of(result.text).isNullOrBlank()) {
                 if (!expired.get()) return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
-                note(null, "no answer within ${MemoryPolicy.GENERATION_LIMIT_SECONDS} s")
+                val at = result.stats
+                note(
+                    null, "no answer within ${MemoryPolicy.GENERATION_LIMIT_SECONDS} s: read ${at.promptTokens} of " +
+                        "${at.promptTotal} prompt tokens in ${(at.promptMs / 1000).toInt()} s, wrote ${at.generatedTokens}, " +
+                        "$threads threads, ${spec.name}"
+                )
                 return EngineOutcome.Failed("timeout")
             }
             val s = result.stats
@@ -244,6 +274,7 @@ class LocalEngine(
         }
         val file = manager.fileFor(spec)
         if (!ModelFiles.isVerified(file, spec, manager.dir)) {
+            Trace.log("checking the file (SHA-256)")
             when (ModelFiles.verify(file, spec, manager.dir) { false }) {
                 FileCheck.OK -> Unit
                 FileCheck.MISSING -> throw Blocked(ModelIssue.NOT_DOWNLOADED, "model file is missing")
@@ -260,6 +291,7 @@ class LocalEngine(
         }
         val reduced = probe.reducedMode()
         val threads = MemoryPolicy.threads(spec.tier, probe.cores(), reduced)
+        Trace.log("loading the model, context ${spec.nCtx}, $threads threads")
         val t0 = System.nanoTime()
         val llama = try {
             NativeLlama.load(file.absolutePath, spec.nCtx, threads)
@@ -271,6 +303,7 @@ class LocalEngine(
             }
         }
         val loadMs = (System.nanoTime() - t0) / 1e6
+        Trace.log("loaded in ${loadMs.toLong()} ms. ${NativeLlama.systemInfo()}")
         loaded = Loaded(spec, llama)
         _report.value = _report.value.copy(
             tier = spec.tier, modelName = spec.name, loaded = true, loadMs = loadMs,
@@ -303,6 +336,7 @@ class LocalEngine(
     }
 
     private fun note(issue: ModelIssue?, error: String) {
+        Trace.log("engine: ${issue?.name ?: "-"} $error")
         _report.value = _report.value.copy(lastIssue = issue, lastError = error)
     }
 }

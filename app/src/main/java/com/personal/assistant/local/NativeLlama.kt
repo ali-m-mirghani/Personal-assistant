@@ -22,6 +22,7 @@ data class GenerationStats(
     val generatedMs: Double,
     val loadMs: Double,
     val stop: StopReason,
+    val promptTotal: Int = 0,
 ) {
     val tokensPerSecond: Double get() = if (generatedMs > 0) generatedTokens * 1000.0 / generatedMs else 0.0
 }
@@ -99,9 +100,9 @@ class NativeLlama private constructor(private var handle: Long, val contextSize:
     }
 
     private fun readStats(h: Long): GenerationStats {
-        val s = NativeBridge.nativeStats(h) ?: DoubleArray(6)
+        val s = NativeBridge.nativeStats(h) ?: DoubleArray(7)
         val stop = StopReason.entries.getOrElse(s[5].toInt()) { StopReason.END_OF_TEXT }
-        return GenerationStats(s[0].toInt(), s[1], s[2].toInt(), s[3], s[4], stop)
+        return GenerationStats(s[0].toInt(), s[1], s[2].toInt(), s[3], s[4], stop, s[6].toInt())
     }
 
     companion object {

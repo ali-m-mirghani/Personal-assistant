@@ -142,3 +142,13 @@ Cloud and resource tests passed with a local kotlinc; the Android UI files are n
 Optional, Android 11+, uses "all files access". The model is moved (SHA-256 and a test load before the original goes) and llama.cpp reads it there. Markers stay in the app.
 local/ModelFolder.kt, LocalModelManager, LocalModels, ModelFiles, ModelSection, ModelFolderTest.
 ModelFolder and file tests passed locally; the UI, LocalEngine and LocalModels are not compiled here; reading from the folder is untried on a phone.
+
+## 0.45.0 — the local model shows no word (not fixed yet)
+
+On the phone nothing appears until the 150 s limit. Added: reading progress under the mark, and on timeout the
+numbers in Diagnostics. llama_jni.cpp, NativeLlama, LocalEngine, ReadingProgress, ThinkingRow, DiagnosticsScreen.
+Not compiled here.
+
+Also in 0.45.0, a temporary live log (remove once the model answers):
+A bug icon in the top bar opens the app's own logcat. ui/DebugLogScreen.kt, local/Trace.kt, lines in LocalEngine.
+Not compiled here.
