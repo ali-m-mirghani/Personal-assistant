@@ -23,7 +23,7 @@ android {
         ndk {
             abiFilters += "arm64-v8a"
         }
-        val armArch = (project.findProperty("anvoArmArch") as String?) ?: "armv8.2-a+dotprod"
+        val armArch = (project.findProperty("anvoArmArch") as String?) ?: "armv8.2-a+dotprod+fp16"
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DANDROID_STL=c++_static", "-DANVO_ARM_ARCH=$armArch")
