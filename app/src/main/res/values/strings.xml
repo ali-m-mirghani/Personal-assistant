@@ -905,4 +905,15 @@
     <string name="close_mark">Close</string>
     <string name="chat_working">Working</string>
     <string name="chat_done">Done, not read yet</string>
+    <string name="memory_screen_title">What I know about you</string>
+    <string name="persona_screen_title">My copy</string>
+    <string name="memory_search">Search what I know</string>
+    <string name="memory_options">Memory options</string>
+    <string name="memory_no_match">Nothing matches.</string>
+    <string name="memory_all">All</string>
+    <string name="memory_filter_people">People</string>
+    <string name="memory_filter_tasks">Tasks</string>
+    <string name="memory_filter_notes">Notes</string>
+    <string name="memory_filter_money">Money</string>
+    <string name="memory_filter_learning">Learning</string>
 </resources>

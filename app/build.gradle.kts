@@ -13,8 +13,8 @@ android {
         applicationId = "com.personal.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 50
-        versionName = "0.50.0"
+        versionCode = 51
+        versionName = "0.51.0"
 
         // "owner/name" on GitHub Actions, for "check for update"; empty elsewhere.
         buildConfigField("String", "ANVO_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")

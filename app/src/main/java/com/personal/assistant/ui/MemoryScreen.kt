@@ -1,5 +1,14 @@
 package com.personal.assistant.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import com.personal.assistant.contacts.People
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Surface
@@ -43,6 +52,16 @@ import java.util.Date
 
 private class Item(val text: String, val delete: () -> Unit)
 
+/** The pills over the list: a label and the sections it keeps; none listed means all. */
+private val FILTERS: List<Pair<Int, Set<Int>>> = listOf(
+    R.string.memory_all to emptySet(),
+    R.string.memory_filter_people to setOf(R.string.memory_people, R.string.memory_choices),
+    R.string.memory_filter_tasks to setOf(R.string.memory_tasks, R.string.memory_routines),
+    R.string.memory_filter_notes to setOf(R.string.memory_notes, R.string.memory_facts, R.string.memory_shopping, R.string.memory_about),
+    R.string.memory_filter_money to setOf(R.string.memory_expenses, R.string.memory_budget, R.string.memory_debts),
+    R.string.memory_filter_learning to setOf(R.string.memory_phrases, R.string.memory_ratings, R.string.memory_missed)
+)
+
 /** Everything Anvo keeps about the user, with a delete button per entry. */
 @Composable
 fun MemoryScreen(onBack: () -> Unit) {
@@ -54,44 +73,72 @@ fun MemoryScreen(onBack: () -> Unit) {
     var clearing by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onBack)
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.memory_back)) }
-            Text(stringResource(R.string.memory_title), style = MaterialTheme.typography.titleMedium)
-        }
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            // [version] is read so a change redraws the switches.
-            key(version) {
-                Toggle(R.string.memory_pause, settings.memoryPaused) { settings.memoryPaused = it; version++ }
-                Toggle(R.string.memory_sensitive, settings.memorySensitive) { settings.memorySensitive = it; version++ }
-                Toggle(R.string.memory_chat_search, settings.chatSearch) { settings.chatSearch = it; version++ }
-                Toggle(R.string.memory_log_missed, settings.logMisunderstood) { settings.logMisunderstood = it; version++ }
-                Toggle(R.string.memory_ask_rating, settings.askRating) { settings.askRating = it; version++ }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(0) }
+    var options by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val shown = sections
+        .filter { (title, _) -> FILTERS[filter].second.let { it.isEmpty() || title in it } }
+        .map { (title, items) -> title to items.filter { query.isBlank() || it.text.contains(query.trim(), ignoreCase = true) } }
+        .filter { it.second.isNotEmpty() }
+
+    // Lazy: the money lists can hold thousands of lines, and only what is on screen is built.
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp)) {
+                ScreenHeader(stringResource(R.string.memory_screen_title), onBack)
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.memory_search)) }, modifier = Modifier.fillMaxWidth()
+                )
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FILTERS.forEachIndexed { index, (label, _) ->
+                        FilterPill(stringResource(label), filter == index) { filter = index }
+                    }
+                }
+                TextButton(onClick = { options = !options }) { Text(stringResource(R.string.memory_options)) }
+                if (options) Surface(shape = RoundedCornerShape(20.dp), color = colors.surfaceVariant) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        // [version] is read so a change redraws the switches.
+                        key(version) {
+                            Toggle(R.string.memory_pause, settings.memoryPaused) { settings.memoryPaused = it; version++ }
+                            Toggle(R.string.memory_sensitive, settings.memorySensitive) { settings.memorySensitive = it; version++ }
+                            Toggle(R.string.memory_chat_search, settings.chatSearch) { settings.chatSearch = it; version++ }
+                            Toggle(R.string.memory_log_missed, settings.logMisunderstood) { settings.logMisunderstood = it; version++ }
+                            Toggle(R.string.memory_ask_rating, settings.askRating) { settings.askRating = it; version++ }
+                        }
+                        TextButton(onClick = { clearing = LocalToolSchemas.CLEAR_SENSITIVE }) { Text(stringResource(R.string.memory_clear_sensitive)) }
+                        TextButton(onClick = { clearing = LocalToolSchemas.CLEAR_MEMORY }) { Text(stringResource(R.string.memory_clear_all)) }
+                    }
+                }
+                if (shown.isEmpty()) Text(
+                    stringResource(if (sections.all { it.second.isEmpty() }) R.string.memory_empty else R.string.memory_no_match),
+                    color = colors.onSurfaceVariant
+                )
             }
-            TextButton(onClick = { clearing = LocalToolSchemas.CLEAR_SENSITIVE }) { Text(stringResource(R.string.memory_clear_sensitive)) }
-            TextButton(onClick = { clearing = LocalToolSchemas.CLEAR_MEMORY }) { Text(stringResource(R.string.memory_clear_all)) }
-            if (sections.all { it.second.isEmpty() }) Text(stringResource(R.string.memory_empty))
-            sections.filter { it.second.isNotEmpty() }.forEach { (title, items) ->
+        }
+        shown.forEach { (title, entries) ->
+            item {
                 Text(
-                    stringResource(title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    stringResource(title), style = MaterialTheme.typography.titleSmall, color = colors.tertiary,
                     modifier = Modifier.padding(top = 16.dp)
                 )
-                items.forEach { item ->
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                    ) {
-                        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-                            TextButton(onClick = { deleting = item }) { Text(stringResource(R.string.memory_delete)) }
+            }
+            items(entries) { entry ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                ) {
+                    Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+                        IconSlot(stringResource(R.string.memory_delete), { deleting = entry }) {
+                            LineIcon(Glyph.CLOSE, colors.onSurfaceVariant, Modifier.size(18.dp))
                         }
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(24.dp)) }
     }
 
     clearing?.let { name ->

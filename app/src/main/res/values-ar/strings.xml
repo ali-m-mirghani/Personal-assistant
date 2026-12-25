@@ -905,4 +905,15 @@
     <string name="close_mark">إغلاق</string>
     <string name="chat_working">جارٍ العمل</string>
     <string name="chat_done">اكتمل ولم يُقرأ</string>
+    <string name="memory_screen_title">ما أعرفه عنك</string>
+    <string name="persona_screen_title">نسخة مني</string>
+    <string name="memory_search">ابحث فيما أعرفه</string>
+    <string name="memory_options">خيارات الذاكرة</string>
+    <string name="memory_no_match">لا يوجد ما يطابق.</string>
+    <string name="memory_all">الكل</string>
+    <string name="memory_filter_people">الأشخاص</string>
+    <string name="memory_filter_tasks">المهام</string>
+    <string name="memory_filter_notes">الملاحظات</string>
+    <string name="memory_filter_money">المال</string>
+    <string name="memory_filter_learning">التعلّم</string>
 </resources>

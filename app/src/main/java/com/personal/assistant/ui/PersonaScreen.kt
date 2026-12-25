@@ -1,5 +1,10 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -147,10 +152,7 @@ fun PersonaScreen(onBack: () -> Unit) {
         )
     } else {
         Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.memory_back)) }
-                Text(stringResource(R.string.section_persona), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
-            }
+            ScreenHeader(stringResource(R.string.persona_screen_title), onBack)
             Button(onClick = { picker.launch(arrayOf("text/plain")) }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.persona_import))
             }
@@ -160,13 +162,21 @@ fun PersonaScreen(onBack: () -> Unit) {
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 if (!working && people.isEmpty() && broken.isEmpty()) Text(stringResource(R.string.persona_empty))
                 people.forEach { p ->
-                    OutlinedButton(onClick = { status = ""; open = p.id }, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(if (p.relation.isBlank()) p.name else "${p.name} · ${p.relation}")
-                            Text(
-                                stringResource(R.string.persona_counts, p.messages.size, p.messages.count { it.mine }),
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                    Surface(
+                        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(20.dp))
+                            .clickable { status = ""; open = p.id }
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LineIcon(Glyph.PERSON, MaterialTheme.colorScheme.tertiary)
+                            Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                                Text(if (p.relation.isBlank()) p.name else "${p.name} · ${p.relation}")
+                                Text(
+                                    stringResource(R.string.persona_counts, p.messages.size, p.messages.count { it.mine }),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            LineIcon(Glyph.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(18.dp), directional = true)
                         }
                     }
                 }
@@ -288,10 +298,7 @@ private fun PersonDetail(person: Person, status: String, onBack: () -> Unit, onS
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.memory_back)) }
-                Text(person.name, style = MaterialTheme.typography.titleMedium)
-            }
+            ScreenHeader(person.name, onBack)
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
