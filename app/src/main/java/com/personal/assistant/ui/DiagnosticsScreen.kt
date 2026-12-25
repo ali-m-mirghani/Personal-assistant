@@ -24,6 +24,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.personal.assistant.local.Trace
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
@@ -102,6 +105,25 @@ fun DiagnosticsScreen(models: LocalModels, onBack: () -> Unit) {
                 onClick = { scope.launch { models.engine.unloadAndWait(); refresh++ } },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.diag_unload)) }
+
+            val clipboard = LocalClipboardManager.current
+            val log = remember(refresh, report) { Trace.read() }
+            OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.debug_refresh))
+            }
+            OutlinedButton(
+                onClick = { clipboard.setText(AnnotatedString(Trace.read().takeLast(60_000))) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.debug_copy)) }
+            OutlinedButton(onClick = { Trace.clear(); refresh++ }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.debug_clear))
+            }
+            SelectionContainer {
+                Text(
+                    log.lines().takeLast(80).joinToString("\n"),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)
+                )
+            }
 
             OutlinedTextField(
                 value = probeText,

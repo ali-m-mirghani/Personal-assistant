@@ -104,7 +104,14 @@ class LocalEngine(
         val fits = present.firstOrNull { MemoryGuard.canLoad(mem.availMb, mem.lowMemory, it.sizeBytes, it.nCtx).allowed }
             // the model that is already loaded costs no new memory
             ?: present.firstOrNull { loaded?.spec?.file == it.file }
-        return if (fits != null) Resolution.Ready(fits) else Resolution.Unavailable(ModelIssue.LOW_MEMORY)
+        if (fits != null) return Resolution.Ready(fits)
+        val smallest = present.last()
+        val d = MemoryGuard.canLoad(mem.availMb, mem.lowMemory, smallest.sizeBytes, smallest.nCtx)
+        note(
+            ModelIssue.LOW_MEMORY, "not loaded (${smallest.name}): free ${mem.availMb} MB, needs " +
+                "${mem.availMb - d.freeAfterMb + MemoryPolicy.MIN_FREE_AFTER_LOAD_MB} MB, system low memory=${mem.lowMemory}"
+        )
+        return Resolution.Unavailable(ModelIssue.LOW_MEMORY)
     }
 
     override fun maxNewTokens(): Int = MemoryPolicy.maxNewTokens(probe.reducedMode())
@@ -229,7 +236,13 @@ class LocalEngine(
             // Ended by the time limit or by the system asking for memory, with nothing to show: asking the model
             // again at once, as for a bad answer, would only repeat the same work.
             if (result.stats.stop == StopReason.CANCELLED && wanted() && PartialReply.of(result.text).isNullOrBlank()) {
-                if (!expired.get()) return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+                if (!expired.get()) {
+                    note(
+                        ModelIssue.LOW_MEMORY, "cancelled by the app or system before any text, free ${probe.availMb()} MB, " +
+                            "read ${result.stats.promptTokens}/${result.stats.promptTotal} tokens"
+                    )
+                    return EngineOutcome.Unavailable(ModelIssue.LOW_MEMORY)
+                }
                 val at = result.stats
                 note(
                     null, "no answer within ${MemoryPolicy.GENERATION_LIMIT_SECONDS} s: read ${at.promptTokens} of " +
@@ -336,6 +349,7 @@ class LocalEngine(
     }
 
     private fun note(issue: ModelIssue?, error: String) {
+        if (issue == ModelIssue.LOW_MEMORY) Trace.reason(error)
         Trace.log("engine: ${issue?.name ?: "-"} $error")
         _report.value = _report.value.copy(lastIssue = issue, lastError = error)
     }

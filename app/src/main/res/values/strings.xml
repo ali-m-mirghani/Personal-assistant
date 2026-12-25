@@ -895,4 +895,7 @@
     <string name="group_about">About</string>
     <string name="group_about_hint">Self check and updates</string>
     <string name="menu_services">Connected services</string>
+    <string name="debug_refresh">Refresh the log</string>
+    <string name="debug_copy">Copy the log</string>
+    <string name="debug_clear">Clear the log</string>
 </resources>

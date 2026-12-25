@@ -32,6 +32,11 @@ class LocalModels private constructor(context: Context, val settings: SettingsSt
     }
 
     val probe = MemoryProbe(app)
+
+    init {
+        Trace.start(app.filesDir)
+        probe.lastExit().let { if (it.isNotEmpty()) Trace.log("previous $it") }
+    }
     val manager = LocalModelManager(app)
     val engine = LocalEngine(settings, catalog, manager, probe)
     val backend = LocalBackend(engine, profile = { settings.profile() })
@@ -44,6 +49,7 @@ class LocalModels private constructor(context: Context, val settings: SettingsSt
 
     /** Frees the model's memory. Called when the app is trimmed or leaves the foreground. */
     fun onTrimMemory(level: Int) {
+        Trace.log("trim memory level $level, generating=${engine.generating}, free ${probe.availMb()} MB")
         // Leaving the app is not a shortage of memory: an answer being written is finished first.
         if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && engine.generating) return
         if (MemoryGuard.shouldUnloadOnTrim(level)) engine.unload()
