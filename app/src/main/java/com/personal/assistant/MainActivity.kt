@@ -136,6 +136,8 @@ open class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(app, R.string.backup_failed, android.widget.Toast.LENGTH_LONG).show()
             }
         }.start()
+        // Read the app names before the first message needs them (see InstalledApps).
+        Thread { InstalledApps(app).launchableApps() }.start()
         intentVersion = savedInstanceState?.getInt(KEY_INTENT) ?: 0
         setContent {
             AnvoTheme {

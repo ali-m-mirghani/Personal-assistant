@@ -7,6 +7,7 @@ import com.personal.assistant.files.FileMaker
 import com.personal.assistant.skills.Skills
 import com.personal.assistant.projects.Projects
 import com.personal.assistant.ai.SystemPrompts
+import com.personal.assistant.ai.SmallTalk
 import java.util.Locale
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
@@ -359,7 +360,9 @@ class ChatViewModel : ViewModel() {
         deps = d
         showSaved()
         refreshProject()
-        val rules = RuleRouter { text -> DefaultRuleRouter.match(text) ?: AppShortcut.match(text) { d.apps.launchableApps() } }
+        val rules = RuleRouter { text -> DefaultRuleRouter.match(text)
+            // A greeting is not an app name: it must not wait for the list of installed apps.
+            ?: if (SmallTalk.matches(text)) null else AppShortcut.match(text) { d.apps.launchableApps() } }
         agent = AgentClient(rules, d.backend)
         flow = WhatsAppFlow(d.settings, d.contacts, chosen = { if (recall()) d.people?.chosen(it) else null })
         deviceFlow = DeviceFlow(d.settings, d.contacts, d.apps, directCall = { d.settings.directCall }, chosen = { if (recall()) d.people?.chosen(it) else null })

@@ -96,19 +96,26 @@ class DeviceActions(context: Context) : ActionExecutor {
 class InstalledApps(context: Context) : InstalledAppsSource {
     private val app = context.applicationContext
 
-    private var cached: List<InstalledApp> = emptyList()
-    private var cachedAt = 0L
-
-    /** Kept for a minute, so opening the app that was just matched does not read every label again. */
-    @Synchronized
+    /**
+     * Reading every label takes seconds on a phone with many apps, so the list is shared by all instances.
+     * An old list is returned at once and read again in the background.
+     */
     override fun launchableApps(): List<InstalledApp> {
+        val list = cached
+        if (list.isEmpty()) return synchronized(lock) { cached.ifEmpty { read() } }
+        if (SystemClock.elapsedRealtime() - cachedAt >= 60_000L) Thread { synchronized(lock) { read() } }.start()
+        return list
+    }
+
+    private fun read(): List<InstalledApp> {
+        // Another thread may have read it while this one waited.
         if (cached.isNotEmpty() && SystemClock.elapsedRealtime() - cachedAt < 60_000L) return cached
         val pm = app.packageManager
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val infos = try {
             pm.queryIntentActivities(main, 0)
         } catch (e: RuntimeException) {
-            return emptyList()
+            return cached
         }
         cached = infos.mapNotNull { r ->
             val pkg = r.activityInfo?.packageName ?: return@mapNotNull null
@@ -116,5 +123,11 @@ class InstalledApps(context: Context) : InstalledAppsSource {
         }.distinctBy { it.packageName }
         cachedAt = SystemClock.elapsedRealtime()
         return cached
+    }
+
+    private companion object {
+        val lock = Any()
+        @Volatile var cached: List<InstalledApp> = emptyList()
+        @Volatile var cachedAt = 0L
     }
 }
