@@ -15,11 +15,11 @@ enum class Tier {
  * The values are first guesses to be measured on a real phone; the final ones go to HANDOFF.md.
  */
 object MemoryPolicy {
-    /** The model is loaded only if at least this much memory stays free afterwards (above the 600 MB lag threshold). */
-    const val MIN_FREE_AFTER_LOAD_MB = 700
+    /** The model is loaded only if at least this much memory stays free afterwards. Lowered from 700 at the user's request. */
+    const val MIN_FREE_AFTER_LOAD_MB = 450
 
     /** Below this during generation the generation is cancelled and the model is unloaded at once. */
-    const val CRITICAL_FREE_MB = 600
+    const val CRITICAL_FREE_MB = 350
 
     /** Estimated memory of the app and compute buffers on top of the model file and the KV cache. */
     const val OVERHEAD_MB = 100

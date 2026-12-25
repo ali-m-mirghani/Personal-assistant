@@ -61,10 +61,10 @@ class MemoryPolicyTest {
 
     @Test fun canLoadBoundaryIsExactlyMinFreeAfterLoad() {
         val need = 703L
-        assertTrue(MemoryGuard.canLoad(need + 700, false, smallModel, 2048).allowed)
-        assertFalse(MemoryGuard.canLoad(need + 699, false, smallModel, 2048).allowed)
-        assertEquals(LoadRefusal.NOT_ENOUGH_FREE, MemoryGuard.canLoad(need + 699, false, smallModel, 2048).refusal)
-        assertEquals(700L, MemoryGuard.canLoad(need + 700, false, smallModel, 2048).freeAfterMb)
+        assertTrue(MemoryGuard.canLoad(need + 450, false, smallModel, 2048).allowed)
+        assertFalse(MemoryGuard.canLoad(need + 449, false, smallModel, 2048).allowed)
+        assertEquals(LoadRefusal.NOT_ENOUGH_FREE, MemoryGuard.canLoad(need + 449, false, smallModel, 2048).refusal)
+        assertEquals(450L, MemoryGuard.canLoad(need + 450, false, smallModel, 2048).freeAfterMb)
     }
 
     @Test fun lowMemoryFlagRefusesEvenWithPlentyFree() {
@@ -79,8 +79,8 @@ class MemoryPolicyTest {
     }
 
     @Test fun abortAndTrimThresholds() {
-        assertTrue(MemoryGuard.shouldAbortGeneration(599))
-        assertFalse(MemoryGuard.shouldAbortGeneration(600))
+        assertTrue(MemoryGuard.shouldAbortGeneration(349))
+        assertFalse(MemoryGuard.shouldAbortGeneration(350))
         assertFalse(MemoryGuard.shouldUnloadOnTrim(5))
         assertTrue(MemoryGuard.shouldUnloadOnTrim(10)) // TRIM_MEMORY_RUNNING_LOW
         assertTrue(MemoryGuard.shouldUnloadOnTrim(20)) // TRIM_MEMORY_UI_HIDDEN: the app left the foreground
