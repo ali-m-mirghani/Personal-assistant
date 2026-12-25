@@ -233,7 +233,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         // --- prompt evaluation in small chunks, so a slow phone still shows that it is moving
         auto t_prompt = Clock::now();
         e->prompt_total = nt;
-        const int32_t chunk = e->n_batch < 32 ? e->n_batch : 32;
+        const int32_t chunk = e->n_batch < 256 ? e->n_batch : 256;
         for (int32_t i = 0; i < nt; i += chunk) {
             int32_t n = nt - i < chunk ? nt - i : chunk;
             int32_t rc = llama_decode(e->ctx, llama_batch_get_one(toks.data() + i, n));
