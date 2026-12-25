@@ -1,5 +1,8 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.R
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -83,12 +86,19 @@ private fun readableOn(color: Color) = if (color.luminance() > 0.4f) Color(0xFF1
 fun family(font: Int): FontFamily = when (font) {
     1 -> FontFamily.Serif
     2 -> FontFamily.Monospace
-    else -> FontFamily.Default
+    else -> Plex
 }
+
+/** IBM Plex Sans Arabic, the identity's typeface (OFL, see assets/licenses). */
+private val Plex = FontFamily(
+    Font(R.font.plex_regular, FontWeight.Normal),
+    Font(R.font.plex_medium, FontWeight.Medium),
+    Font(R.font.plex_semibold, FontWeight.SemiBold),
+    Font(R.font.plex_semibold, FontWeight.Bold)
+)
 
 private fun typography(font: Int): Typography {
     val t = Typography()
-    if (font == 0) return t
     val f = family(font)
     return t.copy(
         headlineLarge = t.headlineLarge.copy(fontFamily = f), headlineMedium = t.headlineMedium.copy(fontFamily = f),

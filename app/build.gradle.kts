@@ -13,8 +13,8 @@ android {
         applicationId = "com.personal.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 45
-        versionName = "0.45.0"
+        versionCode = 46
+        versionName = "0.46.0"
 
         // "owner/name" on GitHub Actions, for "check for update"; empty elsewhere.
         buildConfigField("String", "ANVO_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
@@ -53,7 +53,13 @@ android {
     }
 
     buildTypes {
+        // CI ships this build to phones. Debuggable apps run Compose far slower, so it is not debuggable.
+        debug {
+            isDebuggable = false
+            buildConfigField("boolean", "DEBUG_KEY", "true")
+        }
         release {
+            buildConfigField("boolean", "DEBUG_KEY", "false")
             isMinifyEnabled = false
             // Without the key the release APK stays unsigned.
             signingConfig = signingConfigs.findByName("release")

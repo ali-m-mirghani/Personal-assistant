@@ -42,6 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -135,65 +138,111 @@ fun Attachments(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Tile("📷", R.string.attach_camera, Modifier.weight(1f)) {
+                    Tile(Glyph.CAMERA, R.string.attach_camera, Modifier.weight(1f)) {
                         onClose()
                         val file = File(File(context.cacheDir, "camera").apply { mkdirs() }, "photo_${System.currentTimeMillis()}.jpg")
                         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
                         photo = uri.toString()
                         camera.launch(uri)
                     }
-                    Tile("🖼️", R.string.attach_photos, Modifier.weight(1f)) { onClose(); photos.launch("image/*") }
-                    Tile("📎", R.string.attach_file, Modifier.weight(1f)) { onClose(); files.launch(arrayOf("*/*")) }
+                    Tile(Glyph.IMAGE, R.string.attach_photos, Modifier.weight(1f)) { onClose(); photos.launch("image/*") }
+                    Tile(Glyph.FILE, R.string.attach_file, Modifier.weight(1f)) { onClose(); files.launch(arrayOf("*/*")) }
                 }
 
-                Heading(R.string.menu_online)
-                OnlineRows(
+                Heading(R.string.menu_offline)
+                SheetGrid(
+                    listOf(
+                        SheetItem(Glyph.CHECK, R.string.command_tasks) { onClose(); onCommand(tasks) },
+                        SheetItem(Glyph.NOTE, R.string.command_notes) { onClose(); onCommand(notes) },
+                        SheetItem(Glyph.CART, R.string.command_shopping) { onClose(); onCommand(shopping) },
+                        SheetItem(Glyph.SUN, R.string.command_morning) { onClose(); onCommand(morning) }
+                    ),
+                    MaterialTheme.colorScheme.tertiary
+                )
+
+                OnlineGrids(
                     onSend = { onClose(); onCommand(it) },
                     onFill = { onClose(); onFill(it) }
                 )
-
-                Heading(R.string.menu_offline)
-                SheetRow("✅", R.string.command_tasks) { onClose(); onCommand(tasks) }
-                SheetRow("📝", R.string.command_notes) { onClose(); onCommand(notes) }
-                SheetRow("🛒", R.string.command_shopping) { onClose(); onCommand(shopping) }
-                SheetRow("☀️", R.string.command_morning) { onClose(); onCommand(morning) }
             }
         }
     }
 }
 
-/** What works over the internet. A row with a missing detail only fills the input box. */
+private class SheetItem(val glyph: Glyph, val label: Int, val onClick: () -> Unit)
+
+/** Blue means the request leaves the phone. */
+private val OnlineBlue = Color(0xFF5AA9E6)
+
+/** What works over the internet. An item with a missing detail only fills the input box. */
 @Composable
-private fun OnlineRows(onSend: (String) -> Unit, onFill: (String) -> Unit) {
+private fun OnlineGrids(onSend: (String) -> Unit, onFill: (String) -> Unit) {
     @Composable
-    fun send(emoji: String, label: Int, command: Int) {
+    fun send(glyph: Glyph, label: Int, command: Int): SheetItem {
         val text = stringResource(command)
-        SheetRow(emoji, label) { onSend(text) }
+        return SheetItem(glyph, label) { onSend(text) }
     }
 
     @Composable
-    fun fill(emoji: String, label: Int, start: Int) {
+    fun fill(glyph: Glyph, label: Int, start: Int): SheetItem {
         val text = stringResource(start)
-        SheetRow(emoji, label) { onFill(text) }
+        return SheetItem(glyph, label) { onFill(text) }
     }
 
-    send("🌤️", R.string.menu_weather, R.string.cmd_weather)
-    send("📰", R.string.menu_news, R.string.cmd_news)
-    fill("💱", R.string.menu_money, R.string.cmd_money)
-    fill("📚", R.string.menu_wiki, R.string.cmd_wiki)
-    fill("☁️", R.string.menu_cloud, R.string.cmd_cloud)
-    fill("🌐", R.string.menu_translate, R.string.cmd_translate)
-    fill("📄", R.string.menu_summarize, R.string.cmd_summarize)
-    fill("📍", R.string.menu_nearby, R.string.cmd_nearby)
-    fill("🔔", R.string.menu_watch, R.string.cmd_watch)
-    send("✉️", R.string.menu_mail, R.string.cmd_mail)
-    send("📅", R.string.menu_calendar, R.string.cmd_calendar)
-    fill("🗂️", R.string.menu_drive, R.string.cmd_drive)
-    send("🐙", R.string.menu_github, R.string.cmd_github)
-    fill("🗒️", R.string.menu_notion, R.string.cmd_notion)
-    fill("✈️", R.string.menu_telegram, R.string.cmd_telegram)
-    fill("🏠", R.string.menu_home, R.string.cmd_home)
-    send("🧩", R.string.menu_mcp, R.string.cmd_mcp)
+    Heading(R.string.menu_online)
+    SheetGrid(
+        listOf(
+            send(Glyph.WEATHER, R.string.menu_weather, R.string.cmd_weather),
+            send(Glyph.NEWS, R.string.menu_news, R.string.cmd_news),
+            fill(Glyph.MONEY, R.string.menu_money, R.string.cmd_money),
+            fill(Glyph.BOOK, R.string.menu_wiki, R.string.cmd_wiki),
+            fill(Glyph.CLOUD, R.string.menu_cloud, R.string.cmd_cloud),
+            fill(Glyph.TRANSLATE, R.string.menu_translate, R.string.cmd_translate),
+            fill(Glyph.SUMMARY, R.string.menu_summarize, R.string.cmd_summarize),
+            fill(Glyph.PIN, R.string.menu_nearby, R.string.cmd_nearby),
+            fill(Glyph.BELL, R.string.menu_watch, R.string.cmd_watch)
+        ),
+        OnlineBlue
+    )
+    Heading(R.string.menu_services)
+    SheetGrid(
+        listOf(
+            send(Glyph.MAIL, R.string.menu_mail, R.string.cmd_mail),
+            send(Glyph.CALENDAR, R.string.menu_calendar, R.string.cmd_calendar),
+            fill(Glyph.FOLDER, R.string.menu_drive, R.string.cmd_drive),
+            send(Glyph.CODE, R.string.menu_github, R.string.cmd_github),
+            fill(Glyph.PAGE, R.string.menu_notion, R.string.cmd_notion),
+            fill(Glyph.PLANE, R.string.menu_telegram, R.string.cmd_telegram),
+            fill(Glyph.HOME, R.string.menu_home, R.string.cmd_home),
+            send(Glyph.PLUG, R.string.menu_mcp, R.string.cmd_mcp)
+        ),
+        OnlineBlue
+    )
+}
+
+/** Four to a row, so everything is seen with little scrolling. */
+@Composable
+private fun SheetGrid(items: List<SheetItem>, tint: Color) {
+    items.chunked(4).forEach { row ->
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            row.forEach { item ->
+                Column(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = item.onClick)
+                        .padding(vertical = 8.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        LineIcon(item.glyph, tint, Modifier.padding(12.dp).size(22.dp))
+                    }
+                    Text(
+                        stringResource(item.label), style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
 }
 
 @Composable
@@ -207,28 +256,16 @@ private fun Heading(label: Int) {
 }
 
 @Composable
-private fun Tile(emoji: String, label: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun Tile(glyph: Glyph, label: Int, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(emoji, style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+            LineIcon(glyph, MaterialTheme.colorScheme.onSurface, Modifier.size(26.dp))
+            Text(stringResource(label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
         }
-    }
-}
-
-@Composable
-private fun SheetRow(emoji: String, label: Int, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(emoji, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.width(16.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

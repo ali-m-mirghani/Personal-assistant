@@ -13,6 +13,9 @@ endif()
 # -O3 even for the debug build type: unoptimised inference is unusably slow and would also mislead measurements.
 set(CMAKE_C_FLAGS_DEBUG   "-O3 -DNDEBUG" CACHE STRING "" FORCE)
 set(CMAKE_CXX_FLAGS_DEBUG "-O3 -DNDEBUG" CACHE STRING "" FORCE)
+# A non-debuggable build is configured as RelWithDebInfo, which would otherwise drop to -O2.
+set(CMAKE_C_FLAGS_RELWITHDEBINFO   "-O3 -DNDEBUG" CACHE STRING "" FORCE)
+set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -DNDEBUG" CACHE STRING "" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # CPU instruction set baseline. dotprod (Armv8.2) is present on almost all phones since 2018 but NOT on

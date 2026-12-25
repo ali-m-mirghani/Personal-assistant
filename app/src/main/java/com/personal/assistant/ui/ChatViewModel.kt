@@ -577,8 +577,10 @@ class ChatViewModel : ViewModel() {
         val words = when (request) {
             is OnlineRequest.Search -> request.query
             is OnlineRequest.Wiki -> request.query
+            is OnlineRequest.Papers -> request.query
+            is OnlineRequest.Memes -> request.query
             is OnlineRequest.Weather -> request.city
-            is OnlineRequest.Money, is OnlineRequest.News -> ""
+            is OnlineRequest.Money, is OnlineRequest.News, is OnlineRequest.Locked -> ""
         }
         val services = deps?.services
         val screened = if (words.isEmpty()) null else services?.screen(words, request.arabic) { online.run(request) }

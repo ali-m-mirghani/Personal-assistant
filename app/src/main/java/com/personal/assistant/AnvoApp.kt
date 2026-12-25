@@ -9,6 +9,8 @@ import java.time.LocalDateTime
 class AnvoApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        val settings by lazy { com.personal.assistant.data.SettingsStore(this) }
+        com.personal.assistant.features.Extras.read = { settings.extra(it) }
         val log = CrashLog(filesDir)
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         val device = "Android ${Build.VERSION.RELEASE} | ${Build.MANUFACTURER} ${Build.MODEL}"

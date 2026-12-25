@@ -26,6 +26,8 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.widget.OverScroller
+import com.personal.assistant.R
+import androidx.core.content.res.ResourcesCompat
 
 /** The imported font for the script of [text], or null. */
 @Composable
@@ -61,7 +63,7 @@ fun NativeSelectableText(
             v.typeface = imported ?: when (family) {
                 FontFamily.Serif -> Typeface.SERIF
                 FontFamily.Monospace -> Typeface.MONOSPACE
-                else -> Typeface.SANS_SERIF
+                else -> ResourcesCompat.getFont(v.context, R.font.plex_regular)
             }
             v.setLineSpacing(0f, lineScale)
         }
@@ -92,7 +94,7 @@ fun NativeInput(value: String, onChange: (String) -> Unit, hint: String, modifie
                 v.setSelection(v.text.length)
             }
             v.hint = hint
-            v.typeface = imported ?: Typeface.DEFAULT
+            v.typeface = imported ?: ResourcesCompat.getFont(v.context, R.font.plex_regular)
             v.setTextColor(color)
             v.setHintTextColor(hintColor)
             v.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)

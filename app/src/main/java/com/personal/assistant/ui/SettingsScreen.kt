@@ -1,7 +1,11 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.features.Extra
 import com.personal.assistant.features.Usage
 import kotlin.math.roundToInt
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Slider
 import com.personal.assistant.net.AndroidKeys
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +74,7 @@ fun SettingsScreen(
     var job by remember { mutableStateOf(settings.job) }
     var instructions by remember { mutableStateOf(settings.replyInstructions) }
     var style by remember { mutableStateOf(WritingStyle.of(settings.writingStyle)) }
+    var extras by remember { mutableStateOf(Extra.entries.filter { settings.extra(it) }.toSet()) }
     var voiceConfirm by remember { mutableStateOf(settings.voiceConfirm) }
     var voiceWhenLocked by remember { mutableStateOf(settings.voiceWhenLocked) }
     var holdToTalk by remember { mutableStateOf(settings.holdToTalk) }
@@ -96,6 +101,8 @@ fun SettingsScreen(
     // Which destructive question is open: "", "off" (stop saving) or "clear".
     var ask by remember { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
+    // The open group of settings; empty is the list of groups.
+    var group by rememberSaveable { mutableStateOf("") }
     var savedCount by remember { mutableStateOf(log.totalCount()) }
     var activeCount by remember { mutableStateOf(log.activeCount()) }
     var chatLimit by remember { mutableStateOf(log.limit) }
@@ -109,7 +116,11 @@ fun SettingsScreen(
         val both = listOf("ar", "en").map { LocaleContext.forLanguage(context, it) }
         SECTION_TITLES.mapValues { (_, ids) -> both.flatMap { c -> ids.map { c.getString(it) } } }
     }
-    fun shown(section: String) = SettingsSearch.matches(query, titles.getValue(section))
+    val open = SETTINGS_GROUPS.firstOrNull { it.id == group }
+    // Searching looks everywhere; otherwise only the open group's sections are drawn.
+    fun shown(section: String) =
+        if (query.isBlank()) open != null && section in open.sections
+        else SettingsSearch.matches(query, titles.getValue(section))
 
     fun setSaving(on: Boolean) {
         saveHistory = on
@@ -184,20 +195,27 @@ fun SettingsScreen(
         return
     }
 
+    val back = {
+        if (group.isEmpty() && query.isBlank()) onBack() else { group = ""; query = "" }
+    }
+    BackHandler(enabled = group.isNotEmpty() || query.isNotBlank()) { group = ""; query = "" }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconSlot(stringResource(R.string.back), onBack) { BackIcon(colors.onBackground) }
+            IconSlot(stringResource(R.string.back), back) { BackIcon(colors.onBackground) }
             Text(
-                text = stringResource(R.string.settings),
+                text = stringResource(if (query.isBlank()) open?.title ?: R.string.settings else R.string.settings),
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif)
             )
         }
 
+        // Each group keeps its own scroll position, so a page always starts where it was left.
+        val scroll = key(group) { rememberScrollState() }
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (!settings.encrypted || keysUnencrypted) {
@@ -213,14 +231,15 @@ fun SettingsScreen(
                     )
                 }
             }
-            OutlinedTextField(
+            if (group.isEmpty()) OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 label = { Text(stringResource(R.string.settings_search)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (titles.keys.none { shown(it) }) Text(stringResource(R.string.settings_search_none))
+            if (query.isNotBlank() && titles.keys.none { shown(it) }) Text(stringResource(R.string.settings_search_none))
+            if (query.isBlank() && group.isEmpty()) GroupList { group = it }
             if (shown("appearance")) Section(R.string.section_appearance) { AppearanceSection() }
             if (shown("profile")) Section(R.string.section_profile) {
             OutlinedTextField(
@@ -265,7 +284,7 @@ fun SettingsScreen(
 
             if (shown("reply")) Section(R.string.section_reply_style) {
             Text(stringResource(R.string.reply_style_hint), style = MaterialTheme.typography.bodySmall)
-            WritingStyle.entries.forEach { option ->
+            WritingStyle.entries.filter { it.extra == null || it.extra in extras }.forEach { option ->
                 OptionRow(style == option, styleLabel(option)) { style = option; settings.writingStyle = option.id }
             }
             OutlinedTextField(
@@ -346,6 +365,16 @@ fun SettingsScreen(
 
             if (shown("skills")) Section(R.string.section_skills) { SkillsSettings() }
 
+            if (shown("extras")) Section(R.string.section_extras) {
+                Extra.entries.forEach { extra ->
+                    SwitchRow(extraLabel(extra), extra in extras) { on ->
+                        settings.setExtra(extra, on)
+                        extras = if (on) extras + extra else extras - extra
+                        style = WritingStyle.of(settings.writingStyle)
+                    }
+                }
+            }
+
             if (shown("history")) Section(R.string.section_history) {
             SwitchRow(R.string.setting_save_history, saveHistory) { on ->
                 savedCount = log.totalCount()
@@ -395,6 +424,44 @@ fun SettingsScreen(
     }
 }
 
+private class SettingsGroup(val id: String, val glyph: Glyph, val title: Int, val hint: Int, val sections: List<String>)
+
+/** The first page of the settings. Every section belongs to exactly one group. */
+private val SETTINGS_GROUPS = listOf(
+    SettingsGroup("account", Glyph.PERSON, R.string.group_account, R.string.group_account_hint, listOf("profile")),
+    SettingsGroup("features", Glyph.REPLY, R.string.group_features, R.string.group_features_hint, listOf("extras", "reply", "skills")),
+    SettingsGroup("minds", Glyph.CHIP, R.string.group_minds, R.string.group_minds_hint, listOf("model")),
+    SettingsGroup("voice", Glyph.WAVE, R.string.group_voice, R.string.group_voice_hint, listOf("voice")),
+    SettingsGroup("memory", Glyph.CUBE, R.string.group_memory, R.string.group_memory_hint, listOf("persona", "history")),
+    SettingsGroup("online", Glyph.GLOBE, R.string.group_online, R.string.group_online_hint, listOf("online", "files")),
+    SettingsGroup("alerts", Glyph.BELL, R.string.group_alerts, R.string.group_alerts_hint, listOf("notifications", "occasions")),
+    SettingsGroup("security", Glyph.SHIELD, R.string.group_security, R.string.group_security_hint, listOf("privacy", "permissions")),
+    SettingsGroup("look", Glyph.PALETTE, R.string.group_look, R.string.group_look_hint, listOf("appearance", "general", "comfort")),
+    SettingsGroup("about", Glyph.INFO, R.string.group_about, R.string.group_about_hint, listOf("check", "about"))
+)
+
+@Composable
+private fun GroupList(onOpen: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            SETTINGS_GROUPS.forEach { group ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpen(group.id) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LineIcon(group.glyph, colors.tertiary)
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                        Text(stringResource(group.title), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(group.hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    LineIcon(Glyph.CHEVRON, colors.onSurfaceVariant, Modifier.size(18.dp), directional = true)
+                }
+            }
+        }
+    }
+}
+
 /** What the search box looks through: each section's title and the titles of its settings. */
 private val SECTION_TITLES: Map<String, List<Int>> = mapOf(
     "appearance" to listOf(
@@ -409,6 +476,7 @@ private val SECTION_TITLES: Map<String, List<Int>> = mapOf(
     ),
     "reply" to listOf(R.string.section_reply_style, R.string.setting_instructions),
     "skills" to listOf(R.string.section_skills),
+    "extras" to listOf(R.string.section_extras) + Extra.entries.map(::extraLabel),
     "general" to listOf(R.string.section_general, R.string.setting_assistant, R.string.setting_language),
     "voice" to listOf(
         R.string.section_voice, R.string.setting_speak, R.string.setting_direct_call, R.string.setting_hold_to_talk, R.string.setting_continuous_voice, R.string.setting_barge_in,
@@ -447,12 +515,27 @@ private val SECTION_TITLES: Map<String, List<Int>> = mapOf(
     "about" to listOf(R.string.about_title)
 )
 
+private fun extraLabel(extra: Extra): Int = when (extra) {
+    Extra.PAPERS -> R.string.extra_papers
+    Extra.MEMES -> R.string.extra_memes
+    Extra.STUDY -> R.string.extra_study
+    Extra.EXPERTS -> R.string.extra_experts
+    Extra.ANALYSIS -> R.string.extra_analysis
+    Extra.NOVELS -> R.string.extra_novels
+    Extra.TONGUE -> R.string.extra_tongue
+    Extra.KEYLOCK -> R.string.extra_keylock
+    Extra.COMPANION -> R.string.extra_companion
+    Extra.STUBBORN -> R.string.extra_stubborn
+}
+
 private fun styleLabel(style: WritingStyle): Int = when (style) {
     WritingStyle.DEFAULT -> R.string.style_default
     WritingStyle.BRIEF -> R.string.style_brief
     WritingStyle.FRIENDLY -> R.string.style_friendly
     WritingStyle.FORMAL -> R.string.style_formal
     WritingStyle.SIMPLE -> R.string.style_simple
+    WritingStyle.COMPANION -> R.string.style_companion
+    WritingStyle.STUBBORN -> R.string.style_stubborn
 }
 
 @Composable

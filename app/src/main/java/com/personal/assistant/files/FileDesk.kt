@@ -1,5 +1,7 @@
 package com.personal.assistant.files
 
+import com.personal.assistant.features.Extra
+import com.personal.assistant.features.Extras
 import com.personal.assistant.lang.TextNormalizer
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -31,6 +33,17 @@ object FileDesk {
     private val rowCount = phrases("عدد الصفوف", "كم صف", "row count", "how many rows")
     private val cloudSummary = phrases("لخص الملف بالسحابة", "summarize the file with the cloud")
     private val cloudAsk = rx("^(?:اسأل السحابة عن الملف|ask the cloud about the file)\\s*:\\s*(.+)$")
+    /** Study mode: what to ask the cloud model, keyed by the phrase. Group 2, when there, narrows it to a topic. */
+    private val study = listOf(
+        rx("^(?:[اإ]ختبرني\\s+(?:من|في)\\s+الملف|(quiz) me on the file)(?:\\s+(?:عن|about)\\s+(.+))?$") to
+            "Write 5 multiple-choice study questions, then an answer key with a one-line reason for each.",
+        rx("^(?:بطاقات\\s+(?:من\\s+)?الملف|(flashcards) from the file)(?:\\s+(?:عن|about)\\s+(.+))?$") to
+            "Write up to 10 flashcards, each as a question line followed by its answer line.",
+        rx("^(?:[أا]سئلة\\s+المناقشة\\s+من\\s+الملف|(defense) questions from the file)(?:\\s+(?:عن|about)\\s+(.+))?$") to
+            "Act as a graduation project examiner: write 8 likely defense questions, each with a short model answer.",
+        rx("^(?:ذاكر\\s+لي\\s+الملف|(help) me study the file)(?:\\s+(?:عن|about)\\s+(.+))?$") to
+            "Explain the material simply for a student, list the key points, then ask 3 questions to check understanding."
+    )
     private val ask = rx("^(?:اسأل الملف|ask the file)\\s*:\\s*(.+)$")
     private val search = rx("^(?:ابحث في الملف عن|search the file for|search file for)\\s+(.+)$")
     private val sum = rx("^(?:مجموع عمود|مجموع العمود|sum of column|sum column)\\s+(.+)$")
@@ -40,8 +53,28 @@ object FileDesk {
     private val sort = rx("^(?:رتب الملف حسب|sort the file by|sort file by)\\s+(.+?)(\\s+تنازلي(?:ا|اً)?|\\s+descending)?$")
     private val filter = rx("^(?:صفوف|rows where)\\s+(.+?)\\s*=\\s*(.+)$")
 
+    private val lockShape = Regex("^(?:(شف[ّ]?ر|lock)|(فك|unlock))\\s+(?:بهذا الملف|with this file)\\s*[:：]\\s*(.+)$",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    /** Read from the text as typed, so line breaks survive the lock. */
+    private fun keyLock(document: Document, text: String): Reply? {
+        val m = lockShape.matchEntire(text.trim()) ?: return null
+        val ar = text.any { it in '\u0600'..'\u06FF' }
+        fun say(a: String, e: String) = Reply.Say(if (ar) a else e)
+        if (!Extras.on(Extra.KEYLOCK)) return Reply.Say(Extras.locked(ar))
+        val key = document.lines.joinToString("\n")
+        if (key.length < KeyLock.MIN_KEY_CHARS) {
+            return say("ملف المفتاح قصير. اختر ملفاً نصه 64 حرفاً على الأقل.", "The key file needs at least 64 characters of text.")
+        }
+        val body = m.groupValues[3]
+        if (m.groupValues[1].isNotEmpty()) return Reply.Say(KeyLock.lock(key, body))
+        return KeyLock.open(key, body)?.let { Reply.Say(it) }
+            ?: say("لم ينفتح: الملف ليس المفتاح أو النص تالف.", "Could not open: wrong key file or damaged text.")
+    }
+
     /** Null when [text] is not about the file. */
     fun plan(document: Document, text: String): Reply? {
+        keyLock(document, text)?.let { return it }
         val t = text.trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
         if (t.isEmpty() || t.length > 500) return null
         val key = TextNormalizer.normalize(t)
@@ -59,6 +92,12 @@ object FileDesk {
         if (key in overview) return Reply.Say(describe(document, ar))
         if (key in show) return Reply.Say(head(document, ar))
         if (key in cloudSummary) return excerpt(null)
+        for ((shape, task) in study) {
+            val m = shape.matchEntire(t) ?: continue
+            if (!Extras.on(Extra.STUDY)) return Reply.Say(Extras.locked(ar))
+            val topic = m.groupValues[2].ifEmpty { null }
+            return excerpt(topic).copy(question = task + if (topic == null) "" else " Topic: $topic")
+        }
         cloudAsk.matchEntire(t)?.let { return excerpt(it.groupValues[1]) }
         search.matchEntire(t)?.let { return Reply.Say(found(document, it.groupValues[1], ar)) }
         ask.matchEntire(t)?.let {

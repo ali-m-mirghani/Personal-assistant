@@ -176,9 +176,34 @@ object CommandGuide {
             listOf("create routine leaving: torch off, mute", "run routine leaving", "sleep mode", "my routines")
         ),
         Group(
+            "المذاكرة (أرفق ملفاً، وتحتاج السحابة)", "Attached file: study (cloud model)",
+            listOf("ذاكر لي الملف", "اختبرني من الملف", "بطاقات من الملف", "أسئلة المناقشة من الملف"),
+            listOf("help me study the file", "quiz me on the file", "flashcards from the file", "defense questions from the file")
+        ),
+        Group(
+            "خبراء (تحتاج السحابة)", "Experts (cloud model)",
+            listOf("خبير بايثون: كيف أقرأ ملف CSV؟", "خبير الإلكترونيات: كيف أختار منظم جهد؟"),
+            listOf("ask the java expert: what is an interface?", "reports expert: improve my abstract")
+        ),
+        Group(
+            "لسان أنفو", "Anvo tongue",
+            listOf("شفر بلسان أنفو: مرحبا", "فك لسان أنفو: vulo", "دليل لسان أنفو"),
+            listOf("write in anvo: hello", "read anvo: bibo", "anvo manual")
+        ),
+        Group(
+            "تحليل وصياغة وروايات (تحتاج السحابة)", "Analysis, wording and novels (cloud model)",
+            listOf("حلل: تأخر الرد يومين ثم جاء مقتضباً", "حلل صياغة: أرسل الملف الآن", "ناقش رواية: العراب"),
+            listOf("analyze: sales fell after the price change", "analyze the wording of: send it now", "discuss the novel: The Godfather")
+        ),
+        Group(
+            "تشفير بملف مفتاح (أرفق الملف)", "Attached file: lock with a key file",
+            listOf("شفر بهذا الملف: نص سري", "فك بهذا الملف: ANVO1:..."),
+            listOf("lock with this file: a secret", "unlock with this file: ANVO1:...")
+        ),
+        Group(
             "من الإنترنت", "From the internet",
-            listOf("ابحث في الإنترنت عن أخبار الفضاء", "الطقس في الخرطوم", "ويكيبيديا النيل", "آخر الأخبار"),
-            listOf("search the web for space news", "weather in Khartoum", "wikipedia Nile", "latest news"),
+            listOf("ابحث في الإنترنت عن أخبار الفضاء", "الطقس في الخرطوم", "ويكيبيديا النيل", "آخر الأخبار", "ابحث عن أوراق علمية عن solar inverter", "ميم عن الامتحانات"),
+            listOf("search the web for space news", "weather in Khartoum", "wikipedia Nile", "latest news", "find papers about solar inverter", "find a meme about exams"),
             online = true
         )
     )

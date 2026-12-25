@@ -50,7 +50,7 @@ fun UpdateCheck() {
         is Updates.Result.Newer -> {
             Text(stringResource(R.string.update_newer, r.release.version), style = MaterialTheme.typography.titleSmall)
             if (r.release.notes.isNotBlank()) Text(r.release.notes, style = MaterialTheme.typography.bodySmall)
-            if (BuildConfig.DEBUG) Text(stringResource(R.string.update_debug), color = MaterialTheme.colorScheme.error)
+            if (BuildConfig.DEBUG_KEY) Text(stringResource(R.string.update_debug), color = MaterialTheme.colorScheme.error)
             OutlinedButton(onClick = { runCatching { uri.openUri(r.release.url) } }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.update_open))
             }

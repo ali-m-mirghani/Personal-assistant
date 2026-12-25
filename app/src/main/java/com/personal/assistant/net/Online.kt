@@ -1,5 +1,7 @@
 package com.personal.assistant.net
 
+import com.personal.assistant.features.Extra
+import com.personal.assistant.features.Extras
 import com.personal.assistant.data.MiniJson
 import com.personal.assistant.features.City
 import com.personal.assistant.features.Prayer
@@ -15,7 +17,10 @@ sealed interface OnlineRequest {
     /** An empty city means the saved one. */
     data class Weather(val city: String, override val arabic: Boolean) : OnlineRequest
     data class Money(val amount: Double, val from: String, val to: String, override val arabic: Boolean) : OnlineRequest
+    data class Memes(val query: String, override val arabic: Boolean) : OnlineRequest
+    data class Locked(override val arabic: Boolean) : OnlineRequest
     data class News(override val arabic: Boolean) : OnlineRequest
+    data class Papers(val query: String, override val arabic: Boolean) : OnlineRequest
 }
 
 /**
@@ -37,6 +42,12 @@ class Online(
         val t = westernDigits(text).trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
         if (t.isEmpty() || t.length > 300) return null
         val ar = t.any { it in '\u0600'..'\u06FF' }
+        memes.matchEntire(t)?.let {
+            return if (Extras.on(Extra.MEMES)) OnlineRequest.Memes(it.groupValues[1], ar) else OnlineRequest.Locked(ar)
+        }
+        papers.matchEntire(t)?.let {
+            return if (Extras.on(Extra.PAPERS)) OnlineRequest.Papers(it.groupValues[1], ar) else OnlineRequest.Locked(ar)
+        }
         search.matchEntire(t)?.let { return OnlineRequest.Search(it.groupValues[1], ar) }
         wiki.matchEntire(t)?.let { return OnlineRequest.Wiki(it.groupValues[1], ar) }
         weather.matchEntire(t)?.let { return OnlineRequest.Weather(it.groupValues[1], ar) }
@@ -60,6 +71,7 @@ class Online(
     fun run(request: OnlineRequest): String {
         val ar = request.arabic
         fun say(a: String, e: String) = if (ar) a else e
+        if (request is OnlineRequest.Locked) return Extras.locked(ar)
         if (!enabled()) return say("وضع الاتصال مطفأ. اضغط أيقونة الاتصال.", "Online mode is off. Tap the globe icon.")
         return try {
             when (request) {
@@ -68,6 +80,9 @@ class Online(
                 is OnlineRequest.Weather -> weatherReport(request)
                 is OnlineRequest.Money -> orElse({ exchange(request) }) { exchangeBackup(request) }
                 is OnlineRequest.News -> headlines(request)
+                is OnlineRequest.Locked -> Extras.locked(ar)
+                is OnlineRequest.Papers -> paperSearch(request)
+                is OnlineRequest.Memes -> memeLinks(request)
             }
         } catch (e: HttpStatusException) {
             if (e.code == 401) say("مفتاح البحث غير صحيح.", "The search key was rejected.")
@@ -108,6 +123,36 @@ class Online(
         if (found.hits.isEmpty()) return (if (r.arabic) "لا نتائج." else "No results.") + if (note.isEmpty()) "" else "\n" + note
         answer(r.query, found.hits, r.arabic)?.let { return it + if (note.isEmpty()) "" else "\n\n" + note }
         return found.hits.joinToString("\n\n") { "${it.title}\n${it.snippet.take(200)}\n${it.url}" } + if (note.isEmpty()) "" else "\n\n" + note
+    }
+
+    /** Search pages only: nothing is fetched, and the words reach a site when its button is tapped. */
+    private fun memeLinks(r: OnlineRequest.Memes): String {
+        val q = encode(r.query)
+        val head = if (r.arabic) "صفحات البحث عن الميم، اضغط أيها تشاء:" else "Meme search pages, tap one:"
+        return "$head\nhttps://www.google.com/search?udm=2&q=$q+meme\n" +
+            "https://knowyourmeme.com/search?q=$q\nhttps://www.reddit.com/search/?q=$q+meme"
+    }
+
+    /** Crossref, the DOI registry: free, no key. Every line comes from the record, nothing is written by a model. */
+    private fun paperSearch(r: OnlineRequest.Papers): String {
+        val url = "https://api.crossref.org/works?rows=6&select=title,author,issued,DOI,container-title&query.bibliographic=" +
+            encode(r.query)
+        val items = list(map(json(transport.fetch(url))["message"])["items"]).map { map(it) }
+        fun first(v: Any?) = (list(v).firstOrNull() as? String).orEmpty().replace(Regex("<[^>]+>"), "").trim()
+        val found = items.mapNotNull { item ->
+            val title = first(item["title"])
+            val doi = item["DOI"] as? String
+            if (title.isEmpty() || doi.isNullOrEmpty()) return@mapNotNull null
+            val authors = list(item["author"]).mapNotNull { map(it)["family"] as? String }
+            val names = authors.take(3).joinToString(", ") + if (authors.size > 3) " et al." else ""
+            val year = (list(list(map(item["issued"])["date-parts"]).firstOrNull()).firstOrNull() as? Number)?.toInt()
+            val meta = listOf(names, year?.toString().orEmpty(), first(item["container-title"]))
+                .filter { it.isNotEmpty() }.joinToString(" · ")
+            listOf(title, meta, "https://doi.org/$doi").filter { it.isNotEmpty() }.joinToString("\n")
+        }
+        if (found.isEmpty()) return if (r.arabic) "لم أجد أوراقاً. جرّب كتابة الموضوع بالإنجليزية." else "No papers found."
+        val head = if (r.arabic) "من سجل Crossref. اقرأ الورقة قبل الاستشهاد بها:" else "From Crossref. Read a paper before citing it:"
+        return head + "\n\n" + found.mapIndexed { i, p -> "${i + 1}. $p" }.joinToString("\n\n")
     }
 
     private fun wikipedia(r: OnlineRequest.Wiki): String {
@@ -231,6 +276,8 @@ class Online(
     private companion object {
         fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
+        val memes = rx("^(?:(?:(?:ابحث|دور|فتش)\\s+(?:لي\\s+)?عن\\s+)?(?:ميم|ميمز)(?:\\s+(?:عن|حول))?|(?:find|search)\\s+(?:a\\s+)?memes?(?:\\s+(?:about|for|on))?)\\s+(.+)$")
+        val papers = rx("^(?:(?:ابحث|دور|فتش)\\s+(?:لي\\s+)?عن\\s+(?:أوراق|اوراق)(?:\\s+(?:علمية|بحثية))?\\s+(?:عن|حول|في)|(?:أوراق|اوراق)\\s+(?:علمية|بحثية)\\s+(?:عن|حول|في)|(?:find|search)\\s+(?:research\\s+|scientific\\s+)?papers\\s+(?:about|on))\\s+(.+)$")
         val search = rx("^(?:(?:ابحث|دور|فتش)\\s+(?:في|ب)\\s*(?:الانترنت|الإنترنت|النت|الويب|قوقل|جوجل)\\s+(?:عن|على)|ابحث أونلاين عن|search (?:the )?(?:web|internet|online) for|google)\\s+(.+)$")
         val wiki = rx("^(?:ويكيبيديا|wikipedia)\\s*[:\\s]\\s*(.+)$")
         val weather = rx("^(?:(?:كيف\\s+|ما هو\\s+|ما\\s+)?(?:حالة\\s+)?(?:الطقس|طقس)|weather|what(?:'s| is) the weather)(?:\\s+(?:اليوم|today))?(?:\\s+(?:في|in)\\s+(.+?))?(?:\\s+(?:اليوم|today))?$")

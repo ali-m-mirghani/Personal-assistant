@@ -172,6 +172,7 @@ class Features(
 
     /** [private]: a private chat records no money. */
     fun plan(text: String, private: Boolean = false): Outcome? {
+        AnvoTongue.reply(text)?.let { return Outcome.Say(it) }
         val t = westernDigits(text).trim().trimEnd('.', '!', '؟', '?').replace(Regex("\\s+"), " ")
         if (t.isEmpty() || t.length > 500) return null
         val key = n(t)

@@ -24,17 +24,12 @@ class SettingsStore(context: Context) : FlowSettings, com.personal.assistant.mem
     var encrypted = true
         private set
 
-    private val secure: SharedPreferences = try {
-        EncryptedSharedPreferences.create(
-            "secure_settings",
-            MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
-            app,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    } catch (e: Exception) {
-        encrypted = false
-        app.getSharedPreferences("secure_settings_fallback", Context.MODE_PRIVATE)
+    /** Opening the Keystore is slow, so it happens once and every SettingsStore shares the result. */
+    private val secure: SharedPreferences = synchronized(SettingsStore::class.java) {
+        shared ?: open(app).also { shared = it }
+    }.let { (prefs, safe) ->
+        encrypted = safe
+        prefs
     }
 
     private val plain: SharedPreferences = app.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
@@ -155,6 +150,9 @@ class SettingsStore(context: Context) : FlowSettings, com.personal.assistant.mem
 
     private fun flag(key: String) = secure.getBoolean(key, false)
     private fun setFlag(key: String, on: Boolean) = secure.edit().putBoolean(key, on).apply()
+
+    fun extra(extra: com.personal.assistant.features.Extra) = flag("extra_" + extra.id)
+    fun setExtra(extra: com.personal.assistant.features.Extra, on: Boolean) = setFlag("extra_" + extra.id, on)
 
     /** Cards may be answered by voice (idea 124); off by default. */
     var voiceConfirm: Boolean
@@ -288,6 +286,22 @@ class SettingsStore(context: Context) : FlowSettings, com.personal.assistant.mem
         set(v) = plain.edit().putString(KEY_LANG, v).apply()
 
     companion object {
+        private var shared: Pair<SharedPreferences, Boolean>? = null
+
+        private fun open(app: Context): Pair<SharedPreferences, Boolean> = try {
+            CachedPrefs(
+                EncryptedSharedPreferences.create(
+                    "secure_settings",
+                    MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+                    app,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            ) to true
+        } catch (e: Exception) {
+            CachedPrefs(app.getSharedPreferences("secure_settings_fallback", Context.MODE_PRIVATE)) to false
+        }
+
         private const val UI_PREFS = "ui_settings"
         private const val KEY_LANG = "ui_language"
 

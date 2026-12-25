@@ -19,6 +19,8 @@ import java.nio.file.Files
 import java.time.ZonedDateTime
 
 class CommandGuideTest {
+    init { com.personal.assistant.features.Extras.read = { true } }
+
     @Test fun everyExampleIsUnderstood() {
         val now = ZonedDateTime.parse("2026-12-20T10:00:00+02:00")
         val phone = object : Phone {
