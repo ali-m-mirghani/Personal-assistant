@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 
 /**
@@ -95,7 +96,13 @@ class DeviceActions(context: Context) : ActionExecutor {
 class InstalledApps(context: Context) : InstalledAppsSource {
     private val app = context.applicationContext
 
+    private var cached: List<InstalledApp> = emptyList()
+    private var cachedAt = 0L
+
+    /** Kept for a minute, so opening the app that was just matched does not read every label again. */
+    @Synchronized
     override fun launchableApps(): List<InstalledApp> {
+        if (cached.isNotEmpty() && SystemClock.elapsedRealtime() - cachedAt < 60_000L) return cached
         val pm = app.packageManager
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val infos = try {
@@ -103,9 +110,11 @@ class InstalledApps(context: Context) : InstalledAppsSource {
         } catch (e: RuntimeException) {
             return emptyList()
         }
-        return infos.mapNotNull { r ->
+        cached = infos.mapNotNull { r ->
             val pkg = r.activityInfo?.packageName ?: return@mapNotNull null
             InstalledApp(r.loadLabel(pm).toString(), pkg)
         }.distinctBy { it.packageName }
+        cachedAt = SystemClock.elapsedRealtime()
+        return cached
     }
 }

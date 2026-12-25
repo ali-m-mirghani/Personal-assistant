@@ -1,6 +1,8 @@
 package com.personal.assistant.ai
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class Source { RULE, MODEL }
 
@@ -27,7 +29,8 @@ class AgentClient(
 ) {
 
     suspend fun handle(userText: String, history: List<LlmMessage> = emptyList(), context: String = ""): AgentResult {
-        val ruleCall = ruleRouter.match(userText)
+        // Off the main thread: a rule may read the label of every installed app, which takes seconds.
+        val ruleCall = withContext(Dispatchers.Default) { ruleRouter.match(userText) }
         if (ruleCall != null) {
             return when (val v = toolRouter.validate(ruleCall)) {
                 is ToolValidation.Valid -> AgentResult.ToolProposal(v.call, Source.RULE)
