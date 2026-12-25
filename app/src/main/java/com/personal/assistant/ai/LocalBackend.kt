@@ -59,7 +59,7 @@ class LocalBackend(
         else if (LocalPrompts.leavesRoom(personal, spec.nCtx, maxNew)) personal
         else LocalPrompts.systemJsonGbnf(request.tools, now)
         val messages = LocalPrompts.chatMessages(
-            system, turns, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
+            LocalPrompts.clockLast(system), turns, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
         )
         val job = EngineJob(messages, GrammarBuilder.build(if (quick) emptyList() else request.tools), spec.assistantPrefix, maxNew) { raw ->
             PartialReply.of(raw)?.let { partialText.value = it }

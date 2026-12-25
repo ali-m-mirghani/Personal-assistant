@@ -34,7 +34,12 @@ namespace {
 
 constexpr int kStopEog = 0, kStopMaxTokens = 1, kStopCancel = 2, kStopSink = 3;
 
+// Prompts of this many tokens or more (the tool prompt) stay in sequence 0 between requests, so the next one
+// only reads what changed. Shorter ones (chat, titles) use sequence 1 and leave sequence 0 alone.
+constexpr int32_t kKeepTokens = 384;
+
 struct Engine {
+    std::vector<llama_token> cached;  // the prompt tokens sequence 0 holds
     llama_model*       model = nullptr;
     llama_context*     ctx = nullptr;
     const llama_vocab* vocab = nullptr;
@@ -97,6 +102,27 @@ void init_backend() {
 
 bool abort_cb(void* data) { return static_cast<Engine*>(data)->cancel.load(std::memory_order_relaxed); }
 
+// llama_decode for `n` tokens at positions pos.. of one sequence; only the last one may ask for logits.
+int32_t decode_at(llama_context* ctx, const llama_token* toks, int32_t n, llama_pos pos, llama_seq_id seq, bool logits) {
+    llama_batch b = llama_batch_init(n, 0, 1);
+    b.n_tokens = n;
+    for (int32_t i = 0; i < n; i++) {
+        b.token[i] = toks[i];
+        b.pos[i] = pos + i;
+        b.n_seq_id[i] = 1;
+        b.seq_id[i][0] = seq;
+        b.logits[i] = logits && i == n - 1;
+    }
+    int32_t rc = llama_decode(ctx, b);
+    llama_batch_free(b);
+    return rc;
+}
+
+void forget(Engine* e) {
+    llama_memory_clear(llama_get_memory(e->ctx), true);
+    e->cached.clear();
+}
+
 struct SamplerGuard {
     llama_sampler* s = nullptr;
     ~SamplerGuard() { if (s) llama_sampler_free(s); }
@@ -130,7 +156,8 @@ JNIEXPORT jlong JNICALL Java_com_personal_assistant_local_NativeBridge_nativeLoa
         cp.n_ctx = static_cast<uint32_t>(n_ctx);
         cp.n_batch = static_cast<uint32_t>(n_ctx < 512 ? n_ctx : 512);
         cp.n_ubatch = cp.n_batch < 256 ? cp.n_batch : 256;
-        cp.n_seq_max = 1;
+        cp.n_seq_max = 2;
+        cp.kv_unified = true;  // both sequences share the whole of n_ctx
         cp.n_threads = n_threads;
         cp.n_threads_batch = n_threads;
         cp.offload_kqv = false;
@@ -219,7 +246,16 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         llama_sampler_chain_add(chain.s, llama_sampler_init_greedy());
 
         llama_set_n_threads(e->ctx, n_threads > 0 ? n_threads : 1, n_threads > 0 ? n_threads : 1);
-        llama_memory_clear(llama_get_memory(e->ctx), true);  // each command is independent (prefix cache is a later measurement)
+        // --- keep what sequence 0 already read of this prompt
+        const llama_seq_id seq = nt >= kKeepTokens ? 0 : 1;
+        int32_t n_past = 0;
+        if (seq == 0) {
+            const int32_t have = static_cast<int32_t>(e->cached.size());
+            while (n_past < have && n_past < nt - 1 && e->cached[n_past] == toks[n_past]) n_past++;  // the last one gives the logits
+            e->cached.resize(static_cast<size_t>(n_past));
+        }
+        if (!llama_memory_seq_rm(llama_get_memory(e->ctx), seq, n_past, -1)) { forget(e); n_past = 0; }
+        ANVO_LOG(ANDROID_LOG_WARN, "prompt: %d tokens, %d already read, sequence %d", nt, n_past, static_cast<int>(seq));
 
         // The sink also hears about the reading of the prompt: an empty piece after each chunk.
         jmethodID on_piece = nullptr;
@@ -234,11 +270,23 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         auto t_prompt = Clock::now();
         e->prompt_total = nt;
         const int32_t chunk = e->n_batch < 256 ? e->n_batch : 256;
-        for (int32_t i = 0; i < nt; i += chunk) {
+        bool retried = false;
+        // Say how much there is to read before the first chunk, which takes seconds on a slow phone.
+        e->prompt_tokens = n_past;
+        if (on_piece) {
+            jbyteArray none = to_bytes(env, "");
+            jboolean go = env->CallBooleanMethod(sink, on_piece, none);
+            env->DeleteLocalRef(none);
+            if (env->ExceptionCheck() || !go) { e->stop = kStopSink; return to_bytes(env, ""); }
+        }
+        for (int32_t i = n_past; i < nt; i += chunk) {
             int32_t n = nt - i < chunk ? nt - i : chunk;
-            int32_t rc = llama_decode(e->ctx, llama_batch_get_one(toks.data() + i, n));
+            int32_t rc = decode_at(e->ctx, toks.data() + i, n, i, seq, i + n == nt);
+            if (rc == 1 && !retried) { retried = true; forget(e); i = -chunk; continue; }  // no room: start over, alone
+            if (rc != 0) forget(e);  // a part of the chunk may be in memory
             if (rc == 2 || e->cancel.load()) { e->stop = kStopCancel; e->prompt_tokens = i; e->prompt_ms = ms_since(t_prompt); return to_bytes(env, ""); }
             if (rc != 0) throw std::runtime_error("decode failed during prompt evaluation (code " + std::to_string(rc) + ")");
+            if (seq == 0) e->cached.insert(e->cached.end(), toks.begin() + i, toks.begin() + i + n);
             e->prompt_tokens = i + n;
             e->prompt_ms = ms_since(t_prompt);
             if (on_piece) {
@@ -272,7 +320,13 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
                     if (!go) { e->stop = kStopSink; break; }
                 }
             }
-            int32_t rc = llama_decode(e->ctx, llama_batch_get_one(&tok, 1));
+            int32_t rc = decode_at(e->ctx, &tok, 1, nt + i, seq, true);
+            if (rc == 1) {  // no room: drop the other sequence and try once more
+                llama_memory_seq_rm(llama_get_memory(e->ctx), 1 - seq, -1, -1);
+                if (seq == 1) e->cached.clear();
+                rc = decode_at(e->ctx, &tok, 1, nt + i, seq, true);
+            }
+            if (rc != 0) forget(e);
             if (rc == 2) { e->stop = kStopCancel; break; }
             if (rc != 0) throw std::runtime_error("decode failed during generation (code " + std::to_string(rc) + ")");
         }

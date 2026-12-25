@@ -113,7 +113,7 @@ class LocalBackendTest {
         LocalBackend(e, clock).complete(request(user("open the door")))
         val job = e.jobs.single()
         assertEquals("system", job.messages.first().first)
-        assertEquals(LocalPrompts.systemJsonGbnf(ToolSchemas.all, clock()), job.messages.first().second)
+        assertEquals(LocalPrompts.clockLast(LocalPrompts.systemJsonGbnf(ToolSchemas.all, clock())), job.messages.first().second)
         assertEquals("user" to "open the door", job.messages.last())
         assertEquals(GrammarBuilder.build(ToolSchemas.all), job.grammar)
         assertEquals("<think>\n\n</think>\n\n", job.assistantPrefix)
@@ -152,6 +152,16 @@ class LocalBackendTest {
         for (words in listOf("hi, set an alarm", "مرحبا اتصل بمنى", "why don't you call mom", "لماذا لا تفتح الكاميرا", "open chrome")) {
             assertTrue(words, !SmallTalk.matches(words))
         }
+    }
+
+    @Test fun theClockLineComesAfterEverythingThatStaysTheSame() {
+        val full = LocalPrompts.systemJsonGbnf(ToolSchemas.all, clock())
+        val moved = LocalPrompts.clockLast(full)
+        assertEquals(full.lines().sorted(), moved.lines().sorted())
+        val tail = moved.lines().takeLast(2)
+        assertTrue(tail[0].startsWith("- Current time: "))
+        assertEquals("/no_think", tail[1])
+        assertEquals("x", LocalPrompts.clockLast("x"))
     }
 
     // ---------------------------------------------------------------- through AgentClient

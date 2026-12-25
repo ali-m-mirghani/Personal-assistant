@@ -104,6 +104,20 @@ object LocalPrompts {
             "Examples:\n" + ex + personal(profile) + context + "\n/no_think"
     }
 
+    /**
+     * Moves the clock line to the end. The engine keeps what it has read of a prompt up to the first change,
+     * so the line that changes every second has to come after the rules, the tools and the examples.
+     * The text is the same as [systemJsonGbnf]; only the order differs from the prompt measured in phase 7.
+     */
+    fun clockLast(system: String): String {
+        val start = system.indexOf("- Current time: ")
+        val end = system.indexOf('\n', start)
+        val mode = system.lastIndexOf("\n/no_think")
+        if (start < 0 || end < 0 || mode < end) return system
+        return system.substring(0, start) + system.substring(end + 1, mode) + "\n" +
+            system.substring(start, end) + system.substring(mode)
+    }
+
     /** The user's own words as one harmless line: no new prompt lines, chat-template marks or mode switches. */
     private fun oneLine(text: String, max: Int): String = text
         .replace(Regex("<\\||\\|>|/(?:no_)?think"), " ")
