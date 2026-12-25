@@ -260,6 +260,7 @@ class ChatViewModel : ViewModel() {
 
     val messages = mutableStateListOf<ChatMessage>()
     var busy by mutableStateOf(false)
+        private set
 
     /** Chats answered while the user was not looking at them. Kept for this run only. */
     private val unseen = mutableStateListOf<String>()
@@ -274,7 +275,6 @@ class ChatViewModel : ViewModel() {
     fun markSeen() {
         deps?.log?.currentId?.let { unseen.remove(it) }
     }
-        private set
 
     /** The search icon of the input box: while on, every message is a web search. */
     var searchMode by mutableStateOf(false)
