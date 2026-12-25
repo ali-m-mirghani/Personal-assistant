@@ -109,14 +109,14 @@ fun DiagnosticsScreen(models: LocalModels, onBack: () -> Unit) {
             val clipboard = LocalClipboardManager.current
             val log = remember(refresh, report) { Trace.read() }
             OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.debug_refresh))
+                Text(stringResource(R.string.trace_log_refresh))
             }
             OutlinedButton(
                 onClick = { clipboard.setText(AnnotatedString(Trace.read().takeLast(60_000))) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.debug_copy)) }
+            ) { Text(stringResource(R.string.trace_log_copy)) }
             OutlinedButton(onClick = { Trace.clear(); refresh++ }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.debug_clear))
+                Text(stringResource(R.string.trace_log_clear))
             }
             SelectionContainer {
                 Text(

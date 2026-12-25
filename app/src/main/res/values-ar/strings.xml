@@ -895,7 +895,7 @@
     <string name="group_about">حول التطبيق</string>
     <string name="group_about_hint">الفحص الذاتي والتحديث</string>
     <string name="menu_services">خدماتك المتصلة</string>
-    <string name="debug_refresh">حدّث السجل</string>
-    <string name="debug_copy">انسخ السجل</string>
-    <string name="debug_clear">امسح السجل</string>
+    <string name="trace_log_refresh">حدّث السجل</string>
+    <string name="trace_log_copy">انسخ السجل</string>
+    <string name="trace_log_clear">امسح السجل</string>
 </resources>
