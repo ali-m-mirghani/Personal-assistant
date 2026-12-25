@@ -131,6 +131,66 @@ class LocalEngine(
 
     val generating: Boolean get() = lock.isLocked
 
+    /** Diagnostics: reads the same short prompt with several thread counts. Results go to the debug log. */
+    suspend fun speedTest(spec: ModelSpec) = lock.withLock {
+        idleJob?.cancel()
+        val work = scope.async(dispatcher) { speedTestBlocking(spec) }
+        try {
+            work.await()
+        } catch (e: CancellationException) {
+            work.cancel()
+            loaded?.llama?.cancel()
+            throw e
+        }
+    }
+
+    private suspend fun CoroutineScope.speedRun(llama: NativeLlama, threads: Int) {
+        val prompt = listOf("user" to "Reply with one word. The quick brown fox jumps over the lazy dog near the river.")
+        val watchdog = scope.launch {
+            delay(60_000L)
+            llama.cancel()
+        }
+        try {
+            val s = llama.generate(prompt, maxTokens = 1, threads = threads).stats
+            val speed = if (s.promptMs > 0) s.promptTokens * 1000.0 / s.promptMs else 0.0
+            Trace.log(
+                "speed: $threads threads, read ${s.promptTokens}/${s.promptTotal} tokens in ${s.promptMs.toLong()} ms, " +
+                    String.format(java.util.Locale.US, "%.1f tokens/s", speed)
+            )
+        } finally {
+            watchdog.cancel()
+        }
+    }
+
+    private suspend fun CoroutineScope.speedTestBlocking(spec: ModelSpec) {
+        try {
+            Trace.log("speed test: ${spec.name}, file ${manager.fileFor(spec).path}, ${cpuSummary()}")
+            val llama = marker(spec).guard { ensureLoaded(spec) }
+            for (threads in listOf(1, 2, 4, 6).filter { it <= probe.cores() }) {
+                if (!isActive) return
+                speedRun(llama, threads)
+            }
+            Trace.log("speed test finished")
+        } catch (e: Exception) {
+            Trace.log("speed test failed: ${e.message}")
+        } finally {
+            scheduleIdleUnload(spec.tier)
+        }
+    }
+
+    /** Which cores Android lets the app use now, and how fast each core can go. */
+    private fun cpuSummary(): String {
+        val allowed = runCatching {
+            File("/proc/self/status").readLines().first { it.startsWith("Cpus_allowed_list") }.substringAfter(':').trim()
+        }.getOrDefault("?")
+        val mhz = (0 until probe.cores()).joinToString(",") { n ->
+            runCatching {
+                (File("/sys/devices/system/cpu/cpu$n/cpufreq/cpuinfo_max_freq").readText().trim().toLong() / 1000).toString()
+            }.getOrDefault("?")
+        }
+        return "allowed cpus $allowed, max MHz $mhz, reduced=${probe.reducedMode()}"
+    }
+
     /** Unloads the model now (app trimmed, model deleted, user asked). A running generation is cancelled first. */
     fun unload() {
         loaded?.llama?.cancel()

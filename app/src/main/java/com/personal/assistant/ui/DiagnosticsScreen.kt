@@ -106,6 +106,20 @@ fun DiagnosticsScreen(models: LocalModels, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.diag_unload)) }
 
+            var testing by remember { mutableStateOf(false) }
+            Button(
+                enabled = spec != null && !testing,
+                onClick = {
+                    testing = true
+                    scope.launch {
+                        spec?.let { models.engine.speedTest(it) }
+                        testing = false
+                        refresh++
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(if (testing) R.string.diag_probe_running else R.string.trace_speed_test)) }
+
             val clipboard = LocalClipboardManager.current
             val log = remember(refresh, report) { Trace.read() }
             OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) {

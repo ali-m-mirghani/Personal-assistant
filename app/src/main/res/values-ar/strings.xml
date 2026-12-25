@@ -916,4 +916,5 @@
     <string name="memory_filter_notes">الملاحظات</string>
     <string name="memory_filter_money">المال</string>
     <string name="memory_filter_learning">التعلّم</string>
+    <string name="trace_speed_test">اختبار السرعة</string>
 </resources>
