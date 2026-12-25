@@ -105,6 +105,8 @@ open class MainActivity : ComponentActivity() {
         super.onStart()
         AppLock.returned()
         ChatPresence.activityStarted()
+        // Leaving the app frees the model; load it again while the user is still typing.
+        LocalModels.peek()?.engine?.warmUp()
         // Coming back to the chat answers the "work finished" notification.
         if (ChatPresence.visible) DoneNotifier.clear(this)
     }
@@ -183,6 +185,8 @@ open class MainActivity : ComponentActivity() {
                         Reminders.reschedule(applicationContext)
                     }
                     val models = remember { LocalModels.get(applicationContext, settings) }
+                    // onStart runs before the first creation of the models, so the first load starts here.
+                    LaunchedEffect(Unit) { models.engine.warmUp() }
                     val keys = remember { AndroidKeys.get(applicationContext) }
                     val vm: ChatViewModel = viewModel()
                     val log = remember {

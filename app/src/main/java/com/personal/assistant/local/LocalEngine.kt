@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -47,7 +48,7 @@ data class EngineReport(
  * - The model is loaded on first use (never at app start) only if [MemoryGuard] allows it, on one dedicated thread.
  * - During generation free memory is checked every few pieces; below the critical level the generation is
  *   cancelled and the model unloaded at once.
- * - After each answer an idle timer unloads the model (15 s on S, 60 s on M, 120 s on L).
+ * - After each answer an idle timer unloads the model (15 s on S, 10 min on M and L).
  * - [unload] is called when the app is trimmed (see MainActivity.onTrimMemory).
  * - If the chosen tier does not fit in memory, a smaller downloaded model is used instead.
  * Every failure becomes a [ModelIssue]; nothing here throws to the caller except coroutine cancellation.
@@ -130,6 +131,28 @@ class LocalEngine(
     }
 
     val generating: Boolean get() = lock.isLocked
+
+    /** Loads the model before the first message, so that message does not wait for it. Silent if it cannot. */
+    fun warmUp() {
+        scope.launch {
+            // A leftover marker means the last load or reply was killed: leave it for the next request to report.
+            if (File(manager.dir, "engine.running").exists()) return@launch
+            lock.withLock {
+                val spec = (resolve() as? Resolution.Ready)?.spec ?: return@withLock
+                withContext(dispatcher) {
+                    try {
+                        marker(spec).guard { ensureLoaded(spec) }
+                        scheduleIdleUnload(spec.tier)
+                    } catch (e: Exception) {
+                        Trace.log("warm up failed: ${e.message}")
+                    } catch (e: OutOfMemoryError) {
+                        unloadLocked()
+                        Trace.log("warm up failed: out of memory")
+                    }
+                }
+            }
+        }
+    }
 
     /** Diagnostics: reads the same short prompt with several thread counts. Results go to the debug log. */
     suspend fun speedTest(spec: ModelSpec) = lock.withLock {
