@@ -17,6 +17,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O3 -DNDEBUG" CACHE STRING "" FORCE)
 set(CMAKE_C_FLAGS_RELWITHDEBINFO   "-O3 -DNDEBUG" CACHE STRING "" FORCE)
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -DNDEBUG" CACHE STRING "" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_compile_options(-O3 -DNDEBUG)
 
 # CPU instruction set baseline. dotprod (Armv8.2) is present on almost all phones since 2018 but NOT on
 # Cortex-A53-class phones. NativeLlama refuses to load when /proc/cpuinfo lacks "asimddp", so an unsupported
