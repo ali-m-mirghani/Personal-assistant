@@ -110,11 +110,11 @@ class LocalBackendTest {
 
     @Test fun jobCarriesThePhase7PromptTheGrammarAndThePrefix() = runBlocking {
         val e = engine(text("""{"reply": "ok"}"""))
-        LocalBackend(e, clock).complete(request(user("hello")))
+        LocalBackend(e, clock).complete(request(user("open the door")))
         val job = e.jobs.single()
         assertEquals("system", job.messages.first().first)
         assertEquals(LocalPrompts.systemJsonGbnf(ToolSchemas.all, clock()), job.messages.first().second)
-        assertEquals("user" to "hello", job.messages.last())
+        assertEquals("user" to "open the door", job.messages.last())
         assertEquals(GrammarBuilder.build(ToolSchemas.all), job.grammar)
         assertEquals("<think>\n\n</think>\n\n", job.assistantPrefix)
         assertEquals(200, job.maxTokens)
@@ -136,6 +136,22 @@ class LocalBackendTest {
         val e = engine(text("""{"reply": "ok"}"""))
         LocalBackend(e).complete(request(user("old"), LlmMessage(Role.ASSISTANT, "reply"), user("now")))
         assertEquals(listOf("system", "user", "assistant", "user"), e.jobs.single().messages.map { it.first })
+    }
+
+    @Test fun smallTalkSendsAShortPromptWithoutTools() = runBlocking {
+        for (words in listOf("hi", "Hello!", "مرحباً", "السلام عليكم", "لماذا السماء زرقاء؟")) {
+            val e = engine(text("""{"reply": "ok"}"""))
+            assertEquals("ok", LocalBackend(e, clock).complete(request(user(words))).text)
+            val job = e.jobs.single()
+            assertEquals(GrammarBuilder.build(emptyList()), job.grammar)
+            assertTrue(words, job.messages.first().second.length < 400)
+        }
+    }
+
+    @Test fun anythingThatMayBeACommandKeepsTheTools() {
+        for (words in listOf("hi, set an alarm", "مرحبا اتصل بمنى", "why don't you call mom", "لماذا لا تفتح الكاميرا", "open chrome")) {
+            assertTrue(words, !SmallTalk.matches(words))
+        }
     }
 
     // ---------------------------------------------------------------- through AgentClient

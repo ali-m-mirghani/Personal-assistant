@@ -49,15 +49,19 @@ class LocalBackend(
         val personal = LocalPrompts.systemJsonGbnf(request.tools, now, profile())
         // The personal lines are dropped rather than cutting the user's message.
         val full = LocalPrompts.systemJsonGbnf(request.tools, now, profile(), request.context)
+        // Small talk skips the tools: reading them takes far longer than the answer.
+        val quick = request.tools.isNotEmpty() && SmallTalk.matches(request.messages.last().content)
+        val turns = if (quick) request.messages.takeLast(SmallTalk.TURNS) else request.messages
         // A request without tools (a question about a file) brings its own instructions and nothing else.
-        val system = if (request.tools.isEmpty()) request.system + "\nOutput exactly one JSON object: {\"reply\": <text>}.\n/no_think"
+        val system = if (quick) SmallTalk.system(profile())
+        else if (request.tools.isEmpty()) request.system + "\nOutput exactly one JSON object: {\"reply\": <text>}.\n/no_think"
         else if (LocalPrompts.leavesRoom(full, spec.nCtx, maxNew)) full
         else if (LocalPrompts.leavesRoom(personal, spec.nCtx, maxNew)) personal
         else LocalPrompts.systemJsonGbnf(request.tools, now)
         val messages = LocalPrompts.chatMessages(
-            system, request.messages, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
+            system, turns, spec.nCtx, maxNew, useHistory = spec.nCtx > 1024
         )
-        val job = EngineJob(messages, GrammarBuilder.build(request.tools), spec.assistantPrefix, maxNew) { raw ->
+        val job = EngineJob(messages, GrammarBuilder.build(if (quick) emptyList() else request.tools), spec.assistantPrefix, maxNew) { raw ->
             PartialReply.of(raw)?.let { partialText.value = it }
         }
 
