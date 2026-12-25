@@ -1,5 +1,11 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.features.Extra
+import com.personal.assistant.data.SettingsStore
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -144,14 +150,18 @@ private fun AccessRow(nameRes: Int, whyRes: Int, granted: Boolean) {
     }
 }
 
-/** "What can I say?": the fixed phrases with a search; a tap puts the example in the input box. */
+/**
+ * The capability guide: everything Anvo does, searchable, under a few headings. A group opens to its examples;
+ * a tap puts one in the input box, and a locked feature is opened right there.
+ */
 @Composable
-fun CommandsScreen(arabic: Boolean, onBack: () -> Unit, onPick: (String) -> Unit) {
+fun CommandsScreen(arabic: Boolean, settings: SettingsStore, onBack: () -> Unit, onPick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    var openTitle by rememberSaveable { mutableStateOf("") }
+    var extras by remember { mutableStateOf(Extra.entries.filter { settings.extra(it) }.toSet()) }
     val found = remember(query, arabic) { CommandGuide.search(query, arabic) }
     val colors = MaterialTheme.colorScheme
     InfoPage(R.string.commands_title, onBack) {
-        Text(stringResource(R.string.commands_hint), style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -160,11 +170,51 @@ fun CommandsScreen(arabic: Boolean, onBack: () -> Unit, onPick: (String) -> Unit
             modifier = Modifier.fillMaxWidth()
         )
         if (found.isEmpty()) Text(stringResource(R.string.commands_none), color = colors.onSurfaceVariant)
-        found.forEach { group ->
-            Text(group.title(arabic), style = MaterialTheme.typography.titleSmall, color = colors.tertiary)
-            if (group.online) Text(stringResource(R.string.commands_online), style = MaterialTheme.typography.bodySmall)
-            group.examples(arabic).forEach { example ->
-                Text(example, modifier = Modifier.fillMaxWidth().clickable { onPick(example) }.padding(vertical = 8.dp))
+        CommandGuide.Category.entries.forEach { category ->
+            val groups = found.filter { it.titleEn in category.titles }
+            if (groups.isNotEmpty()) {
+                Text(
+                    category.title(arabic), style = MaterialTheme.typography.titleSmall, color = colors.tertiary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                groups.forEach { group ->
+                    // While searching, what matched is shown without another tap.
+                    val open = query.isNotBlank() || openTitle == group.titleEn
+                    val locked = group.extras.isNotEmpty() && group.extras.none { it in extras }
+                    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clickable { openTitle = if (openTitle == group.titleEn) "" else group.titleEn }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(group.title(arabic), style = MaterialTheme.typography.bodyLarge)
+                                if (locked) Text(
+                                    stringResource(R.string.commands_locked), style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                            if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                                if (group.online) Text(stringResource(R.string.commands_online), style = MaterialTheme.typography.bodySmall)
+                                group.extras.forEach { extra ->
+                                    SwitchRow(extraLabel(extra), extra in extras) { on ->
+                                        settings.setExtra(extra, on)
+                                        extras = if (on) extras + extra else extras - extra
+                                    }
+                                }
+                                group.examples(arabic).forEach { example ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { onPick(example) }.padding(vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(example, modifier = Modifier.weight(1f))
+                                        Text(stringResource(R.string.commands_try), color = colors.primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

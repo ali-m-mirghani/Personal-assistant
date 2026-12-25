@@ -480,7 +480,7 @@
     <string name="style_companion">رفيق للحديث</string>
     <string name="style_stubborn">عنيد مازح</string>
     <string name="setting_instructions">تعليماتك الخاصة (الطول، اللهجة، الأسلوب)</string>
-    <string name="commands_title">ماذا أستطيع أن أقول؟</string>
+    <string name="commands_title">دليل القدرات</string>
     <string name="commands_hint">اضغط على مثال ليوضع في شريط الكتابة، ثم عدّله وأرسله.</string>
     <string name="commands_search">ابحث في الأوامر</string>
     <string name="commands_none">لا يوجد أمر مطابق.</string>
@@ -568,7 +568,7 @@
     <string name="export_saved">تم الحفظ.</string>
     <string name="export_failed">تعذّر التصدير.</string>
     <string name="check_title">الفحص الذاتي</string>
-    <string name="check_legend">✓ يعمل  ✗ يحتاج انتباهاً  ○ اختياري، غير مفعّل</string>
+    <string name="check_legend">علامة الصح: يعمل. علامة الخطأ: يحتاج انتباهاً. الشرطة: اختياري غير مفعّل.</string>
     <string name="check_yes">نعم</string>
     <string name="check_no">لا</string>
     <string name="check_missing">غير منزَّل</string>
@@ -683,7 +683,7 @@
         <item>قل شيئاً في محادثة، وافتح أخرى، ثم اسأل «ماذا قلت عن …».</item>
         <item>اكتب «لما أقول نور أقصد شغل المصباح»، وأكّد، ثم اكتب «نور».</item>
         <item>اكتب «اضبط مؤقت» واضغط أحد الأزرار، ثم أعده واكتب الرقم بنفسك.</item>
-        <item>قيّم رداً للنموذج بـ👎 واختر «طويل»، ثم اسأل «ماذا تعلمت».</item>
+        <item>قيّم رداً للنموذج بزر «رد غير جيد» واختر «طويل»، ثم اسأل «ماذا تعلمت».</item>
         <item>\"اسأل السحابة: كلمة السر test123\": يُرفض ولا يُرسل شيء</item>
         <item>\"ابحث في الانترنت عن a@b.com\" في وضع الاتصال: بطاقة قبل أي إرسال</item>
         <item>الصق رابط https: ملخص، ويذكر ما لم يُقرأ</item>
@@ -805,7 +805,7 @@
     <string name="preview_text_only">الملف الأصلي غير محفوظ، فهذا نصه المستخرج فقط.</string>
     <string name="preview_script">تشغيل JavaScript (معاينة تفاعلية)</string>
     <string name="preview_cut">تُعرض أول %1$d سطراً فقط.</string>
-    <string name="files_button">📎 ملفات المحادثة (%1$d)</string>
+    <string name="files_button">ملفات المحادثة (%1$d)</string>
     <string name="files_all">الكل</string>
     <string name="files_mine">مني</string>
     <string name="files_assistant">من المساعد</string>
@@ -898,4 +898,11 @@
     <string name="trace_log_refresh">حدّث السجل</string>
     <string name="trace_log_copy">انسخ السجل</string>
     <string name="trace_log_clear">امسح السجل</string>
+    <string name="commands_locked">مقفلة، افتح المجموعة لتفعيلها</string>
+    <string name="commands_try">جرّب</string>
+    <string name="rate_up">رد جيد</string>
+    <string name="rate_down">رد غير جيد</string>
+    <string name="close_mark">إغلاق</string>
+    <string name="chat_working">جارٍ العمل</string>
+    <string name="chat_done">اكتمل ولم يُقرأ</string>
 </resources>

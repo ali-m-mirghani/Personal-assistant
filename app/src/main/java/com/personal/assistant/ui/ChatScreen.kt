@@ -385,7 +385,7 @@ fun ChatScreen(
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(Modifier.fillMaxSize(), color = colors.background) {
-                CommandsScreen(uiLang == "ar", onBack = { guideOpen = false }) {
+                CommandsScreen(uiLang == "ar", settings, onBack = { guideOpen = false }) {
                     inputState.value = it
                     guideOpen = false
                 }
@@ -455,6 +455,9 @@ fun ChatScreen(
     }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
+    // An answer counts as seen once the conversation is on screen, not behind the side menu.
+    LaunchedEffect(drawer.isClosed, vm.messages.size) { if (drawer.isClosed) vm.markSeen() }
+
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
@@ -478,7 +481,8 @@ fun ChatScreen(
                 onShare = if (vm.privateChat || vm.messages.isEmpty() || vm.busy) null else {
                     { speechOutput.stop(); exportOpen = true; scope.launch { drawer.close() } }
                 },
-                onCommands = { guideOpen = true; scope.launch { drawer.close() } }
+                onCommands = { guideOpen = true; scope.launch { drawer.close() } },
+                stateOf = vm::chatState
             )
         }
     ) {
@@ -496,7 +500,7 @@ fun ChatScreen(
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = 8.sp)
             )
-            IconSlot(stringResource(R.string.debug_log), { debugOpen = true }) { Text("🐞") }
+            IconSlot(stringResource(R.string.debug_log), { debugOpen = true }) { LineIcon(Glyph.BUG, MaterialTheme.colorScheme.onBackground) }
             IconSlot(
                 stringResource(if (vm.privateChat) R.string.cd_private_off else R.string.cd_private_on),
                 { speechOutput.stop(); vm.togglePrivate() }
@@ -789,7 +793,8 @@ fun ChatScreen(
             onRead = vm::attachFile,
             onDetach = vm::detachFile,
             onOpen = { previewed = vm.files.getOrNull(it) },
-            onFill = { inputState.value = it }
+            onFill = { inputState.value = it },
+            onGuide = { guideOpen = true }
         )
 
         // Input card
@@ -1137,8 +1142,8 @@ private fun RatingRow(
         content()
         if (asking) Text(stringResource(R.string.rating_question), style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onRate(true, Reason.NONE) }) { Text("👍") }
-            TextButton(onClick = { onRate(false, Reason.NONE) }) { Text("👎") }
+            TextButton(onClick = { onRate(true, Reason.NONE) }) { LineIcon(Glyph.THUMB_UP, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(18.dp), description = stringResource(R.string.rate_up)) }
+            TextButton(onClick = { onRate(false, Reason.NONE) }) { LineIcon(Glyph.THUMB_DOWN, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(18.dp), description = stringResource(R.string.rate_down)) }
             if (asking) TextButton(onClick = onStop) { Text(stringResource(R.string.rating_stop)) }
             if (reasons) {
                 TextButton(onClick = { onRate(false, Reason.WRONG) }) { Text(stringResource(R.string.rating_wrong)) }

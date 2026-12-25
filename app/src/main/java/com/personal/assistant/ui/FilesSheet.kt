@@ -1,5 +1,7 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,7 +59,10 @@ fun FilesSheet(vm: ChatViewModel, onPreview: (Document) -> Unit, onGo: (Long) ->
             val shown = FileList.of(vm.files, tab)
             if (shown.isEmpty()) Text(stringResource(R.string.files_none), Modifier.padding(12.dp))
             shown.forEach { document ->
-                Text("📄 ${document.name} · ${document.kind.name}", Modifier.padding(top = 12.dp))
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LineIcon(Glyph.FILE, MaterialTheme.colorScheme.primary, Modifier.size(20.dp))
+                    Text("${document.name} · ${document.kind.name}")
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { onPreview(document) }) { Text(stringResource(R.string.files_preview)) }
                     TextButton(onClick = { sendFile(context, name(document), bytes(document), view = false) }) {

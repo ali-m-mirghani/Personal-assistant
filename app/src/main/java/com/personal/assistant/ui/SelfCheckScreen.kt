@@ -1,5 +1,7 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.size
+import com.personal.assistant.lang.Marks
 import android.app.NotificationManager
 import android.content.Context
 import android.media.audiofx.AcousticEchoCanceler
@@ -61,7 +63,7 @@ import java.time.LocalDate
 
 /** [optional]: not being on is a choice, not a fault. */
 private class Check(val name: String, val ok: Boolean, val detail: String, val optional: Boolean = false) {
-    val mark get() = if (ok) "✓" else if (optional) "○" else "✗"
+    val mark get() = if (ok) Marks.done else if (optional) "-" else Marks.failed
 }
 
 /**
@@ -212,7 +214,7 @@ fun SelfCheckScreen(settings: SettingsStore, models: LocalModels, onBack: () -> 
     fun report(): String = buildString {
         appendLine("Anvo ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE}), Android ${Build.VERSION.RELEASE}, ${Build.MODEL}")
         checks.forEach { appendLine("${it.mark} ${it.name}: ${it.detail}") }
-        manual.forEachIndexed { i, text -> appendLine("${if (i.toString() in tried) "✓" else "✗"} $text") }
+        manual.forEachIndexed { i, text -> appendLine("${if (i.toString() in tried) Marks.done else "-"} $text") }
     }
 
     Column(
@@ -223,10 +225,14 @@ fun SelfCheckScreen(settings: SettingsStore, models: LocalModels, onBack: () -> 
         Text(stringResource(R.string.check_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.check_legend), style = MaterialTheme.typography.bodySmall)
         checks.forEach { check ->
-            Text(
-                "${check.mark}  ${check.name}: ${check.detail}",
-                color = if (!check.ok && !check.optional) colors.error else colors.onBackground
-            )
+            val tint = if (!check.ok && !check.optional) colors.error else colors.onBackground
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+                LineIcon(
+                    if (check.ok) Glyph.CHECK else if (check.optional) Glyph.DASH else Glyph.CLOSE, tint,
+                    Modifier.padding(end = 10.dp).size(18.dp), description = check.mark
+                )
+                Text("${check.name}: ${check.detail}", color = tint)
+            }
         }
 
         // The whole path of a reminder: stored, alarm, receiver, notification.

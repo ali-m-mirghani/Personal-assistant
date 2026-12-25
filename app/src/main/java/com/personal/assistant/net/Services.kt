@@ -1,5 +1,6 @@
 package com.personal.assistant.net
 
+import com.personal.assistant.lang.Marks
 import com.personal.assistant.features.Extra
 import com.personal.assistant.features.Extras
 import com.personal.assistant.ai.ToolCall
@@ -374,12 +375,12 @@ class Services(
         lastOk = true
         if (arg("service") == "clearlog") {
             actions?.clear()
-            return "✓"
+            return Marks.done
         }
         if (arg("service") == "unwatch") {
             watches.clear()
             reschedule()
-            return "✓"
+            return Marks.done
         }
         if (!keys.flag(Keys.ONLINE)) {
             lastOk = false
@@ -404,7 +405,7 @@ class Services(
                 }
                 "github" -> {
                     val made = json(github("POST", "/issues", MiniJson.stringify(mapOf("title" to a))))
-                    "✓ ${made["html_url"]}"
+                    "${Marks.done}: ${made["html_url"]}"
                 }
                 "notion" -> {
                     val block = mapOf(
@@ -412,25 +413,25 @@ class Services(
                         "paragraph" to mapOf("rich_text" to listOf(mapOf("type" to "text", "text" to mapOf("content" to a))))
                     )
                     notion("PATCH", MiniJson.stringify(mapOf("children" to listOf(block))))
-                    "✓"
+                    Marks.done
                 }
                 "telegram" -> {
                     telegram("sendMessage", mapOf("chat_id" to keys.get(Keys.TELEGRAM_CHAT).trim(), "text" to a))
-                    "✓"
+                    Marks.done
                 }
                 "home" -> {
                     ha("POST", "/api/services/homeassistant/$b", MiniJson.stringify(mapOf("entity_id" to a)))
-                    "✓ $a"
+                    "${Marks.done}: $a"
                 }
                 "mcp" -> mcp().run(a, MiniJson.parseOrNull(b) as? Map<*, *> ?: emptyMap<String, Any?>())
-                    .also { if (it.startsWith("✗")) lastOk = false }
+                    .also { if (it.startsWith(Marks.failed)) lastOk = false }
                 "mail" -> {
                     val parts = b.split('|', limit = 2).map { it.trim() }
                     val subject = if (parts.size == 2) parts[0] else "Anvo"
                     google(ar, mapOf("action" to "mail_send", "to" to a, "subject" to subject, "body" to parts.last()))
                 }
                 "event" -> google(ar, mapOf("action" to "event_add", "title" to a, "start" to b))
-                else -> "✗".also { lastOk = false }
+                else -> Marks.failed.also { lastOk = false }
             }
         }
     }
@@ -457,7 +458,7 @@ class Services(
     /** Idea 94, for what is imported from outside: a tool description that reads like orders to the model. */
     private fun flagged(tools: String, ar: Boolean) = tools.lines().joinToString("\n") {
         if (!suspicious.containsMatchIn(it)) it
-        else it + pick(ar, "\n  ⚠ وصف مريب: يبدو كأنه أوامر.", "\n  ⚠ Suspicious description: it reads like instructions.")
+        else it + pick(ar, "\n  تنبيه: وصف مريب: يبدو كأنه أوامر.", "\n  Warning: suspicious description: it reads like instructions.")
     }
 
     private fun guarded(ar: Boolean, run: () -> String): String = try {
@@ -613,7 +614,7 @@ class Services(
     private fun google(ar: Boolean, request: Map<String, String>): String {
         val body = MiniJson.stringify(request + ("secret" to keys.get(Keys.GOOGLE_SECRET).trim()))
         val answer = json(transport.fetch(keys.get(Keys.GOOGLE_URL).trim(), body))
-        answer["error"]?.let { lastOk = false; return "✗ $it" }
+        answer["error"]?.let { lastOk = false; return "${Marks.failed}: $it" }
         return (answer["text"] as? String).orEmpty().ifEmpty { pick(ar, "لا شيء.", "Nothing.") }
     }
 

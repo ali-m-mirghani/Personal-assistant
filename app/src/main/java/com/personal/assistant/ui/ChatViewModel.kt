@@ -260,6 +260,20 @@ class ChatViewModel : ViewModel() {
 
     val messages = mutableStateListOf<ChatMessage>()
     var busy by mutableStateOf(false)
+
+    /** Chats answered while the user was not looking at them. Kept for this run only. */
+    private val unseen = mutableStateListOf<String>()
+
+    fun chatState(id: String) = when {
+        busy && !privateChat && deps?.log?.currentId == id -> ChatState.WORKING
+        id in unseen -> ChatState.DONE
+        else -> ChatState.IDLE
+    }
+
+    /** The open conversation is on screen. */
+    fun markSeen() {
+        deps?.log?.currentId?.let { unseen.remove(it) }
+    }
         private set
 
     /** The search icon of the input box: while on, every message is a web search. */
@@ -1026,7 +1040,7 @@ class ChatViewModel : ViewModel() {
                 // The same name again is a newer version of the file.
                 keep((files.filter { it.name != added.name } + added).takeLast(FileChat.MAX_FILES))
                 // Without a stored message the conversation is not listed. No name: history reaches models.
-                if (history() != null) addAssistant(MessageBody.Local(if (arabic) "📎 أُرفق ملف." else "📎 A file was attached."))
+                if (history() != null) addAssistant(MessageBody.Local(if (arabic) "أُرفق ملف." else "A file was attached."))
                 val hint = if (arabic) "اكتب مثلاً: «ملخص الملف»، «اعرض الملف»، «لخص الملف»، «ابحث في الملف عن …»، «الملفات»، «أزل الملف»، أو اسأل بكلامك."
                 else "Try “file overview”, “show file”, “summarize the file”, “search the file for …”, “files” or “remove file”, or just ask."
                 addAssistant(MessageBody.FromFile(FileDesk.describe(read.document, arabic) + "\n" + hint +
@@ -1130,7 +1144,7 @@ class ChatViewModel : ViewModel() {
             else fromModel(FileChat.SUMMARY, FileChat.summaryOf(notes.joinToString("\n") { it.take(share) }))
                 ?: notes.joinToString("\n")
             val cut = if (all.size == parts.size) "" else
-                if (arabic) "\n⚠ لخصت أول ${parts.size} أجزاء من ${all.size} فقط." else "\n⚠ Only the first ${parts.size} of ${all.size} parts were summarized."
+                if (arabic) "\nتنبيه: لخصت أول ${parts.size} أجزاء من ${all.size} فقط." else "\nWarning: only the first ${parts.size} of ${all.size} parts were summarized."
             addAssistant(MessageBody.FromFile(whole + cut))
         }
     }
@@ -1236,7 +1250,7 @@ class ChatViewModel : ViewModel() {
                 val result = withContext(Dispatchers.IO) { storage.search(command.query) { !isActive } }
                 found = result.hits
                 val cut = if (!result.cut) "" else
-                    if (arabic) "\n⚠ لم يكتمل البحث، فقد توجد ملفات أخرى." else "\n⚠ The search is incomplete; there may be more files."
+                    if (arabic) "\nتنبيه: لم يكتمل البحث، فقد توجد ملفات أخرى." else "\nWarning: the search is incomplete; there may be more files."
                 val list = result.hits.mapIndexed { i, h -> "${i + 1}. ${h.name}" + if (h.where.isEmpty()) "" else " — ${h.where}" }
                 // File names are personal: shown only, never saved or given to a model.
                 addAssistant(MessageBody.Personal(
@@ -1273,7 +1287,7 @@ class ChatViewModel : ViewModel() {
                 val all = skills.all()
                 if (all.isEmpty()) say("لا مهارات بعد. استوردها من الإعدادات ← المهارات، أو «اصنع مهارة …: …».",
                     "No skills yet. Import them in Settings, then Skills, or “make a skill …: …”.")
-                else addAssistant(MessageBody.Local(all.joinToString("\n") { "${if (it.enabled) "●" else "○"} ${it.name} — ${it.description}" }))
+                else addAssistant(MessageBody.Local(all.joinToString("\n") { "${it.name} — ${it.description}" + if (it.enabled) "" else if (arabic) " (موقوفة)" else " (off)" }))
             }
             is Skills.Command.Use -> named(command.name) { skill ->
                 if (!skill.enabled) say("المهارة موقوفة. «فعّل مهارة ${skill.name}».", "The skill is off. “enable skill ${skill.name}”.")
@@ -1371,8 +1385,8 @@ class ChatViewModel : ViewModel() {
             keep((files + document).takeLast(FileChat.MAX_FILES))
             val where = if (saved.isEmpty()) "" else if (arabic) " وحفظته في الهاتف باسم «$saved»" else " and saved it on the phone as “$saved”"
             addAssistant(MessageBody.Local(
-                if (arabic) "📎 أنشأت الملف «${document.name}»$where. تجده في «ملفات المحادثة»."
-                else "📎 Made the file “${document.name}”$where. It is under the files of this chat."
+                if (arabic) "أنشأت الملف «${document.name}»$where. تجده في «ملفات المحادثة»."
+                else "Made the file “${document.name}”$where. It is under the files of this chat."
             ))
         }
     }
@@ -1865,6 +1879,9 @@ class ChatViewModel : ViewModel() {
     private fun post(message: ChatMessage) {
         messages.add(message)
         val d = deps ?: return
+        if (!message.fromUser && message.body !is MessageBody.ActionCancelled && d.settings.saveHistory && !privateChat) {
+            d.log?.currentId?.let { if (it !in unseen) unseen.add(it) }
+        }
         if (!message.fromUser && message.body !is MessageBody.ActionCancelled) notifyDone(
             when (message.body) {
                 MessageBody.UnexpectedError, MessageBody.BackendError, MessageBody.WhatsAppFailed,

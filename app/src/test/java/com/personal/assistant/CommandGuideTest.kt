@@ -21,6 +21,11 @@ import java.time.ZonedDateTime
 class CommandGuideTest {
     init { com.personal.assistant.features.Extras.read = { true } }
 
+    @Test fun everyGroupIsUnderOneHeading() {
+        val filed = com.personal.assistant.features.CommandGuide.Category.entries.flatMap { it.titles }
+        assertEquals(com.personal.assistant.features.CommandGuide.groups.map { it.titleEn }.sorted(), filed.sorted())
+    }
+
     @Test fun everyExampleIsUnderstood() {
         val now = ZonedDateTime.parse("2026-12-20T10:00:00+02:00")
         val phone = object : Phone {

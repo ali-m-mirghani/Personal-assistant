@@ -1,5 +1,8 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,7 +71,8 @@ internal fun FileAccessSettings() {
     if (state.folders) {
         state.chosen.forEach { folder ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("📁 ${folder.name}", modifier = Modifier.weight(1f))
+                LineIcon(Glyph.FOLDER, MaterialTheme.colorScheme.tertiary, Modifier.padding(end = 8.dp).size(20.dp))
+                Text(folder.name, modifier = Modifier.weight(1f))
                 TextButton(onClick = { storage.removeFolder(folder); state = storage.access.load() }) {
                     Text(stringResource(R.string.files_remove))
                 }

@@ -70,7 +70,7 @@ class ServicesTest {
         val fake = Fake()
         val services = services(fake, full())
         val ask = services.plan("send telegram: hello") as Plan.Ask
-        assertEquals("✓", services.execute(ask.call))
+        assertEquals(com.personal.assistant.lang.Marks.done, services.execute(ask.call))
         assertEquals("https://api.telegram.org/bott/sendMessage", fake.sent.single().second)
     }
 

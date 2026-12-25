@@ -2,6 +2,10 @@ package com.personal.assistant.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -13,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -51,15 +57,27 @@ enum class Glyph(val path: String) {
     GLOBE("M12 3a9 9 0 1 0 0.01 0z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"),
     REPLY("M4 5h16v11H10l-5 4v-4H4z M8 9h8 M8 12h5"),
     INFO("M12 3a9 9 0 1 0 0.01 0z M12 11v6 M12 7.5h0.01"),
+    CLOSE("M6 6l12 12 M18 6L6 18"),
+    THUMB_UP("M4 11h3v9H4z M7 11l4-8c2 0 3 1.5 2.5 3.5L13 9h6c1.2 0 2 1 1.7 2.2l-1.7 7c-.2 1-1 1.8-2 1.8H7"),
+    THUMB_DOWN("M17 4h3v9h-3z M17 13l-4 8c-2 0-3-1.5-2.5-3.5L11 15H5c-1.2 0-2-1-1.7-2.2l1.7-7c.2-1 1-1.8 2-1.8h10"),
+    PINNED("M9 3h6l-1 7 3 3H7l3-3z M12 13v8"),
+    BUG("M8 9h8v6a4 4 0 0 1-8 0z M10 9a2 3 0 0 1 4 0 M4 9l4 2 M20 9l-4 2 M4 14h4 M16 14h4 M5 20l4-3 M19 20l-4-3"),
+    STAR("M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8z"),
+    BRIEFCASE("M4 8h16v12H4z M9 8V5h6v3 M4 13h16"),
+    BULB("M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5c1 1 1 2 1 2.5h6c0-.5 0-1.5 1-2.5A6 6 0 0 0 12 3z"),
+    HEART("M12 20s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z"),
+    WARNING("M12 4L2.5 20h19z M12 10v4 M12 17h0.01"),
+    DASH("M6 12h12"),
     CHEVRON("M9 5l7 7-7 7")
 }
 
 /** [directional] icons point the other way in right-to-left layouts. */
 @Composable
-fun LineIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.dp), directional: Boolean = false) {
+fun LineIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.dp), directional: Boolean = false, description: String? = null) {
     val path = remember(glyph) { PathParser().parsePathString(glyph.path).toPath() }
     val flip = directional && LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(modifier) {
+    val labelled = if (description == null) modifier else modifier.semantics { contentDescription = description }
+    Canvas(labelled) {
         val unit = size.minDimension / 24f
         scale(if (flip) -unit else unit, unit, pivot = Offset.Zero) {
             val shift = if (flip) -24f else 0f
@@ -67,5 +85,14 @@ fun LineIcon(glyph: Glyph, color: Color, modifier: Modifier = Modifier.size(22.d
             drawPath(path, color, style = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawContext.transform.translate(-shift, 0f)
         }
+    }
+}
+
+/** A warning: the drawn triangle and its words. */
+@Composable
+fun WarningLine(text: String, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LineIcon(Glyph.WARNING, color, Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }

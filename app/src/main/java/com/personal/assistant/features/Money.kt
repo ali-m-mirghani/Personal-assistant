@@ -211,7 +211,7 @@ class Money(directory: File, private val clock: () -> ZonedDateTime, private val
         (by.keys + limits.keys - "total").sortedByDescending { by[it] ?: 0.0 }.forEach { key ->
             val used = by[key] ?: 0.0
             val bar = if (used > 0 && top > 0) "▮".repeat(Math.round(used / top * 8).toInt().coerceAtLeast(1)) + " " else ""
-            val tail = limits[key]?.let { " / ${money(it)}" + if (used > it) " ⚠" else "" } ?: ""
+            val tail = limits[key]?.let { " / ${money(it)}" + if (used > it) (if (ar) " (تجاوزت الحد)" else " (over the limit)") else "" } ?: ""
             out.add("▸ ${title(key, ar)} $bar${money(used)}$tail")
         }
         return out.joinToString("\n")

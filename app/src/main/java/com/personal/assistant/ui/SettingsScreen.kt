@@ -515,7 +515,7 @@ private val SECTION_TITLES: Map<String, List<Int>> = mapOf(
     "about" to listOf(R.string.about_title)
 )
 
-private fun extraLabel(extra: Extra): Int = when (extra) {
+internal fun extraLabel(extra: Extra): Int = when (extra) {
     Extra.PAPERS -> R.string.extra_papers
     Extra.MEMES -> R.string.extra_memes
     Extra.STUDY -> R.string.extra_study

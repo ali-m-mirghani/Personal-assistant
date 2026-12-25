@@ -162,7 +162,7 @@ private fun load(context: android.content.Context): List<Pair<Int, List<Item>>> 
         R.string.memory_about to lines("about.txt", 200),
         R.string.memory_phrases to lines("phrases.txt", 200) { it.joinToString(" ← ") },
         R.string.memory_ratings to lines("ratings.txt", 300) { p ->
-            (if (p.getOrNull(1) == "up") "👍 " else "👎 ") + p.getOrElse(3) { "" }
+            (if (p.getOrNull(1) == "up") "+ " else "- ") + p.getOrElse(3) { "" }
         },
         R.string.memory_missed to lines("missed.txt", 300),
         R.string.memory_facts to memory("notes.txt", 200),

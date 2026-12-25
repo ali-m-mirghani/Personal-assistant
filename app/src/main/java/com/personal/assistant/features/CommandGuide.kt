@@ -12,10 +12,26 @@ object CommandGuide {
         val titleEn: String,
         val ar: List<String>,
         val en: List<String>,
-        val online: Boolean = false
+        val online: Boolean = false,
+        /** Locked features this group needs; the guide shows their switches beside the examples. */
+        val extras: List<Extra> = emptyList()
     ) {
         fun title(arabic: Boolean) = if (arabic) titleAr else titleEn
         fun examples(arabic: Boolean) = if (arabic) ar else en
+    }
+
+    /** The guide's headings. A group is filed by its English title; CommandGuideTest checks none is left out. */
+    enum class Category(val ar: String, val en: String, val titles: List<String>) {
+        TASKS("المهام والمواعيد", "Tasks and time", listOf("Alarms and timers", "Reminders and tasks", "Smarter reminders", "Follow-up and summaries", "Edit calendar", "Place reminders", "Your day", "Routines")),
+        PHONE("الهاتف والرسائل", "Phone and messages", listOf("Messages and calls", "Apps and directions", "Phone controls", "Notifications", "Your own commands")),
+        FILES("الملفات والمشاريع", "Files and projects", listOf("Projects (side menu, then Projects)", "Attached file (+ then “Read here”)", "Card or receipt (after reading its picture)", "Phone files (Settings, then Files)", "Attached file: lock with a key file")),
+        STUDY("المذاكرة والكتابة", "Study and writing", listOf("Attached file: study (cloud model)", "Experts (cloud model)", "Analysis, wording and novels (cloud model)", "Skills (Settings, then Skills)", "Anvo tongue")),
+        INTERNET("الإنترنت", "Internet", listOf("Read a link", "Papers and memes", "From the internet")),
+        MONEY("المال والتسوق والحساب", "Money, shopping and sums", listOf("Shopping and notes", "Expenses", "Debts", "Sums and units")),
+        FAITH("الصلاة والمناسبات", "Prayer and occasions", listOf("Prayer and qibla", "Hijri date and occasions", "Adhan alerts")),
+        SELF("الذاكرة والخصوصية", "Memory and privacy", listOf("What Anvo remembers", "General memory", "Learning and crashes", "Privacy and log"));
+
+        fun title(arabic: Boolean) = if (arabic) ar else en
     }
 
     val groups = listOf(
@@ -178,32 +194,44 @@ object CommandGuide {
         Group(
             "المذاكرة (أرفق ملفاً، وتحتاج السحابة)", "Attached file: study (cloud model)",
             listOf("ذاكر لي الملف", "اختبرني من الملف", "بطاقات من الملف", "أسئلة المناقشة من الملف"),
-            listOf("help me study the file", "quiz me on the file", "flashcards from the file", "defense questions from the file")
+            listOf("help me study the file", "quiz me on the file", "flashcards from the file", "defense questions from the file"),
+            extras = listOf(Extra.STUDY)
         ),
         Group(
             "خبراء (تحتاج السحابة)", "Experts (cloud model)",
             listOf("خبير بايثون: كيف أقرأ ملف CSV؟", "خبير الإلكترونيات: كيف أختار منظم جهد؟"),
-            listOf("ask the java expert: what is an interface?", "reports expert: improve my abstract")
+            listOf("ask the java expert: what is an interface?", "reports expert: improve my abstract"),
+            extras = listOf(Extra.EXPERTS)
         ),
         Group(
             "لسان أنفو", "Anvo tongue",
             listOf("شفر بلسان أنفو: مرحبا", "فك لسان أنفو: vulo", "دليل لسان أنفو"),
-            listOf("write in anvo: hello", "read anvo: bibo", "anvo manual")
+            listOf("write in anvo: hello", "read anvo: bibo", "anvo manual"),
+            extras = listOf(Extra.TONGUE)
         ),
         Group(
             "تحليل وصياغة وروايات (تحتاج السحابة)", "Analysis, wording and novels (cloud model)",
             listOf("حلل: تأخر الرد يومين ثم جاء مقتضباً", "حلل صياغة: أرسل الملف الآن", "ناقش رواية: العراب"),
-            listOf("analyze: sales fell after the price change", "analyze the wording of: send it now", "discuss the novel: The Godfather")
+            listOf("analyze: sales fell after the price change", "analyze the wording of: send it now", "discuss the novel: The Godfather"),
+            extras = listOf(Extra.ANALYSIS, Extra.NOVELS)
         ),
         Group(
             "تشفير بملف مفتاح (أرفق الملف)", "Attached file: lock with a key file",
             listOf("شفر بهذا الملف: نص سري", "فك بهذا الملف: ANVO1:..."),
-            listOf("lock with this file: a secret", "unlock with this file: ANVO1:...")
+            listOf("lock with this file: a secret", "unlock with this file: ANVO1:..."),
+            extras = listOf(Extra.KEYLOCK)
+        ),
+        Group(
+            "أوراق علمية وميمز", "Papers and memes",
+            listOf("ابحث عن أوراق علمية عن solar inverter", "ميم عن الامتحانات"),
+            listOf("find papers about solar inverter", "find a meme about exams"),
+            online = true,
+            extras = listOf(Extra.PAPERS, Extra.MEMES)
         ),
         Group(
             "من الإنترنت", "From the internet",
-            listOf("ابحث في الإنترنت عن أخبار الفضاء", "الطقس في الخرطوم", "ويكيبيديا النيل", "آخر الأخبار", "ابحث عن أوراق علمية عن solar inverter", "ميم عن الامتحانات"),
-            listOf("search the web for space news", "weather in Khartoum", "wikipedia Nile", "latest news", "find papers about solar inverter", "find a meme about exams"),
+            listOf("ابحث في الإنترنت عن أخبار الفضاء", "الطقس في الخرطوم", "ويكيبيديا النيل", "آخر الأخبار"),
+            listOf("search the web for space news", "weather in Khartoum", "wikipedia Nile", "latest news"),
             online = true
         )
     )

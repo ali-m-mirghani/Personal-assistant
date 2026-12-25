@@ -1,5 +1,6 @@
 package com.personal.assistant.net
 
+import com.personal.assistant.lang.Marks
 import com.personal.assistant.data.MiniJson
 import java.io.IOException
 
@@ -18,7 +19,7 @@ class Mcp(private val transport: Transport, private val url: String, private val
         val result = call("tools/call", mapOf("name" to tool, "arguments" to arguments), tool)
         val text = list(result["content"]).map { map(it) }.mapNotNull { it["text"] as? String }.joinToString("\n")
         val shown = text.ifEmpty { MiniJson.stringify(result) }.take(3000)
-        return (if (result["isError"] == true) "✗ " else "") + shown
+        return (if (result["isError"] == true) "${Marks.failed}: " else "") + shown
     }
 
     private fun call(method: String, params: Map<String, Any?>, name: String?): Map<*, *> {

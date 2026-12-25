@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.size
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -78,7 +79,7 @@ fun PreviewScreen(document: Document, original: ByteArray?, path: File?, onAsk: 
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onClose) { Text("✕") }
+                    TextButton(onClick = onClose) { LineIcon(Glyph.CLOSE, MaterialTheme.colorScheme.primary, Modifier.size(18.dp), description = stringResource(R.string.close_mark)) }
                     Text(document.name, maxLines = 1, style = MaterialTheme.typography.titleSmall)
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {

@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.sp
@@ -52,6 +53,7 @@ fun ChatDrawer(
     onCommand: (String) -> Unit,
     onSettings: () -> Unit,
     onCommands: () -> Unit,
+    stateOf: (String) -> ChatState,
     shownTitle: (String) -> String = { it },
     /** Null when there is nothing to share: an empty or private chat. */
     onShare: (() -> Unit)? = null
@@ -106,7 +108,7 @@ fun ChatDrawer(
                     // Only the latest here; a search shows more. All of them are on their own screen.
                     chats.take(if (query.isBlank()) 20 else 50).forEach { chat ->
                         val title = shownTitle(chat.title)
-                        ChatRow(chat, title, onClick = { onOpenChat(chat.id) }, onLongClick = { onEditChat(chat) })
+                        ChatRow(chat, title, stateOf(chat.id), onClick = { onOpenChat(chat.id) }, onLongClick = { onEditChat(chat) })
                     }
                     if (onViewAll != null) {
                         TextButton(onClick = onViewAll, modifier = Modifier.fillMaxWidth()) {
@@ -135,7 +137,7 @@ fun ChatDrawer(
 /** An earlier conversation: tap opens it, a long press offers to edit it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatRow(chat: Conversations.Summary, title: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ChatRow(chat: Conversations.Summary, title: String, state: ChatState, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -147,7 +149,8 @@ private fun ChatRow(chat: Conversations.Summary, title: String, onClick: () -> U
     ) {
         if (chat.color != 0 || chat.icon.isNotEmpty()) ChatBadge(title, chat.color, chat.icon, size = 24)
         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (chat.pinned) Text("📌", style = MaterialTheme.typography.labelSmall)
+        ChatDot(state)
+        if (chat.pinned) LineIcon(Glyph.PINNED, MaterialTheme.colorScheme.tertiary, Modifier.size(16.dp))
     }
 }
 

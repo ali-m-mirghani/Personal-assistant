@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +36,18 @@ import com.personal.assistant.data.Conversations
 
 /** Index 1.. of [Conversations.Meta.color]; 0 is none. */
 private val CHAT_COLORS = listOf(0xFFB8237F, 0xFF7A3FB0, 0xFF2F78B7, 0xFF27855A, 0xFFAD7413, 0xFFB4472F)
-private val CHAT_ICONS = listOf("⭐", "💼", "📚", "🛒", "🏠", "✈️", "💡", "❤️")
+private val CHAT_ICONS = listOf(
+    "star" to Glyph.STAR, "work" to Glyph.BRIEFCASE, "book" to Glyph.BOOK, "cart" to Glyph.CART,
+    "home" to Glyph.HOME, "travel" to Glyph.PLANE, "idea" to Glyph.BULB, "heart" to Glyph.HEART
+)
+
+/** Chats saved before 0.50 stored an emoji (written here as code points); each keeps its meaning. */
+private val OLD_ICONS = mapOf(
+    "\u2B50" to "star", "\uD83D\uDCBC" to "work", "\uD83D\uDCDA" to "book", "\uD83D\uDED2" to "cart",
+    "\uD83C\uDFE0" to "home", "\u2708\uFE0F" to "travel", "\uD83D\uDCA1" to "idea", "\u2764\uFE0F" to "heart"
+)
+
+private fun iconId(stored: String) = OLD_ICONS[stored] ?: stored
 
 /** The round mark before a chat: its icon, or the first letter of its title, on its color. */
 @Composable
@@ -46,9 +58,13 @@ fun ChatBadge(title: String, color: Int, icon: String, size: Int = 40) {
         Modifier.size(size.dp).clip(CircleShape).background(back ?: colors.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            icon.ifEmpty { title.trim().let { t -> if (t.isEmpty()) "" else String(Character.toChars(t.codePointAt(0))) } },
-            color = if (back != null) Color.White else colors.onSurfaceVariant,
+        val tint = if (back != null) Color.White else colors.onSurfaceVariant
+        val glyph = CHAT_ICONS.firstOrNull { it.first == iconId(icon) }?.second
+        if (glyph != null) LineIcon(glyph, tint, Modifier.size((size * 0.6f).dp))
+        else Text(
+            // The first letter of the title; a title that starts with a picture gets no letter.
+            title.trim().firstOrNull { it.isLetterOrDigit() }?.toString().orEmpty(),
+            color = tint,
             style = if (size >= 36) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium
         )
     }
@@ -60,7 +76,7 @@ fun ChatEditDialog(vm: ChatViewModel, chat: Conversations.Summary, onClose: () -
     val colors = MaterialTheme.colorScheme
     var title by remember(chat.id) { mutableStateOf(chat.title) }
     var color by remember(chat.id) { mutableStateOf(chat.color) }
-    var icon by remember(chat.id) { mutableStateOf(chat.icon) }
+    var icon by remember(chat.id) { mutableStateOf(iconId(chat.icon)) }
     var deleting by remember(chat.id) { mutableStateOf(false) }
 
     if (deleting) {
@@ -106,14 +122,17 @@ fun ChatEditDialog(vm: ChatViewModel, chat: Conversations.Summary, onClose: () -
                 }
                 Text(iconLabel, style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    (listOf("") + CHAT_ICONS).forEach { option ->
+                    (listOf("" to null) + CHAT_ICONS).forEach { (option, glyph) ->
                         Box(
                             Modifier.size(40.dp).clip(CircleShape)
                                 .background(if (icon == option) colors.primaryContainer else Color.Transparent)
                                 .clickable { icon = option }
                                 .semantics { selected = icon == option },
                             contentAlignment = Alignment.Center
-                        ) { Text(option.ifEmpty { "∅" }, style = MaterialTheme.typography.titleMedium) }
+                        ) {
+                            if (glyph == null) LineIcon(Glyph.CLOSE, colors.onSurfaceVariant)
+                            else LineIcon(glyph, colors.onSurface, description = option)
+                        }
                     }
                 }
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -127,7 +146,8 @@ fun ChatEditDialog(vm: ChatViewModel, chat: Conversations.Summary, onClose: () -
                         (listOf("" to stringResource(R.string.project_none)) +
                             projects.filter { !it.archived || it.id == inProject }.map { it.id to it.name }).forEach { (id, label) ->
                             TextButton(onClick = { vm.moveChat(chat.id, id); inProject = id }) {
-                                Text(if (inProject == id) "✓ $label" else label)
+                                if (inProject == id) LineIcon(Glyph.CHECK, colors.primary, Modifier.padding(end = 4.dp).size(16.dp))
+                                Text(label)
                             }
                         }
                     }

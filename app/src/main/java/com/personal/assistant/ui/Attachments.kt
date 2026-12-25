@@ -62,7 +62,7 @@ fun Attachments(
     open: Boolean, onClose: () -> Unit,
     onCommand: (String) -> Unit, onSaveText: (String) -> Unit,
     attached: List<String>, canRead: Boolean, onRead: (Document.Read, Boolean) -> Unit, onDetach: (Int) -> Unit, onOpen: (Int) -> Unit,
-    onFill: (String) -> Unit
+    onFill: (String) -> Unit, onGuide: () -> Unit
 ) {
     val context = LocalContext.current
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,8 +76,11 @@ fun Attachments(
     if (attached.isNotEmpty()) {
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             attached.forEachIndexed { index, name ->
-                TextButton(onClick = { onOpen(index) }) { Text("📄 $name", maxLines = 1) }
-                TextButton(onClick = { onDetach(index) }) { Text("✕") }
+                TextButton(onClick = { onOpen(index) }) {
+                            LineIcon(Glyph.FILE, MaterialTheme.colorScheme.primary, Modifier.size(18.dp))
+                            Text(name, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                        }
+                TextButton(onClick = { onDetach(index) }) { LineIcon(Glyph.CLOSE, MaterialTheme.colorScheme.primary, Modifier.size(18.dp), description = stringResource(R.string.close_mark)) }
             }
         }
     }
@@ -147,6 +150,18 @@ fun Attachments(
                     }
                     Tile(Glyph.IMAGE, R.string.attach_photos, Modifier.weight(1f)) { onClose(); photos.launch("image/*") }
                     Tile(Glyph.FILE, R.string.attach_file, Modifier.weight(1f)) { onClose(); files.launch(arrayOf("*/*")) }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onClose(); onGuide() }.padding(horizontal = 24.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LineIcon(Glyph.INFO, MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(R.string.commands_title), style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f).padding(horizontal = 16.dp)
+                    )
+                    LineIcon(Glyph.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(18.dp), directional = true)
                 }
 
                 Heading(R.string.menu_offline)

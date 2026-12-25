@@ -364,14 +364,14 @@ private fun CreateFileContent(
     Text(stringResource(R.string.card_file_create_title), style = MaterialTheme.typography.titleSmall)
     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
         p.notes.forEach { note ->
-            Text(
-                "⚠ " + stringResource(when (note) {
+            WarningLine(
+                stringResource(when (note) {
                     FileNote.WRITTEN -> R.string.card_file_note_written
                     FileNote.TEXT_ONLY -> R.string.card_file_note_text_only
                     FileNote.FIRST_SHEET -> R.string.card_file_note_first_sheet
                     FileNote.PARTIAL -> R.string.card_file_note_partial
                 }),
-                style = MaterialTheme.typography.bodySmall
+                MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         ScanField(R.string.card_file_name, name) { name = it }
@@ -416,7 +416,7 @@ internal fun SkillReview(p: PendingAction.ReviewSkill, onSave: (String, String, 
 
     Text(stringResource(R.string.skill_review_title), style = MaterialTheme.typography.titleSmall)
     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-        if (p.written) Text("⚠ " + stringResource(R.string.card_file_note_written), style = MaterialTheme.typography.bodySmall)
+        if (p.written) WarningLine(stringResource(R.string.card_file_note_written), MaterialTheme.colorScheme.onSurfaceVariant)
         ScanField(R.string.skill_name, name) { name = it }
         ScanField(R.string.skill_description, description) { description = it }
         OutlinedTextField(
@@ -427,7 +427,7 @@ internal fun SkillReview(p: PendingAction.ReviewSkill, onSave: (String, String, 
         )
         if (p.files.isNotEmpty()) Text(p.files.keys.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
         if (p.files.keys.any { it.startsWith("scripts/") }) {
-            Text("⚠ " + stringResource(R.string.skill_scripts), color = MaterialTheme.colorScheme.error)
+            WarningLine(stringResource(R.string.skill_scripts), MaterialTheme.colorScheme.error)
         }
     }
     if (p.failed) Text(stringResource(R.string.skill_failed), color = MaterialTheme.colorScheme.error)

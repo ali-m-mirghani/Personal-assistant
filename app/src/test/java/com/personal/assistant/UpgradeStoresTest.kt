@@ -50,7 +50,7 @@ class UpgradeStoresTest {
         put("missed.txt", "أمر غريب")
         val learning = Learning(dir)
         assertEquals("شغل الكشاف", learning.meaning("نورني"))
-        assertTrue(learning.summary(false).startsWith("Ratings: 1 👍, 0 👎"))
+        assertTrue(learning.summary(false).startsWith("Ratings: 1 good, 0 bad"))
         assertEquals(listOf("أمر غريب"), learning.missedAll())
         put("crash.txt", "== t | Anvo 0.30.0 | phone", "java.lang.IllegalStateException")
         assertTrue(CrashLog(dir).report().contains("IllegalStateException"))

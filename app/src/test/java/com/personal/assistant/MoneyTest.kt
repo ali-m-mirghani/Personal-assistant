@@ -36,7 +36,7 @@ class MoneyTest {
         assertEquals("سجّلت 50 على الغداء.", say("صرفت 50 على الغداء"))
         assertTrue(say("صرفت 35 على القهوة").contains("اقتربت من حد طعام: 85 / 100"))
         assertTrue(say("صرفت 40 على شاي").contains("تجاوزت حد طعام: 125 / 100"))
-        assertTrue(say("الميزانية").contains("125 / 100 ⚠"))
+        assertTrue(say("الميزانية").contains("125 / 100 (تجاوزت الحد)"))
         say("حد الطعام 0")
         assertEquals("سجّلت 5 على شاي.", say("صرفت 5 على شاي"))
     }
@@ -45,7 +45,7 @@ class MoneyTest {
         say("صرفت 10 على =1+1")
         val ask = features.plan("صدّر المصاريف") as Outcome.Ask
         assertEquals("", shared)
-        assertEquals("✓", features.run(ask.call))
+        assertEquals(com.personal.assistant.lang.Marks.done, features.run(ask.call))
         assertTrue(shared.startsWith("\uFEFFdate,amount"))
         assertTrue(shared.contains("\"'=1+1\""))
     }

@@ -480,7 +480,7 @@
     <string name="style_companion">Chatty companion</string>
     <string name="style_stubborn">Playfully stubborn</string>
     <string name="setting_instructions">Your own instructions (length, dialect, style)</string>
-    <string name="commands_title">What can I say?</string>
+    <string name="commands_title">What Anvo can do</string>
     <string name="commands_hint">Tap an example to put it in the message box, then edit and send.</string>
     <string name="commands_search">Search commands</string>
     <string name="commands_none">No matching command.</string>
@@ -568,7 +568,7 @@
     <string name="export_saved">Saved.</string>
     <string name="export_failed">Could not export.</string>
     <string name="check_title">Self check</string>
-    <string name="check_legend">✓ works  ✗ needs attention  ○ optional, off</string>
+    <string name="check_legend">Tick: works. Cross: needs attention. Dash: optional, off.</string>
     <string name="check_yes">Yes</string>
     <string name="check_no">No</string>
     <string name="check_missing">Not downloaded</string>
@@ -805,7 +805,7 @@
     <string name="preview_text_only">The original is not kept, so this is only its text.</string>
     <string name="preview_script">Run JavaScript (interactive preview)</string>
     <string name="preview_cut">Only the first %1$d rows are shown.</string>
-    <string name="files_button">📎 Chat files (%1$d)</string>
+    <string name="files_button">Chat files (%1$d)</string>
     <string name="files_all">All</string>
     <string name="files_mine">Mine</string>
     <string name="files_assistant">From the assistant</string>
@@ -898,4 +898,11 @@
     <string name="trace_log_refresh">Refresh the log</string>
     <string name="trace_log_copy">Copy the log</string>
     <string name="trace_log_clear">Clear the log</string>
+    <string name="commands_locked">Locked, open to turn on</string>
+    <string name="commands_try">Try</string>
+    <string name="rate_up">Good reply</string>
+    <string name="rate_down">Bad reply</string>
+    <string name="close_mark">Close</string>
+    <string name="chat_working">Working</string>
+    <string name="chat_done">Done, not read yet</string>
 </resources>

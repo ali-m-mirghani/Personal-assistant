@@ -1,5 +1,6 @@
 package com.personal.assistant.files
 
+import com.personal.assistant.lang.Marks
 import com.personal.assistant.features.Extra
 import com.personal.assistant.features.Extras
 import com.personal.assistant.lang.TextNormalizer
@@ -140,7 +141,7 @@ object FileDesk {
         }
         val label = if (ar) listOf("المجموع", "المتوسط", "الأكبر", "الأصغر")[op] else listOf("Sum", "Average", "Largest", "Smallest")[op]
         val skipped = if (figures.skipped == 0) "" else
-            if (ar) "\n⚠ تُركت ${figures.skipped} خلية ليست أرقاماً." else "\n⚠ Left out ${figures.skipped} cells that are not numbers."
+            if (ar) "\nتنبيه: تُركت ${figures.skipped} خلية ليست أرقاماً." else "\nWarning: left out ${figures.skipped} cells that are not numbers."
         val count = if (ar) "من ${figures.values.size} قيمة" else "of ${figures.values.size} values"
         return Reply.Say("$label «${table.header[c]}»: ${plain(value)} ($count)$skipped")
     }
@@ -182,7 +183,7 @@ object FileDesk {
             val label = if (ar) listOf("المجموع", "المتوسط", "الأكبر", "الأصغر")[op] else listOf("Sum", "Average", "Largest", "Smallest")[op]
             val count = if (ar) "من ${figures.values.size} قيمة" else "of ${figures.values.size} values"
             val skipped = if (figures.skipped == 0) "" else
-                if (ar) " ⚠ تُركت ${figures.skipped} خلية ليست أرقاماً." else " ⚠ Left out ${figures.skipped} cells that are not numbers."
+                if (ar) " تنبيه: تُركت ${figures.skipped} خلية ليست أرقاماً." else " Warning: left out ${figures.skipped} cells that are not numbers."
             "${d.name} — $label «${table.header[c]}»: ${plain(value)} ($count)$skipped"
         }
         return found.ifEmpty { null }?.joinToString("\n")
@@ -194,7 +195,7 @@ object FileDesk {
 
     fun describe(document: Document, ar: Boolean): String {
         val out = ArrayList<String>()
-        out.add("📄 ${document.name} — ${document.kind.name}")
+        out.add("${document.name} — ${document.kind.name}")
         val table = document.table
         if (table != null) {
             out.add(if (ar) "الصفوف: ${table.rows.size}، الأعمدة: ${table.header.joinToString("، ")}" else "Rows: ${table.rows.size}, columns: ${table.header.joinToString(", ")}")
@@ -202,7 +203,7 @@ object FileDesk {
             out.add(if (ar) "الأسطر: ${document.lines.size}" else "Lines: ${document.lines.size}")
         }
         document.warnings.forEach { w ->
-            out.add("⚠ " + when (w) {
+            out.add(Marks.warning + " " + when (w) {
                 Document.Warning.NOT_VALID_JSON -> if (ar) "بنية JSON غير سليمة، فقرأته نصاً." else "Not valid JSON, so it is read as text."
                 Document.Warning.UNEVEN_ROWS -> if (ar) "بعض الصفوف لا تطابق عدد الأعمدة." else "Some rows do not match the number of columns."
                 Document.Warning.TOO_MANY_LINES -> if (ar) "قرأت أول ${Document.MAX_LINES} سطر فقط." else "Only the first ${Document.MAX_LINES} lines were read."

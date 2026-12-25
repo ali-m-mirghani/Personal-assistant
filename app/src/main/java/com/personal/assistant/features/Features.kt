@@ -1,5 +1,6 @@
 package com.personal.assistant.features
 
+import com.personal.assistant.lang.Marks
 import com.personal.assistant.data.SafeFile
 import com.personal.assistant.ai.LocalToolSchemas
 import com.personal.assistant.ai.ToolCall
@@ -491,15 +492,15 @@ class Features(
                         val all = store.all()
                         store.save(all - matches(all, query).toSet())
                     }
-                }.let { if (it) "✓" else "✗" }
+                }.let { if (it) Marks.done else Marks.failed }
             }
-            LocalToolSchemas.EXPORT_EXPENSES -> if (money.export()) "✓" else "✗"
+            LocalToolSchemas.EXPORT_EXPENSES -> if (money.export()) Marks.done else Marks.failed
             "run_routine" -> stepsOf(arg("steps")).joinToString("\n") { step ->
                 val done = controlFor(n(step))?.let { phone?.perform(it) } == true
-                (if (done) "✓ " else "✗ ") + step
+                (if (done) Marks.done else Marks.failed) + ": " + step
             }
             "morning_summary" -> summary(arg("lang") == "ar", withNotifications = true)
-            "save_shared" -> if (added(jots, arg("text"))) "✓" else "✗"
+            "save_shared" -> if (added(jots, arg("text"))) Marks.done else Marks.failed
             else -> null
         }
     }

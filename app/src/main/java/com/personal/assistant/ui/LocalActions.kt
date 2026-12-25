@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import com.personal.assistant.lang.Marks
 import com.personal.assistant.contacts.People
 import com.personal.assistant.actions.IsoTime
 import com.personal.assistant.ai.LocalToolSchemas
@@ -265,10 +266,10 @@ class LocalActions(
                 else MessageBody.ReplyFailed
             LocalToolSchemas.FORGET_ABOUT, LocalToolSchemas.IMPORT_MEMORY,
             LocalToolSchemas.CLEAR_MEMORY, LocalToolSchemas.CLEAR_SENSITIVE ->
-                MessageBody.Local(if (desk?.run(call) == true) "✓" else "✗")
+                MessageBody.Local(if (desk?.run(call) == true) Marks.done else Marks.failed)
             LocalToolSchemas.LEARN_PHRASE, LocalToolSchemas.CLEAR_LEARNED,
             LocalToolSchemas.EXPORT_MISSED, LocalToolSchemas.SHARE_CRASH ->
-                MessageBody.Local(if (learning?.run(call) == true) "✓" else "✗")
+                MessageBody.Local(if (learning?.run(call) == true) Marks.done else Marks.failed)
             else -> features?.run(call).also { offerFeatureUndo() }?.let { MessageBody.Local(it) }
                 ?: MessageBody.UnexpectedError
         }

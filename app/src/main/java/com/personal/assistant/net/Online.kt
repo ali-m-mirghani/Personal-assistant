@@ -1,5 +1,6 @@
 package com.personal.assistant.net
 
+import com.personal.assistant.lang.Marks
 import com.personal.assistant.features.Extra
 import com.personal.assistant.features.Extras
 import com.personal.assistant.data.MiniJson
@@ -268,7 +269,7 @@ class Online(
                     .joinToString("\n") { "• ${it.first}\n${it.second}" }
                     .ifEmpty { source + " — ?" }
             } catch (e: IOException) {
-                "$source — ✗"
+                "$source — ${Marks.failed}"
             }
         }
     }

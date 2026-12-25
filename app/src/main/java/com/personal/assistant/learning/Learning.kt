@@ -95,7 +95,7 @@ class Learning(directory: File, private val clock: () -> Long = System::currentT
         val rows = ratings.all().map { it.split('\t') }.filter { it.size == 5 }
         val up = rows.count { it[1] == "up" }
         if (learned.isEmpty() && rows.isEmpty()) return if (ar) "لم أتعلم شيئاً بعد." else "I have not learned anything yet."
-        val head = if (ar) "التقييمات: $up 👍 و${rows.size - up} 👎" else "Ratings: $up 👍, ${rows.size - up} 👎"
+        val head = if (ar) "التقييمات: $up جيد و${rows.size - up} غير جيد" else "Ratings: $up good, ${rows.size - up} bad"
         return (listOf(head) + learned).joinToString("\n")
     }
 
