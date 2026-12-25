@@ -63,8 +63,8 @@ object MemoryPolicy {
 
     fun idleUnloadSeconds(t: Tier): Int = when (t) {
         Tier.S -> 15
-        Tier.M -> 60
-        Tier.L -> 120
+        Tier.M -> 600
+        Tier.L -> 600
     }
 
     /**

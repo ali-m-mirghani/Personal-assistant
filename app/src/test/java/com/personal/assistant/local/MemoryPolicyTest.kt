@@ -35,8 +35,8 @@ class MemoryPolicyTest {
         assertEquals(2048, MemoryPolicy.nCtx(Tier.M))
         assertEquals(2048, MemoryPolicy.nCtx(Tier.L))
         assertEquals(15, MemoryPolicy.idleUnloadSeconds(Tier.S))
-        assertEquals(60, MemoryPolicy.idleUnloadSeconds(Tier.M))
-        assertEquals(120, MemoryPolicy.idleUnloadSeconds(Tier.L))
+        assertEquals(600, MemoryPolicy.idleUnloadSeconds(Tier.M))
+        assertEquals(600, MemoryPolicy.idleUnloadSeconds(Tier.L))
     }
 
     @Test fun threadsAreCappedAndHalvedWhenReduced() {
