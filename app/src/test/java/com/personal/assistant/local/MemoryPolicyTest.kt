@@ -40,11 +40,11 @@ class MemoryPolicyTest {
     }
 
     @Test fun threadsAreCappedAndHalvedWhenReduced() {
-        assertEquals(4, MemoryPolicy.threads(Tier.L, 8, false))
-        assertEquals(4, MemoryPolicy.threads(Tier.M, 16, false))
+        assertEquals(2, MemoryPolicy.threads(Tier.L, 8, false))
+        assertEquals(2, MemoryPolicy.threads(Tier.M, 16, false))
         assertEquals(2, MemoryPolicy.threads(Tier.S, 8, false))
         assertEquals(1, MemoryPolicy.threads(Tier.M, 1, false))
-        assertEquals(2, MemoryPolicy.threads(Tier.L, 8, true))
+        assertEquals(1, MemoryPolicy.threads(Tier.L, 8, true))
         assertEquals(1, MemoryPolicy.threads(Tier.S, 2, true))
         assertEquals(200, MemoryPolicy.maxNewTokens(false))
         assertTrue(MemoryPolicy.maxNewTokens(true) < MemoryPolicy.maxNewTokens(false))

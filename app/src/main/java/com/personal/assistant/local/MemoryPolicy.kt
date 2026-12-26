@@ -47,6 +47,7 @@ object MemoryPolicy {
 
     /** Longest reply, in tokens. A tool call is about 60; a short chat reply fits easily. */
     const val MAX_NEW_TOKENS = 200
+    const val MAX_THREADS = 2
     const val MAX_NEW_TOKENS_REDUCED = 96
 
     fun tierFor(totalMemMb: Long, isLowRamDevice: Boolean, isArm64: Boolean): Tier = when {
@@ -68,12 +69,12 @@ object MemoryPolicy {
     }
 
     /**
-     * Inference threads: S at most 2, M and L at most 4, never more than half the cores (at least 1).
+     * Inference threads: at most 2, never more than half the cores (at least 1). With 4, ggml's threads wait for
+     * the slowest one; on a 2 big + 6 little phone reading fell from 35 to 7 tokens/s while 2 threads kept 27.
      * [reduced] (power saver or a hot phone) halves that again.
      */
     fun threads(t: Tier, cores: Int, reduced: Boolean): Int {
-        val cap = if (t == Tier.S) 2 else 4
-        val base = (cores / 2).coerceIn(1, cap)
+        val base = (cores / 2).coerceIn(1, MAX_THREADS)
         return if (reduced) (base / 2).coerceAtLeast(1) else base
     }
 
