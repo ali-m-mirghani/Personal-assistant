@@ -186,7 +186,7 @@ fun SettingsScreen(
     if (minds) {
         BackHandler { minds = false }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconSlot(stringResource(R.string.back), { minds = false }) { BackIcon(colors.onBackground) }
+            ScreenHeader(stringResource(R.string.group_minds)) { minds = false }
             Section(R.string.section_model) {
                 ModelSection(settings, models, onOpenDiagnostics)
                 SpeechModelSection(settings, models)

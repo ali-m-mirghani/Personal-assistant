@@ -917,4 +917,9 @@
     <string name="memory_filter_money">المال</string>
     <string name="memory_filter_learning">التعلّم</string>
     <string name="trace_speed_test">اختبار السرعة</string>
+    <string name="drawer_pinned">المثبتة</string>
+    <string name="drawer_today">اليوم</string>
+    <string name="drawer_yesterday">أمس</string>
+    <string name="drawer_week">الأسبوع الماضي</string>
+    <string name="drawer_older">أقدم</string>
 </resources>

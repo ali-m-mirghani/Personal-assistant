@@ -1,5 +1,8 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,10 +61,7 @@ fun ProjectsScreen(vm: ChatViewModel, onOpenChat: (String) -> Unit, onNewChat: (
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { if (open != null) openId = "" else onClose() }) { Text(stringResource(R.string.back)) }
-                Text(open?.name ?: stringResource(R.string.projects_title), style = MaterialTheme.typography.titleLarge)
-            }
+            ScreenHeader(open?.name ?: stringResource(R.string.projects_title)) { if (open != null) openId = "" else onClose() }
             if (open == null) ProjectList(store, all, { openId = it }, { changes++ })
             else ProjectPage(vm, store, open, changes, { changes++ }, onOpenChat, onNewChat) { openId = "" }
         }
@@ -80,11 +80,19 @@ private fun ProjectList(store: Projects, all: List<Projects.Project>, onOpen: (S
     val shown = all.filter { it.archived == archived }
     if (shown.isEmpty()) Text(stringResource(R.string.projects_empty))
     shown.forEach { p ->
-        Column(Modifier.fillMaxWidth().clickable { onOpen(p.id) }.padding(vertical = 12.dp)) {
-            Text(p.name, style = MaterialTheme.typography.titleMedium)
-            if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+        Surface(
+            shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { onOpen(p.id) }
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                LineIcon(Glyph.FOLDER, MaterialTheme.colorScheme.tertiary)
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    Text(p.name, style = MaterialTheme.typography.titleMedium)
+                    if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
+                LineIcon(Glyph.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(18.dp), directional = true)
+            }
         }
-        HorizontalDivider()
     }
     TextButton(onClick = { archived = !archived }) {
         Text(stringResource(if (archived) R.string.project_show_active else R.string.project_show_archived))

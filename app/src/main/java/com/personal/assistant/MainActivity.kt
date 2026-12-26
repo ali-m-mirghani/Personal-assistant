@@ -275,6 +275,8 @@ open class MainActivity : ComponentActivity() {
                     )
                     // 0 chat, 1 settings, 2 assistant setup, 3 model diagnostics, 4 memory, 5 people. First run starts on the assistant setup
                     // unless Anvo already is the default assistant.
+                    // Where the back button of "my copy" returns to.
+                    var personaFromChat by rememberSaveable { mutableStateOf(false) }
                     var screen by rememberSaveable {
                         mutableStateOf(
                             if (!settings.onboardingDone && !AssistantSetup.isDefault(applicationContext)) SCREEN_SETUP
@@ -341,7 +343,7 @@ open class MainActivity : ComponentActivity() {
                                 Alerts.reschedule(applicationContext, force = true)
                                 Reminders.reschedule(applicationContext)
                             },
-                            onOpenPersona = { screen = SCREEN_PERSONA }
+                            onOpenPersona = { personaFromChat = false; screen = SCREEN_PERSONA }
                         )
                         SCREEN_DIAGNOSTICS -> DiagnosticsScreen(models = models, onBack = { screen = SCREEN_SETTINGS })
                         SCREEN_MEMORY ->
@@ -352,9 +354,10 @@ open class MainActivity : ComponentActivity() {
                             }
                         SCREEN_PERSONA -> {
                             // Drawn over, not instead of, so the file picker keeps its result after a relock.
-                            PersonaScreen(onBack = { screen = SCREEN_SETTINGS })
+                            val leave = { screen = if (personaFromChat) SCREEN_CHAT else SCREEN_SETTINGS }
+                            PersonaScreen(onBack = leave)
                             if (settings.lockMode == 2 && !AppLock.unlocked && AppLock.possible(applicationContext)) {
-                                LockScreen(onBack = { screen = SCREEN_SETTINGS })
+                                LockScreen(onBack = leave)
                             }
                         }
                         else -> ChatScreen(
@@ -363,7 +366,8 @@ open class MainActivity : ComponentActivity() {
                             speechInput = speechInput,
                             speechOutput = speechOutput,
                             onOpenSettings = { screen = SCREEN_SETTINGS },
-                            onOpenMemory = { screen = SCREEN_MEMORY }
+                            onOpenMemory = { screen = SCREEN_MEMORY },
+                            onOpenPersona = { personaFromChat = true; screen = SCREEN_PERSONA }
                         )
                     }
                     // Drawn over the screens, so a pending file picker keeps its result.

@@ -917,4 +917,9 @@
     <string name="memory_filter_money">Money</string>
     <string name="memory_filter_learning">Learning</string>
     <string name="trace_speed_test">Speed test</string>
+    <string name="drawer_pinned">Pinned</string>
+    <string name="drawer_today">Today</string>
+    <string name="drawer_yesterday">Yesterday</string>
+    <string name="drawer_week">Last week</string>
+    <string name="drawer_older">Older</string>
 </resources>

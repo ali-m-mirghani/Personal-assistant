@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.material3.TextButton
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -103,7 +104,7 @@ fun LockScreen(onBack: (() -> Unit)? = null) {
             Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.height(24.dp))
             Button(onClick = unlock, modifier = Modifier.fillMaxWidth(0.7f).height(48.dp)) { Text(stringResource(R.string.lock_unlock)) }
-            if (onBack != null) Button(onClick = onBack) { Text(stringResource(R.string.memory_back)) }
+            if (onBack != null) TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
     }
 }

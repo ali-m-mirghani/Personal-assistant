@@ -175,6 +175,13 @@ class Conversations(
         if (meta.archived) setMeta(currentId, meta.copy(archived = false))
     }
 
+    /** An answer for a chat that is not the open one. False when it was deleted meanwhile. */
+    fun appendTo(id: String, text: String, model: Boolean): Boolean {
+        if (!exists(id)) return false
+        ChatLog(file(id)).append(false, text, model)
+        return true
+    }
+
     private fun blob(chat: String, file: String) = File(dir, "$chat.$file.blob")
 
     private fun blobs(chat: String) =

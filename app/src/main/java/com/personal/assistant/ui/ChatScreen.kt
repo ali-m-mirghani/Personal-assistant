@@ -116,7 +116,8 @@ fun ChatScreen(
     speechInput: SpeechInput,
     speechOutput: SpeechOutput,
     onOpenSettings: () -> Unit,
-    onOpenMemory: () -> Unit
+    onOpenMemory: () -> Unit,
+    onOpenPersona: () -> Unit
 ) {
     val context = LocalContext.current
     val uiLang = if (LocalConfiguration.current.locales[0].language == "ar") "ar" else "en"
@@ -396,7 +397,8 @@ fun ChatScreen(
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var sheetOpen by remember { mutableStateOf(false) }
-    val partial by vm.partialReply.collectAsState()
+    val streamed by vm.partialReply.collectAsState()
+    val partial = if (vm.replyingElsewhere) "" else streamed
     LaunchedEffect(partial.length) {
         if (partial.isNotEmpty()) {
             val total = vm.messages.size
@@ -474,8 +476,8 @@ fun ChatScreen(
                 onNewChat = { speechOutput.stop(); vm.newChat(); scope.launch { drawer.close() } },
                 onOpenChat = { speechOutput.stop(); vm.openChat(it); scope.launch { drawer.close() } },
                 onMemory = onOpenMemory,
+                onPersona = onOpenPersona,
                 onProjects = { projectsOpen = true; scope.launch { drawer.close() } },
-                onCommand = { vm.send(it); scope.launch { drawer.close() } },
                 onSettings = onOpenSettings,
                 shownTitle = ::shown,
                 onShare = if (vm.privateChat || vm.messages.isEmpty() || vm.busy) null else {
@@ -498,7 +500,10 @@ fun ChatScreen(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = 8.sp)
+                style = MaterialTheme.typography.titleMedium.let {
+                    // A project name is ordinary text; only the word ANVO takes the logo face.
+                    if (vm.project == null) it.copy(fontFamily = Cinzel, letterSpacing = 8.sp) else it
+                }
             )
             IconSlot(stringResource(R.string.debug_log), { debugOpen = true }) { LineIcon(Glyph.BUG, MaterialTheme.colorScheme.onBackground) }
             IconSlot(

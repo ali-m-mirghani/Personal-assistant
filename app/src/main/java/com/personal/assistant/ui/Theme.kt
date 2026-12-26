@@ -89,6 +89,9 @@ fun family(font: Int): FontFamily = when (font) {
     else -> Plex
 }
 
+/** Cinzel is for the word ANVO only (OFL, see assets/licenses). */
+val Cinzel = FontFamily(Font(R.font.cinzel, FontWeight.Normal))
+
 /** IBM Plex Sans Arabic, the identity's typeface (OFL, see assets/licenses). */
 private val Plex = FontFamily(
     Font(R.font.plex_regular, FontWeight.Normal),

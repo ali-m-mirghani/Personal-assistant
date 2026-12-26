@@ -11,7 +11,7 @@ data class Look(
     /** 0 sans, 1 serif, 2 monospace. */
     val font: Int = 0,
     /** 0 serif, 1 same as the interface, 2 monospace. */
-    val responseFont: Int = 0,
+    val responseFont: Int = 1,
     /** "#RRGGBB", or empty for the theme's own colour. */
     val accent: String = "",
     val background: String = "",

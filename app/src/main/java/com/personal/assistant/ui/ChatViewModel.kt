@@ -27,6 +27,7 @@ import com.personal.assistant.contacts.People
 import com.personal.assistant.features.VoiceConfirm
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import com.personal.assistant.net.OnlineRequest
 import com.personal.assistant.net.ActionLog
 import com.personal.assistant.net.Plan
@@ -267,6 +268,7 @@ class ChatViewModel : ViewModel() {
     private val unseen = mutableStateListOf<String>()
 
     fun chatState(id: String) = when {
+        detached?.chat == id -> ChatState.WORKING
         busy && !privateChat && deps?.log?.currentId == id -> ChatState.WORKING
         id in unseen -> ChatState.DONE
         else -> ChatState.IDLE
@@ -458,8 +460,20 @@ class ChatViewModel : ViewModel() {
             askPieces(t, known)
             return
         }
-        launchBusy {
-            when (val result = agent.handle(t, history, background(t, said))) {
+        launchBusy(detachable = true) {
+            val result = agent.handle(t, history, background(t, said))
+            val away = awayChat()
+            if (away != null) {
+                if (result is AgentResult.ToolProposal) deliverAway(
+                    away,
+                    MessageBody.Local(
+                        if (replyLang == "en") "This needed an action. Ask again here to confirm it."
+                        else "تطلب هذا الأمر إجراءً. أعد طلبه هنا لتؤكده."
+                    )
+                ) else deliverAway(away, result.toBody(), result is AgentResult.Reply)
+                return@launchBusy
+            }
+            when (result) {
                 is AgentResult.ToolProposal -> {
                     if (result.source == Source.RULE) learn(t)
                     handleProposal(result.call, result.source, t)
@@ -694,18 +708,25 @@ class ChatViewModel : ViewModel() {
     }
 
     /** Runs [block] as the one busy job. Only a [stoppable] one gets the stop button. */
-    private fun launchBusy(stoppable: Boolean = true, block: suspend () -> Unit) {
+    private fun launchBusy(stoppable: Boolean = true, detachable: Boolean = false, block: suspend () -> Unit) {
         busy = true
         quoting = false
         lateinit var job: Job
         job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
+                // One model: work started while another chat is still being answered waits its turn.
+                if (stoppable) detached?.job?.join()
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                addAssistant(MessageBody.UnexpectedError)
+                val away = awayChat()
+                if (away == null) addAssistant(MessageBody.UnexpectedError) else deliverAway(away, MessageBody.UnexpectedError)
             } finally {
+                if (detached?.job === job) {
+                    detached = null
+                    chatsVersion++
+                }
                 // A stopped job ends later and must not touch the next one.
                 if (current === job) {
                     current = null
@@ -717,7 +738,47 @@ class ChatViewModel : ViewModel() {
         }
         current = job
         work = if (stoppable) job else null
+        val log = history()
+        movable = if (detachable && log != null) Away(job, log.currentId) else null
         job.start()
+    }
+
+    /** A reply being written for a chat: which job, and for which conversation. */
+    private class Away(val job: Job, val chat: String)
+
+    /** The running job, when it may keep going after its chat is left. */
+    private var movable: Away? = null
+
+    /** The job that went on in the background; at most one. */
+    private var detached by mutableStateOf<Away?>(null)
+
+    /** The live text of the model belongs to another chat, so it is not shown here. */
+    val replyingElsewhere: Boolean get() = detached != null
+
+    private suspend fun awayChat(): String? {
+        val job = currentCoroutineContext()[Job]
+        return detached?.takeIf { it.job === job }?.chat
+    }
+
+    /** Writes an answer into its own chat while the user is in another. An action is never run from there. */
+    private fun deliverAway(chat: String, body: MessageBody, model: Boolean = false) {
+        val d = deps ?: return
+        val message = ChatMessage(nextId++, false, body, replyLang, Source.MODEL)
+        if (d.log?.appendTo(chat, d.render(message), model) != true) return
+        if (chat !in unseen) unseen.add(chat)
+        chatsVersion++
+        d.notifyDone(if (body == MessageBody.UnexpectedError) Completion.Kind.FAILED else Completion.Kind.DONE, chat)
+    }
+
+    /** Back in the chat that is still being answered: its live text and stop button return. */
+    private fun reattach(id: String) {
+        val away = detached?.takeIf { it.chat == id } ?: return
+        if (busy) return
+        detached = null
+        movable = away
+        current = away.job
+        work = away.job
+        busy = true
     }
 
     private var current: Job? = null
@@ -736,7 +797,8 @@ class ChatViewModel : ViewModel() {
 
     private fun halt(announce: Boolean) {
         val job = work ?: return
-        val written = partialReply.value
+        // While another chat is being answered, the live text is that chat's.
+        val written = if (detached != null) "" else partialReply.value
         current = null
         work = null
         busy = false
@@ -946,6 +1008,7 @@ class ChatViewModel : ViewModel() {
 
     /** After a restore: show what is on disk now. */
     fun reloadChats() {
+        detached?.job?.cancel()
         deps?.log?.reload()
         resetScreen()
         showSaved()
@@ -961,6 +1024,14 @@ class ChatViewModel : ViewModel() {
         if (!busy) return true
         if (work == null) return false // a file being written or a request already sent is not cut off
         queued = null
+        val moving = movable
+        if (moving != null && moving.job === current && detached == null) {
+            detached = moving
+            current = null
+            work = null
+            busy = false
+            return true
+        }
         halt(announce = false)
         return true
     }
@@ -983,12 +1054,14 @@ class ChatViewModel : ViewModel() {
         deps?.log?.open(id)
         showSaved()
         refreshProject()
+        reattach(id)
     }
 
     fun deleteChat(id: String) {
         if (busy) return
         val log = deps?.log ?: return
         if (id == log.currentId && !privateChat) resetScreen()
+        detached?.takeIf { it.chat == id }?.let { it.job.cancel() }
         log.delete(id)
         refreshProject()
         chatsVersion++

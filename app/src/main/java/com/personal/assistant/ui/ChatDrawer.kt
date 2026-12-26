@@ -1,5 +1,7 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.clickable
+import java.util.Calendar
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.height
@@ -10,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.data.Conversations
@@ -50,7 +50,7 @@ fun ChatDrawer(
     onOpenChat: (String) -> Unit,
     onMemory: () -> Unit,
     onProjects: () -> Unit,
-    onCommand: (String) -> Unit,
+    onPersona: () -> Unit,
     onSettings: () -> Unit,
     onCommands: () -> Unit,
     stateOf: (String) -> ChatState,
@@ -58,79 +58,89 @@ fun ChatDrawer(
     /** Null when there is nothing to share: an empty or private chat. */
     onShare: (() -> Unit)? = null
 ) {
-    val tasks = stringResource(R.string.command_tasks)
-    val notes = stringResource(R.string.command_notes)
-    val shopping = stringResource(R.string.command_shopping)
-    val morning = stringResource(R.string.command_morning)
-
     ModalDrawerSheet {
         Column(modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
             Text(
                 "ANVO",
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif, letterSpacing = 8.sp),
-                modifier = Modifier.padding(start = 16.dp, bottom = 16.dp)
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = Cinzel, letterSpacing = 8.sp),
+                modifier = Modifier.padding(start = 16.dp, bottom = 12.dp)
+            )
+            if (chats.isNotEmpty() || query.isNotEmpty()) OutlinedTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                shape = RoundedCornerShape(24.dp),
+                label = { Text(stringResource(R.string.drawer_search)) },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
             )
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Button(onClick = onNewChat, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text(stringResource(R.string.drawer_new_chat))
                 }
-                DrawerItem(stringResource(R.string.projects_title), onProjects)
-                DrawerItem(stringResource(R.string.memory_title), onMemory)
-                DrawerItem(stringResource(R.string.commands_title), onCommands)
-                if (onShare != null) DrawerItem(stringResource(R.string.export_title), onShare)
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                DrawerItem(tasks) { onCommand(tasks) }
-                DrawerItem(notes) { onCommand(notes) }
-                DrawerItem(shopping) { onCommand(shopping) }
-                DrawerItem(morning) { onCommand(morning) }
-                if (chats.isNotEmpty() || query.isNotEmpty() || onViewAll != null) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                // A search is about the chats, so the places step aside for its results.
+                if (query.isBlank()) {
+                    DrawerItem(Glyph.CUBE, stringResource(R.string.memory_screen_title), onMemory)
+                    DrawerItem(Glyph.PERSON, stringResource(R.string.persona_screen_title), onPersona)
+                    DrawerItem(Glyph.FOLDER, stringResource(R.string.projects_title), onProjects)
+                    DrawerItem(Glyph.INFO, stringResource(R.string.commands_title), onCommands)
+                    if (onShare != null) DrawerItem(Glyph.PLANE, stringResource(R.string.export_title), onShare)
+                }
+                if (limitWarning != null) {
                     Text(
-                        stringResource(R.string.drawer_chats),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
+                        limitWarning,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = onQuery,
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.drawer_search)) },
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
-                    )
-                    if (limitWarning != null) {
+                }
+                // Only the latest here; a search shows more. All of them are on their own screen.
+                var heading = 0
+                chats.take(if (query.isBlank()) 20 else 50).forEach { chat ->
+                    val age = if (chat.pinned) R.string.drawer_pinned else ageLabel(chat.time)
+                    if (age != heading) {
+                        heading = age
                         Text(
-                            limitWarning,
+                            stringResource(age),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
                         )
                     }
-                    // Only the latest here; a search shows more. All of them are on their own screen.
-                    chats.take(if (query.isBlank()) 20 else 50).forEach { chat ->
-                        val title = shownTitle(chat.title)
-                        ChatRow(chat, title, stateOf(chat.id), onClick = { onOpenChat(chat.id) }, onLongClick = { onEditChat(chat) })
-                    }
-                    if (onViewAll != null) {
-                        TextButton(onClick = onViewAll, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.chats_view_all))
-                        }
+                    ChatRow(chat, shownTitle(chat.title), stateOf(chat.id), onClick = { onOpenChat(chat.id) }, onLongClick = { onEditChat(chat) })
+                }
+                if (onViewAll != null) {
+                    TextButton(onClick = onViewAll, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.chats_view_all))
                     }
                 }
             }
-            Spacer(Modifier.padding(4.dp))
             HorizontalDivider()
-            NavigationDrawerItem(
-                label = {
-                    Text(
-                        if (userName.isBlank()) stringResource(R.string.settings)
-                        else userName + " · " + stringResource(R.string.settings),
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                },
-                selected = false,
-                onClick = onSettings
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onSettings).padding(16.dp)
+            ) {
+                LineIcon(Glyph.PERSON, MaterialTheme.colorScheme.tertiary)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    if (userName.isNotBlank()) Text(userName)
+                    Text(stringResource(R.string.settings), color = MaterialTheme.colorScheme.tertiary)
+                }
+                LineIcon(Glyph.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(18.dp), directional = true)
+            }
         }
+    }
+}
+
+/** The heading a chat falls under by the day it was last used. */
+private fun ageLabel(time: Long): Int {
+    val today = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val day = 24 * 60 * 60 * 1000L
+    return when {
+        time >= today -> R.string.drawer_today
+        time >= today - day -> R.string.drawer_yesterday
+        time >= today - 7 * day -> R.string.drawer_week
+        else -> R.string.drawer_older
     }
 }
 
@@ -155,6 +165,11 @@ private fun ChatRow(chat: Conversations.Summary, title: String, state: ChatState
 }
 
 @Composable
-private fun DrawerItem(label: String, onClick: () -> Unit) {
-    NavigationDrawerItem(label = { Text(label) }, selected = false, onClick = onClick)
+private fun DrawerItem(glyph: Glyph, label: String, onClick: () -> Unit) {
+    NavigationDrawerItem(
+        label = { Text(label) },
+        icon = { LineIcon(glyph, MaterialTheme.colorScheme.tertiary) },
+        selected = false,
+        onClick = onClick
+    )
 }
