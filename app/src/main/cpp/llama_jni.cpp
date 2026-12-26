@@ -34,12 +34,17 @@ namespace {
 
 constexpr int kStopEog = 0, kStopMaxTokens = 1, kStopCancel = 2, kStopSink = 3;
 
-// Prompts of this many tokens or more (the tool prompt) stay in sequence 0 between requests, so the next one
-// only reads what changed. Shorter ones (chat, titles) use sequence 1 and leave sequence 0 alone.
+// What a sequence has read stays between requests, so the next prompt only reads what changed. Prompts of
+// kKeepTokens or more (the tool prompt) use sequence 0. Shorter ones use sequence 1 or 2: the one that starts
+// the same way, else the one used longest ago, so a chat title does not push the chat instructions out.
 constexpr int32_t kKeepTokens = 384;
+constexpr int kSeqs = 3;
+constexpr int32_t kMinShared = 16;  // fewer equal tokens than this is only the chat template
 
 struct Engine {
-    std::vector<llama_token> cached;  // the prompt tokens sequence 0 holds
+    std::vector<llama_token> cached[kSeqs];  // the prompt tokens each sequence holds
+    uint64_t           used[kSeqs] = {};      // when each sequence was last used
+    uint64_t           requests = 0;
     llama_model*       model = nullptr;
     llama_context*     ctx = nullptr;
     const llama_vocab* vocab = nullptr;
@@ -120,7 +125,20 @@ int32_t decode_at(llama_context* ctx, const llama_token* toks, int32_t n, llama_
 
 void forget(Engine* e) {
     llama_memory_clear(llama_get_memory(e->ctx), true);
-    e->cached.clear();
+    for (auto& c : e->cached) c.clear();
+}
+
+int32_t shared_prefix(const std::vector<llama_token>& a, const std::vector<llama_token>& b) {
+    size_t n = 0;
+    while (n < a.size() && n < b.size() && a[n] == b[n]) n++;
+    return static_cast<int32_t>(n);
+}
+
+llama_seq_id pick_seq(const Engine* e, const std::vector<llama_token>& toks) {
+    if (static_cast<int32_t>(toks.size()) >= kKeepTokens) return 0;
+    const int32_t a = shared_prefix(e->cached[1], toks), b = shared_prefix(e->cached[2], toks);
+    if (a >= kMinShared || b >= kMinShared) return a >= b ? 1 : 2;
+    return e->used[1] <= e->used[2] ? 1 : 2;
 }
 
 struct SamplerGuard {
@@ -156,8 +174,8 @@ JNIEXPORT jlong JNICALL Java_com_personal_assistant_local_NativeBridge_nativeLoa
         cp.n_ctx = static_cast<uint32_t>(n_ctx);
         cp.n_batch = static_cast<uint32_t>(n_ctx < 512 ? n_ctx : 512);
         cp.n_ubatch = cp.n_batch < 256 ? cp.n_batch : 256;
-        cp.n_seq_max = 2;
-        cp.kv_unified = true;  // both sequences share the whole of n_ctx
+        cp.n_seq_max = kSeqs;
+        cp.kv_unified = true;  // the sequences share the whole of n_ctx
         cp.n_threads = n_threads;
         cp.n_threads_batch = n_threads;
         cp.offload_kqv = false;
@@ -246,14 +264,13 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         llama_sampler_chain_add(chain.s, llama_sampler_init_greedy());
 
         llama_set_n_threads(e->ctx, n_threads > 0 ? n_threads : 1, n_threads > 0 ? n_threads : 1);
-        // --- keep what sequence 0 already read of this prompt
-        const llama_seq_id seq = nt >= kKeepTokens ? 0 : 1;
-        int32_t n_past = 0;
-        if (seq == 0) {
-            const int32_t have = static_cast<int32_t>(e->cached.size());
-            while (n_past < have && n_past < nt - 1 && e->cached[n_past] == toks[n_past]) n_past++;  // the last one gives the logits
-            e->cached.resize(static_cast<size_t>(n_past));
-        }
+        // --- keep what the sequence already read of this prompt
+        const llama_seq_id seq = pick_seq(e, toks);
+        e->used[seq] = ++e->requests;
+        std::vector<llama_token>& cached = e->cached[seq];
+        int32_t n_past = shared_prefix(cached, toks);
+        if (n_past > nt - 1) n_past = nt - 1;  // the last one gives the logits
+        cached.resize(static_cast<size_t>(n_past));
         if (!llama_memory_seq_rm(llama_get_memory(e->ctx), seq, n_past, -1)) { forget(e); n_past = 0; }
         ANVO_LOG(ANDROID_LOG_WARN, "prompt: %d tokens, %d already read, sequence %d", nt, n_past, static_cast<int>(seq));
 
@@ -286,7 +303,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
             if (rc != 0) forget(e);  // a part of the chunk may be in memory
             if (rc == 2 || e->cancel.load()) { e->stop = kStopCancel; e->prompt_tokens = i; e->prompt_ms = ms_since(t_prompt); return to_bytes(env, ""); }
             if (rc != 0) throw std::runtime_error("decode failed during prompt evaluation (code " + std::to_string(rc) + ")");
-            if (seq == 0) e->cached.insert(e->cached.end(), toks.begin() + i, toks.begin() + i + n);
+            cached.insert(cached.end(), toks.begin() + i, toks.begin() + i + n);
             e->prompt_tokens = i + n;
             e->prompt_ms = ms_since(t_prompt);
             if (on_piece) {
@@ -321,9 +338,12 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
                 }
             }
             int32_t rc = decode_at(e->ctx, &tok, 1, nt + i, seq, true);
-            if (rc == 1) {  // no room: drop the other sequence and try once more
-                llama_memory_seq_rm(llama_get_memory(e->ctx), 1 - seq, -1, -1);
-                if (seq == 1) e->cached.clear();
+            if (rc == 1) {  // no room: drop the other sequences and try once more
+                for (llama_seq_id other = 0; other < kSeqs; other++) {
+                    if (other == seq) continue;
+                    llama_memory_seq_rm(llama_get_memory(e->ctx), other, -1, -1);
+                    e->cached[other].clear();
+                }
                 rc = decode_at(e->ctx, &tok, 1, nt + i, seq, true);
             }
             if (rc != 0) forget(e);

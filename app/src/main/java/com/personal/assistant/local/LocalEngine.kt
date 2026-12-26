@@ -132,7 +132,10 @@ class LocalEngine(
 
     val generating: Boolean get() = lock.isLocked
 
-    /** Loads the model before the first message, so that message does not wait for it. Silent if it cannot. */
+    /** What [warmUp] reads after loading, so that the first message finds it already read. */
+    @Volatile var primer: ((ModelSpec) -> EngineJob)? = null
+
+    /** Loads the model and reads [primer] before the first message. Silent if it cannot. */
     fun warmUp() {
         scope.launch {
             // A leftover marker means the last load or reply was killed: leave it for the next request to report.
@@ -141,7 +144,7 @@ class LocalEngine(
                 val spec = (resolve() as? Resolution.Ready)?.spec ?: return@withLock
                 withContext(dispatcher) {
                     try {
-                        marker(spec).guard { ensureLoaded(spec) }
+                        marker(spec).guard { prime(spec, ensureLoaded(spec)) }
                         scheduleIdleUnload(spec.tier)
                     } catch (e: Exception) {
                         Trace.log("warm up failed: ${e.message}")
@@ -152,6 +155,13 @@ class LocalEngine(
                 }
             }
         }
+    }
+
+    private fun prime(spec: ModelSpec, llama: NativeLlama) {
+        val job = primer?.invoke(spec) ?: return
+        val threads = MemoryPolicy.threads(spec.tier, probe.cores(), probe.reducedMode())
+        val s = llama.generate(job.messages, job.assistantPrefix, null, job.maxTokens, threads).stats
+        Trace.log("primed: ${s.stop}, ${s.promptTokens}/${s.promptTotal} tokens, ${s.promptMs.toLong()} ms")
     }
 
     /** Diagnostics: reads the same short prompt with several thread counts. Results go to the debug log. */

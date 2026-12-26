@@ -35,6 +35,12 @@ class LocalBackend(
         partialText.value = ""
     }
 
+    /** The instructions of the short chat path, read ahead of the first message (see LocalEngine.warmUp). */
+    fun primer(assistantPrefix: String): EngineJob = EngineJob(
+        listOf("system" to LocalPrompts.clockLast(SmallTalk.system(profile())), "user" to "hi"),
+        "", assistantPrefix, 1,
+    )
+
     private suspend fun answer(request: LlmRequest): LlmResponse {
         val spec = when (val r = engine.resolve()) {
             is Resolution.Unavailable -> return LlmResponse(stopReason = StopReason.NO_MODEL, issue = r.issue)
