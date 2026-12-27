@@ -1,0 +1,4 @@
+commands.jsonl  current   tool 66% args 25% false 100% invalid 3% | chat 6.5s cmd 7.2s
+commands.jsonl  two_step  tool 75% args 29% false 95% invalid 4% | chat 69.8s cmd 68.8s
+routing.jsonl   current   tool 42% args 8% false 100% invalid 0% | chat 3.7s cmd 5.2s
+routing.jsonl   two_step  tool 67% args 8% false 71% invalid 2% | chat 73.3s cmd 65.6s

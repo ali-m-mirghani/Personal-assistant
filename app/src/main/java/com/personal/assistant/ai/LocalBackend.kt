@@ -56,10 +56,15 @@ class LocalBackend(
         // The personal lines are dropped rather than cutting the user's message.
         val full = LocalPrompts.systemJsonGbnf(request.tools, now, profile(), request.context)
         // Small talk skips the tools: reading them takes far longer than the answer.
-        val quick = request.tools.isNotEmpty() && SmallTalk.matches(request.messages.last().content)
+        val quick = request.tools.isNotEmpty() &&
+            (SmallTalk.matches(request.messages.last().content) || !CommandHints.mayBeCommand(request.messages))
         val turns = if (quick) request.messages.takeLast(SmallTalk.TURNS) else request.messages
         // A request without tools (a question about a file) brings its own instructions and nothing else.
-        val system = if (quick) SmallTalk.system(profile())
+        // What is remembered about the user goes with chat too, when there is room for it.
+        val chat = SmallTalk.system(profile(), request.context)
+        val system = if (quick) {
+            if (LocalPrompts.leavesRoom(chat, spec.nCtx, maxNew)) chat else SmallTalk.system(profile())
+        }
         else if (request.tools.isEmpty()) request.system + "\nOutput exactly one JSON object: {\"reply\": <text>}.\n/no_think"
         else if (LocalPrompts.leavesRoom(full, spec.nCtx, maxNew)) full
         else if (LocalPrompts.leavesRoom(personal, spec.nCtx, maxNew)) personal

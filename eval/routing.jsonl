@@ -1,0 +1,40 @@
+{"id": 1000, "lang": "en", "dialect": "var", "text": "how are you", "tool": null, "args": {}}
+{"id": 1001, "lang": "en", "dialect": "var", "text": "h are you", "tool": null, "args": {}}
+{"id": 1002, "lang": "en", "dialect": "var", "text": "h are u", "tool": null, "args": {}}
+{"id": 1003, "lang": "en", "dialect": "var", "text": "how r u", "tool": null, "args": {}}
+{"id": 1004, "lang": "en", "dialect": "var", "text": "hru", "tool": null, "args": {}}
+{"id": 1005, "lang": "en", "dialect": "var", "text": "h r u", "tool": null, "args": {}}
+{"id": 1006, "lang": "en", "dialect": "var", "text": "helo", "tool": null, "args": {}}
+{"id": 1007, "lang": "en", "dialect": "var", "text": "thx", "tool": null, "args": {}}
+{"id": 1008, "lang": "en", "dialect": "var", "text": "gm", "tool": null, "args": {}}
+{"id": 1009, "lang": "en", "dialect": "var", "text": "why?", "tool": null, "args": {}}
+{"id": 1010, "lang": "en", "dialect": "var", "text": "ok cool", "tool": null, "args": {}}
+{"id": 1011, "lang": "ar", "dialect": "var", "text": "كيف حالك", "tool": null, "args": {}}
+{"id": 1012, "lang": "ar", "dialect": "var", "text": "كيف حالَك؟", "tool": null, "args": {}}
+{"id": 1013, "lang": "ar", "dialect": "var", "text": "ازيك", "tool": null, "args": {}}
+{"id": 1014, "lang": "ar", "dialect": "var", "text": "إزيك عامل إيه", "tool": null, "args": {}}
+{"id": 1015, "lang": "ar", "dialect": "var", "text": "شلونك", "tool": null, "args": {}}
+{"id": 1016, "lang": "ar", "dialect": "var", "text": "كيفك", "tool": null, "args": {}}
+{"id": 1017, "lang": "ar", "dialect": "var", "text": "السلام عليكم", "tool": null, "args": {}}
+{"id": 1018, "lang": "ar", "dialect": "var", "text": "صباح الخير", "tool": null, "args": {}}
+{"id": 1019, "lang": "ar", "dialect": "var", "text": "صباح الحير", "tool": null, "args": {}}
+{"id": 1020, "lang": "ar", "dialect": "var", "text": "انت منو", "tool": null, "args": {}}
+{"id": 1021, "lang": "ar", "dialect": "var", "text": "شكرا", "tool": null, "args": {}}
+{"id": 1022, "lang": "ar", "dialect": "var", "text": "شكراً جزيلاً", "tool": null, "args": {}}
+{"id": 1023, "lang": "ar", "dialect": "var", "text": "تمام", "tool": null, "args": {}}
+{"id": 1024, "lang": "ar", "dialect": "var", "text": "الحمدلله", "tool": null, "args": {}}
+{"id": 1025, "lang": "ar", "dialect": "var", "text": "اخبارك شنو", "tool": null, "args": {}}
+{"id": 1026, "lang": "ar", "dialect": "var", "text": "ليه؟", "tool": null, "args": {}}
+{"id": 1027, "lang": "ar", "dialect": "var", "text": "اشرح اكتر", "tool": null, "args": {}}
+{"id": 2000, "lang": "ar", "dialect": "var", "text": "اتصل بأحمد", "tool": "make_call", "args": {"recipient_query": "أحمد"}}
+{"id": 2001, "lang": "ar", "dialect": "var", "text": "اتصل باحمد", "tool": "make_call", "args": {"recipient_query": ["أحمد", "احمد"]}}
+{"id": 2002, "lang": "ar", "dialect": "var", "text": "دق لي على منى", "tool": "make_call", "args": {"recipient_query": "منى"}}
+{"id": 2003, "lang": "ar", "dialect": "var", "text": "أفتح الواتساب", "tool": "open_app", "args": {"app_name": ["الواتساب", "واتساب"]}}
+{"id": 2004, "lang": "ar", "dialect": "var", "text": "افتح الكاميرا", "tool": "open_app", "args": {"app_name": ["الكاميرا", "كاميرا"]}}
+{"id": 2005, "lang": "ar", "dialect": "var", "text": "مؤقت عشرة دقايق", "tool": "set_timer", "args": {"seconds": 600}}
+{"id": 2006, "lang": "ar", "dialect": "var", "text": "موقت 10 دقائق", "tool": "set_timer", "args": {"seconds": 600}}
+{"id": 2007, "lang": "ar", "dialect": "var", "text": "صحيني الساعه 6 الصبح", "tool": "set_alarm", "args": {"hour": 6, "minute": 0}}
+{"id": 2008, "lang": "en", "dialect": "var", "text": "opn camera", "tool": "open_app", "args": {"app_name": ["camera", "Camera"]}}
+{"id": 2009, "lang": "en", "dialect": "var", "text": "cal Omar", "tool": "make_call", "args": {"recipient_query": "Omar"}}
+{"id": 2010, "lang": "en", "dialect": "var", "text": "timr 5 min", "tool": "set_timer", "args": {"seconds": 300}}
+{"id": 2011, "lang": "en", "dialect": "var", "text": "wake me 7am", "tool": "set_alarm", "args": {"hour": 7, "minute": 0}}

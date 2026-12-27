@@ -35,10 +35,10 @@ object SmallTalk {
         .trim()
 
     /** The whole system message of the short path. */
-    fun system(profile: Profile): String =
+    fun system(profile: Profile, context: String = ""): String =
         "You are Anvo, a brief on-device phone assistant. Reply briefly in the language of the user's last message. " +
             "Use Modern Standard Arabic for Arabic." + LocalPrompts.personal(profile) +
-            "\nOutput exactly one JSON object: {\"reply\": <short text>}.\n/no_think"
+            "\nOutput exactly one JSON object: {\"reply\": <short text>}." + context + "\n/no_think"
 
     /** Earlier turns sent with it: enough to follow on, few enough to read quickly. */
     const val TURNS = 3

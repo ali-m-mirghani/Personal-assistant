@@ -56,6 +56,7 @@ object DeviceRules {
             ?: settingsPanel(t)
             ?: navigate(t)
             ?: call(t)
+            ?: lookUp(t)
             ?: openApp(t)
     }
 
@@ -68,6 +69,7 @@ object DeviceRules {
             }
         }
         return noMarks.trim().trimEnd('.', '!', '?', '؟', '،', ',', ' ').replace(Regex("\\s+"), " ")
+            .replace(Regex("\\s+(?:please|pls)$", RegexOption.IGNORE_CASE), "")
     }
 
     private fun words(s: String): List<String> = s.split(' ').filter { it.isNotEmpty() }
@@ -99,7 +101,7 @@ object DeviceRules {
     private val alarmEnBefore = rx("^$POLITE(?:set|start|create|make|put)\\s+(?:me\\s+)?(?:an?\\s+)?(.+?)\\s+alarm\$")
 
     private val alarmAr = listOf(
-        rx("^$POLITE${verbs(setVerbsAr)}\\s+(?:لي\\s+)?$alarmNounAr\\s*(?:ل|لـ)?\\s*(.+)\$"),
+        rx("^$POLITE${verbs(setVerbsAr)}\\s+(?:لي\\s+)?$alarmNounAr\\s*(?:(?:علي|على)\\s+|ل|لـ)?\\s*(.+)\$"),
         rx("^$POLITE$alarmNounAr\\s+(.+)\$"),
         rx("^$POLITE${verbs(wakeVerbsAr)}\\s+(.+)\$")
     )
@@ -152,8 +154,8 @@ object DeviceRules {
 
     // ---------------------------------------------------------------- timer
 
-    private val timerVerbsAr = listOf("اضبط", "ضبط", "ظبط", "اظبط", "اعمل", "شغل", "ابدا", "فعل", "اضف", "حط")
-    private val timerNounAr = "(?:ال)?(?:موقت|مؤقت|تايمر|تيمر)(?:ا)?"
+    private val timerVerbsAr = listOf("اضبط", "ضبط", "ظبط", "اظبط", "اعمل", "اعملي", "شغل", "ابدا", "ابدأ", "فعل", "اضف", "حط")
+    private val timerNounAr = "(?:(?:ال)?(?:موقت|مؤقت|تايمر|تيمر)(?:ا)?|(?:ال)?عد\\s+(?:ال)?تنازلي)"
 
     private val timerEn = listOf(
         rx(
@@ -198,7 +200,7 @@ object DeviceRules {
     )
 
     private val panelTargetAr =
-        "((?:ال)?وا[يى]\\s?فا[يى]|(?:ال)?wi-?fi|(?:ال)?" + ax("انترنت") + "|(?:ال)?نت|(?:ال)?شبك[هة]|" +
+        "((?:ال)?وا[يى]\\s?(?:ال)?فا[يى]|(?:ال)?wi-?fi|(?:ال)?" + ax("انترنت") + "|(?:ال)?نت|(?:ال)?شبك[هة]|" +
             "(?:ال)?بيانات|بيانات\\s+(?:ال)?جوال|(?:ال)?صوت|(?:مستو[يى]|حجم)\\s+(?:ال)?صوت)"
 
     private val panelVerbsAr = listOf(
@@ -207,7 +209,7 @@ object DeviceRules {
     )
 
     private val panelAr = listOf(
-        rx("^$POLITE${verbs(panelVerbsAr)}\\s+(?:لي\\s+)?(?:" + ax("اعدادات") + "\\s+)?$panelTargetAr(?:\\s+" + ax("اعدادات") + ")?\$"),
+        rx("^$POLITE${verbs(panelVerbsAr)}\\s+(?:لي\\s+)?(?:(?:" + ax("اعدادات") + "|اعدادت)\\s+)?$panelTargetAr(?:\\s+" + ax("اعدادات") + ")?\$"),
         rx("^$POLITE" + ax("اعدادات") + "\\s+$panelTargetAr\$")
     )
 
@@ -292,6 +294,23 @@ object DeviceRules {
         return ToolCall("make_call", mapOf("recipient_query" to target))
     }
 
+    // ---------------------------------------------------------------- look up a contact
+
+    private val lookUpRules = listOf(
+        rx("^$POLITE(?:look\\s+up|find|search\\s+for)\\s+(.+?)(?:'s\\s+number)?\\s+in\\s+(?:my\\s+)?contacts\$"),
+        rx("^$POLITE(?:what's|what\\s+is|whats)\\s+(.+?)'s\\s+(?:phone\\s+)?number\$"),
+        rx("^$POLITE(?:ابحث|دور)\\s+(?:لي\\s+)?(?:عن|علي|على)\\s+(?:رقم|" + ax("جهة") + "\\s+اتصال)\\s+(.+?)(?:\\s+في\\s+" + ax("جهات") + "\\s+الاتصال)?\$"),
+        rx("^$POLITE(?:هات|اعطني|اديني|وريني)\\s+(?:لي\\s+)?رقم\\s+(.+)\$"),
+        rx("^رقم\\s+(.+?)\\s+(?:كام|ايه|إيه|كم)\$")
+    )
+
+    private fun lookUp(t: String): ToolCall? {
+        val name = firstGroup(t, lookUpRules) ?: return null
+        if (words(name).size > MAX_NAME_WORDS || name.any { it.isDigit() }) return null
+        if (words(name)[0].lowercase() in setOf("a", "an", "the", "my")) return null
+        return ToolCall("lookup_contact", mapOf("query" to name))
+    }
+
     // ---------------------------------------------------------------- open an app
 
     private val openVerbsAr = listOf("افتح", "فتح", "شغل", "اطلق", "ادخل")
@@ -308,6 +327,8 @@ object DeviceRules {
     )
 
     private val notAppFirst = setOf("a", "an", "my", "some", "up", "new")
+    /** "شغل أغنية" asks for something to play, not for an app. */
+    private val notApps = setOf("اغنيه", "اغاني", "موسيقي", "قران", "فيديو", "فيلم", "song", "music")
     private val joiners = setOf("and", "then", "to", "for", "in", "at", "ثم")
 
     private fun openApp(t: String): ToolCall? {
@@ -315,7 +336,7 @@ object DeviceRules {
         val ws = words(name)
         if (name.isEmpty() || ws.size > MAX_APP_WORDS) return null
         if (name.any { it.isDigit() }) return null
-        if (ws[0].lowercase() in notAppFirst) return null
+        if (ws[0].lowercase() in notAppFirst || TextNormalizer.normalize(ws[0]) in notApps) return null
         if (ws.any { it.lowercase() in joiners }) return null
         return ToolCall("open_app", mapOf("app_name" to name))
     }

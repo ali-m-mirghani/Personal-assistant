@@ -49,6 +49,8 @@ object WhatsAppRules {
         if (kws[i] !in verbs) return emptyList()
         i++
         while (i < kws.size - 2 && kws[i] in skipWords) i++
+        // After "إلى" or "to" the name is complete: a leading "ل" is part of it (ليلى).
+        val marked = kws[i - 1] == "الي" || kws[i - 1] == "to"
         val rest = raw.subList(i, raw.size)
         val restKw = kws.subList(i, kws.size)
         if (rest.size < 2) return emptyList()
@@ -60,7 +62,7 @@ object WhatsAppRules {
                 val name = (rest.subList(0, j) + w.trimEnd(':', '：')).joinToString(" ")
                 val body = rest.subList(j + 1, rest.size).joinToString(" ")
                 if (name.isBlank() || body.isBlank()) return emptyList()
-                return withPrefixVariants(name, body)
+                return withPrefixVariants(name.replace(onWhatsApp, ""), body, marked)
             }
         }
 
@@ -71,7 +73,7 @@ object WhatsAppRules {
             if (bodyStart >= rest.size) continue
             val name = rest.subList(0, k).joinToString(" ")
             val body = rest.subList(bodyStart, rest.size).joinToString(" ")
-            out.addAll(withPrefixVariants(name, body))
+            out.addAll(withPrefixVariants(name, body, marked))
         }
         return out
     }
@@ -89,9 +91,11 @@ object WhatsAppRules {
         return s
     }
 
-    private fun withPrefixVariants(name: String, body: String): List<MessageSplit> {
+    private val onWhatsApp = Regex("\\s+(?:on\\s+whats\\s?app|على\\s+(?:ال)?واتس(?:اب)?)$", RegexOption.IGNORE_CASE)
+
+    private fun withPrefixVariants(name: String, body: String, marked: Boolean): List<MessageSplit> {
         val first = name.trim().split(Regex("\\s+"))[0]
-        if (first.length > 2 && first.startsWith("ل")) {
+        if (!marked && first.length > 2 && first.startsWith("ل")) {
             val stripped = name.trim().removePrefix("ل")
             return listOf(MessageSplit(stripped, body, strippedPrefix = true), MessageSplit(name.trim(), body))
         }
