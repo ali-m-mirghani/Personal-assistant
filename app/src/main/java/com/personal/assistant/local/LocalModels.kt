@@ -42,7 +42,7 @@ class LocalModels private constructor(context: Context, val settings: SettingsSt
     val backend = LocalBackend(engine, profile = { settings.profile() })
 
     init {
-        engine.primer = { backend.primer(it.assistantPrefix) }
+        engine.primer = { backend.primer(it.assistantPrefix, it.format) }
     }
 
     /** The tier in use now (the user's choice, or the one detected from this phone's memory). */

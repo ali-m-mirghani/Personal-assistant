@@ -63,7 +63,7 @@ object MemoryPolicy {
     fun nCtx(t: Tier): Int = if (t == Tier.S) 1024 else 2048
 
     fun idleUnloadSeconds(t: Tier): Int = when (t) {
-        Tier.S -> 15
+        Tier.S -> 600   // the command model is small, and reading its tools again takes seconds
         Tier.M -> 600
         Tier.L -> 600
     }

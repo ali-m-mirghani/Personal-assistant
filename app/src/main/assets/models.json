@@ -5,16 +5,16 @@
   },
   "tiers": {
     "S": {
-      "name": "none (RuleRouter only)",
-      "role": "none",
-      "format": "none",
-      "repo": "",
-      "file": "",
-      "url": "",
-      "size_bytes": 0,
-      "sha256": "",
-      "license": "",
-      "n_ctx": 0
+      "name": "Anvo commands 270M (fine-tuned, English)",
+      "role": "tools",
+      "format": "functiongemma",
+      "repo": "private",
+      "file": "anvo-fg-en-q8.gguf",
+      "url": "https://huggingface.co/ali-m-mirghani/anvo-fg-en/resolve/main/anvo-fg-en-q8.gguf",
+      "size_bytes": 291558720,
+      "sha256": "203da043a687339a4fe27d32403279a25de7d5f170ba1874c19c11dd0b0279ca",
+      "license": "gemma",
+      "n_ctx": 2048
     },
     "M": {
       "name": "Qwen3 0.6B (Q4_K_M)",

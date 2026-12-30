@@ -103,7 +103,7 @@ class LocalBackendTest {
     }
 
     @Test fun unsupportedFormatOrEmptyRequestIsAnError() = runBlocking {
-        val fg = engine(resolution = Resolution.Ready(spec(format = "functiongemma")))
+        val fg = engine(resolution = Resolution.Ready(spec(format = "needle")))
         assertEquals(StopReason.ERROR, LocalBackend(fg).complete(request(user("x"))).stopReason)
         assertEquals(StopReason.ERROR, LocalBackend(engine()).complete(request()).stopReason)
     }
@@ -201,5 +201,28 @@ class LocalBackendTest {
         val r = AgentClient(DefaultRuleRouter, LocalBackend(e, clock)).handle("منبه الساعة 6")
         assertTrue(r.toString(), r is AgentResult.ToolProposal && r.source == Source.RULE)
         assertTrue(e.jobs.isEmpty())
+    }
+
+    private fun fgEngine(vararg o: EngineOutcome) = engine(*o, resolution = Resolution.Ready(spec(format = "functiongemma")))
+
+    @Test fun commandModelReadsARawPromptAndMakesTheCall() = runBlocking {
+        val e = fgEngine(text("<start_function_call>call:make_call{recipient_query:<escape>Mom<escape>}<end_function_call><start_function_response>"))
+        val r = LocalBackend(e, clock).complete(request(user("call mom")))
+        assertEquals("make_call", r.toolCalls.single().name)
+        assertEquals("Mom", r.toolCalls.single().args["recipient_query"])
+        assertEquals(listOf(FunctionGemmaPrompt.RAW), e.jobs.single().messages.map { it.first })
+        assertEquals("", e.jobs.single().grammar)
+    }
+
+    @Test fun commandModelIsNotAskedAboutWhatIsNotACommand() = runBlocking {
+        val e = fgEngine()
+        assertEquals(LocalBackend.NOT_A_COMMAND, LocalBackend(e, clock).complete(request(user("can fish sleep"))).text)
+        assertEquals(LocalBackend.ARABIC_ONLY_RULES, LocalBackend(e, clock).complete(request(user("ما هو المطر"))).text)
+        assertTrue(e.jobs.isEmpty())
+    }
+
+    @Test fun commandModelsTextAnswerIsNotShownAsIs() = runBlocking {
+        val e = fgEngine(text("No phone action is needed."))
+        assertEquals(LocalBackend.NOT_A_COMMAND, LocalBackend(e, clock).complete(request(user("set the mood"))).text)
     }
 }

@@ -11,6 +11,8 @@ class ChatTitler(private val engine: TextEngine) {
     suspend fun title(entries: List<ChatLog.Entry>): String? {
         if (entries.none { it.fromUser }) return null
         val spec = (engine.resolve() as? Resolution.Ready)?.spec ?: return null
+        // The command model cannot write a title.
+        if (spec.format == ToolCallParsers.FORMAT_FUNCTIONGEMMA) return null
         val talk = entries.take(4).joinToString("\n") { (if (it.fromUser) "User: " else "Assistant: ") + it.text.take(200) }
         val job = EngineJob(
             listOf(

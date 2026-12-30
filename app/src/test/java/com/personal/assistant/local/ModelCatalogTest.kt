@@ -13,7 +13,10 @@ class ModelCatalogTest {
 
     @Test fun shippedCatalogHasModelsForMAndLAndNoneForS() {
         val c = ModelCatalog.parse(shippedJson())
-        assertNull(c.specFor(Tier.S)) // role none, no url, no sha256
+        val s = c.rawSpec(Tier.S)!! // the command model; its size and sha256 are those of the owner's own file
+        assertEquals("functiongemma", s.format)
+        assertEquals("anvo-fg-en-q8.gguf", s.file)
+        assertEquals(2048, s.nCtx)
         val m = c.specFor(Tier.M)!!
         assertEquals("Qwen3-0.6B-Q4_K_M.gguf", m.file)
         assertEquals(396705472L, m.sizeBytes)

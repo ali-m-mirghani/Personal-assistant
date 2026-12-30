@@ -29,7 +29,7 @@ object LocalPrompts {
         "${DAY_NAMES[d.dayOfWeek.ordinal]} $d$tag"
     }
 
-    private fun rules(now: ZonedDateTime): String {
+    internal fun rules(now: ZonedDateTime): String {
         val today = now.toLocalDate()
         return "You are Anvo, a brief on-device phone assistant. Turn the user's command into exactly one tool call. " +
             "If the user asks a question or says something no tool covers, do not call a tool.\n" +

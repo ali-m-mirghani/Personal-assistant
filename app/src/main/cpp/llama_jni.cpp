@@ -4,6 +4,7 @@
 // Targets the llama.cpp commit pinned in third_party/llama.cpp (see HANDOFF.md). That commit deprecates
 // llama_decode/llama_batch_get_one in favour of llama_batch_ext, but still ships them; we keep the simple
 // pair because the commit is pinned (and measured in phase 7). Revisit when the pin is moved.
+#include <cmath>
 #include <jni.h>
 
 #include <atomic>
@@ -146,6 +147,29 @@ struct SamplerGuard {
     ~SamplerGuard() { if (s) llama_sampler_free(s); }
 };
 
+// The most likely token the grammar allows. Testing the whole vocabulary against the grammar costs several times
+// more than the model itself, and the most likely token is nearly always allowed: it is tried alone first.
+static llama_token pick_token(llama_sampler* grammar, const float* logits, int32_t n_vocab,
+                              std::vector<llama_token_data>& all) {
+    llama_token best = 0;
+    for (llama_token i = 1; i < n_vocab; i++) if (logits[i] > logits[best]) best = i;
+    if (!grammar) return best;
+    llama_token_data one = {best, logits[best], 0.0f};
+    llama_token_data_array single = {&one, 1, -1, false};
+    llama_sampler_apply(grammar, &single);
+    if (one.logit == -INFINITY) {
+        all.resize(static_cast<size_t>(n_vocab));
+        for (llama_token i = 0; i < n_vocab; i++) all[i] = {i, logits[i], 0.0f};
+        llama_token_data_array array = {all.data(), all.size(), -1, false};
+        llama_sampler_apply(grammar, &array);
+        best = 0;
+        for (llama_token i = 1; i < n_vocab; i++) if (all[i].logit > all[best].logit) best = i;
+    }
+    llama_sampler_accept(grammar, best);
+    return best;
+}
+
+
 }  // namespace
 
 extern "C" {
@@ -181,6 +205,7 @@ JNIEXPORT jlong JNICALL Java_com_personal_assistant_local_NativeBridge_nativeLoa
         cp.offload_kqv = false;
         cp.op_offload = false;
         cp.embeddings = false;
+        cp.swa_full = true;    // Gemma: without the full window a prompt that was read cannot be used again
         e->ctx = llama_init_from_model(e->model, cp);
         if (!e->ctx) throw std::runtime_error("cannot create context (not enough memory for n_ctx)");
         e->n_ctx = static_cast<int>(llama_n_ctx(e->ctx));
@@ -222,20 +247,28 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
             env->DeleteLocalRef(r);
             env->DeleteLocalRef(c);
         }
-        std::vector<llama_chat_message> msgs(static_cast<size_t>(n_msg));
-        size_t total = 0;
-        for (size_t i = 0; i < msgs.size(); i++) { msgs[i] = {roles[i].c_str(), contents[i].c_str()}; total += contents[i].size() + roles[i].size(); }
-        const char* tmpl = llama_model_chat_template(e->model, nullptr);
-        if (!tmpl) throw std::runtime_error("the model has no chat template");
-        std::string prompt(total * 2 + 4096, '\0');
-        int32_t len = llama_chat_apply_template(tmpl, msgs.data(), msgs.size(), true, &prompt[0], static_cast<int32_t>(prompt.size()));
-        if (len > static_cast<int32_t>(prompt.size())) {
-            prompt.assign(static_cast<size_t>(len) + 16, '\0');
-            len = llama_chat_apply_template(tmpl, msgs.data(), msgs.size(), true, &prompt[0], static_cast<int32_t>(prompt.size()));
+        // A single message of role "raw" is a prompt already written out (FunctionGemma and its tools); its
+        // answer is made of special tokens, which must appear in the text.
+        const bool raw = n_msg == 1 && roles[0] == "raw";
+        std::string prompt;
+        if (raw) {
+            prompt = contents[0];
+        } else {
+            std::vector<llama_chat_message> msgs(static_cast<size_t>(n_msg));
+            size_t total = 0;
+            for (size_t i = 0; i < msgs.size(); i++) { msgs[i] = {roles[i].c_str(), contents[i].c_str()}; total += contents[i].size() + roles[i].size(); }
+            const char* tmpl = llama_model_chat_template(e->model, nullptr);
+            if (!tmpl) throw std::runtime_error("the model has no chat template");
+            prompt.assign(total * 2 + 4096, '\0');
+            int32_t len = llama_chat_apply_template(tmpl, msgs.data(), msgs.size(), true, &prompt[0], static_cast<int32_t>(prompt.size()));
+            if (len > static_cast<int32_t>(prompt.size())) {
+                prompt.assign(static_cast<size_t>(len) + 16, '\0');
+                len = llama_chat_apply_template(tmpl, msgs.data(), msgs.size(), true, &prompt[0], static_cast<int32_t>(prompt.size()));
+            }
+            if (len < 0) throw std::runtime_error("the model's chat template is not supported");
+            prompt.resize(static_cast<size_t>(len));
+            prompt += to_string(env, jprefix);
         }
-        if (len < 0) throw std::runtime_error("the model's chat template is not supported");
-        prompt.resize(static_cast<size_t>(len));
-        prompt += to_string(env, jprefix);
 
         // --- tokenize
         std::vector<llama_token> toks(prompt.size() + 16);
@@ -252,16 +285,15 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         int budget = e->n_ctx - nt - 1;
         if (max_tokens > 0 && max_tokens < budget) budget = max_tokens;
 
-        // --- sampler: optional grammar, then greedy (temperature 0, same as the phase 7 evaluation)
-        SamplerGuard chain;
-        chain.s = llama_sampler_chain_init(llama_sampler_chain_default_params());
+        // --- sampler: greedy (temperature 0, same as the phase 7 evaluation), under an optional grammar
+        SamplerGuard rules;
         std::string grammar = to_string(env, jgrammar);
         if (!grammar.empty()) {
-            llama_sampler* g = llama_sampler_init_grammar(e->vocab, grammar.c_str(), "root");
-            if (!g) throw std::invalid_argument("invalid GBNF grammar");
-            llama_sampler_chain_add(chain.s, g);
+            rules.s = llama_sampler_init_grammar(e->vocab, grammar.c_str(), "root");
+            if (!rules.s) throw std::invalid_argument("invalid GBNF grammar");
         }
-        llama_sampler_chain_add(chain.s, llama_sampler_init_greedy());
+        const int32_t n_vocab = llama_vocab_n_tokens(e->vocab);
+        std::vector<llama_token_data> candidates;
 
         llama_set_n_threads(e->ctx, n_threads > 0 ? n_threads : 1, n_threads > 0 ? n_threads : 1);
         // --- keep what the sequence already read of this prompt
@@ -320,10 +352,12 @@ JNIEXPORT jbyteArray JNICALL Java_com_personal_assistant_local_NativeBridge_nati
         e->stop = kStopMaxTokens;
         for (int i = 0; i < budget; i++) {
             if (e->cancel.load()) { e->stop = kStopCancel; break; }
-            llama_token tok = llama_sampler_sample(chain.s, e->ctx, -1);  // also accepts the token
+            const float* logits = llama_get_logits_ith(e->ctx, -1);
+            if (!logits) throw std::runtime_error("no logits after decode");
+            llama_token tok = pick_token(rules.s, logits, n_vocab, candidates);
             if (llama_vocab_is_eog(e->vocab, tok)) { e->stop = kStopEog; break; }
             char buf[256];
-            int32_t n = llama_token_to_piece(e->vocab, tok, buf, sizeof(buf), 0, false);
+            int32_t n = llama_token_to_piece(e->vocab, tok, buf, sizeof(buf), 0, raw);
             if (n > 0) { out.append(buf, static_cast<size_t>(n)); pending.append(buf, static_cast<size_t>(n)); }
             e->gen_tokens += 1;
             if (on_piece) {

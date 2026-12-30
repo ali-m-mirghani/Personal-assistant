@@ -34,7 +34,7 @@ class MemoryPolicyTest {
         assertEquals(1024, MemoryPolicy.nCtx(Tier.S))
         assertEquals(2048, MemoryPolicy.nCtx(Tier.M))
         assertEquals(2048, MemoryPolicy.nCtx(Tier.L))
-        assertEquals(15, MemoryPolicy.idleUnloadSeconds(Tier.S))
+        assertEquals(600, MemoryPolicy.idleUnloadSeconds(Tier.S))
         assertEquals(600, MemoryPolicy.idleUnloadSeconds(Tier.M))
         assertEquals(600, MemoryPolicy.idleUnloadSeconds(Tier.L))
     }
