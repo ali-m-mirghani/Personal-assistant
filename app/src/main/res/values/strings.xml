@@ -943,4 +943,5 @@
     <string name="home_day_label">Your day</string>
     <string name="thinking_reading_title">Reading the instructions</string>
     <string name="thinking_count">%1$d of %2$d · %3$d s</string>
+    <string name="control_center">Control centre</string>
 </resources>

@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personal.assistant.R
@@ -148,6 +149,41 @@ private fun MenuRow(label: Int, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
 }
 
+/** The mark at rest, slowly breathing and turning inside a halo. */
+@Composable
+fun BreathingFlower(size: Dp, modifier: Modifier = Modifier) {
+    val motion = rememberInfiniteTransition(label = "breathe")
+    val breath = motion.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(6000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath"
+    )
+    val halo = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(size).drawBehind {
+            val radius = this.size.minDimension * 0.66f
+            drawCircle(Brush.radialGradient(listOf(halo.copy(alpha = 0.34f), Color.Transparent), center, radius), radius, center)
+        }.then(modifier)
+    ) {
+        // Only the layer moves, so the crystals are not redrawn every frame.
+        AnvoMark(
+            size, Modifier.graphicsLayer {
+                val t = breath.value
+                scaleX = 0.95f + 0.07f * t
+                scaleY = 0.95f + 0.07f * t
+                rotationZ = 10f * t
+            }
+        )
+    }
+}
+
+/** The main action of a screen: a full-width gradient pill. */
+@Composable
+fun PillButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(MicBrush).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold) }
+}
+
 /** The empty chat: the flower (tap to talk), the greeting, and three ways to start. */
 @Composable
 fun NewHome(
@@ -165,10 +201,6 @@ fun NewHome(
     val light = colors.background.luminance() > 0.5f
     val hour = remember { java.time.LocalTime.now().hour }
     val greeting = stringResource(if (hour in 4..11) R.string.hello_morning else R.string.hello_evening)
-    val motion = rememberInfiniteTransition(label = "breathe")
-    val breath = motion.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(6000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath"
-    )
     BoxWithConstraints(modifier) {
         // Shrinks on short screens and while the keyboard is up; the rest scrolls.
         val flower = (maxHeight * 0.42f).coerceIn(96.dp, 240.dp)
@@ -177,23 +209,7 @@ fun NewHome(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val halo = colors.primary
-            Box(
-                Modifier.size(flower).drawBehind {
-                    val radius = size.minDimension * 0.66f
-                    drawCircle(Brush.radialGradient(listOf(halo.copy(alpha = 0.34f), Color.Transparent), center, radius), radius, center)
-                }.clip(CircleShape).clickable(onClick = onVoice).semantics { contentDescription = talk }
-            ) {
-                // Only the layer moves, so the crystals are not redrawn every frame.
-                AnvoMark(
-                    flower, Modifier.graphicsLayer {
-                        val t = breath.value
-                        scaleX = 0.95f + 0.07f * t
-                        scaleY = 0.95f + 0.07f * t
-                        rotationZ = 10f * t
-                    }
-                )
-            }
+            BreathingFlower(flower, Modifier.clip(CircleShape).clickable(onClick = onVoice).semantics { contentDescription = talk })
             Text(
                 if (name.isEmpty()) greeting else greeting + stringResource(R.string.hello_comma) + name,
                 fontSize = 26.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold,
@@ -293,5 +309,17 @@ fun NewThinking(progress: Pair<Int, Int>?, seconds: Int?) {
             stringResource(R.string.thinking_count, progress.first, progress.second, seconds ?: 0),
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant
         )
+    }
+}
+
+/** The user's first letter in a round badge. */
+@Composable
+fun Initial(name: String) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(MicBrush),
+        contentAlignment = Alignment.Center
+    ) {
+        if (name.isBlank()) LineIcon(Glyph.PERSON, Color.White)
+        else Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.SemiBold)
     }
 }

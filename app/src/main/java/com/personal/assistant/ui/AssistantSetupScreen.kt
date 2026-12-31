@@ -64,11 +64,13 @@ fun AssistantSetupScreen(isFirstRun: Boolean, onDone: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        AnvoLogo(Modifier.fillMaxWidth(0.6f))
+        val fresh = !Appearance.look.classic
+        if (fresh) BreathingFlower(200.dp) else AnvoLogo(Modifier.fillMaxWidth(0.6f))
         Spacer(Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.onboarding_title),
-            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
+            style = if (fresh) MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            else MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(12.dp))
@@ -97,18 +99,18 @@ fun AssistantSetupScreen(isFirstRun: Boolean, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
 
+        val requestRole = {
+            val intent = AssistantSetup.roleRequestIntent(context)
+            if (intent != null) {
+                roleLauncher.launch(intent)
+            } else {
+                openFailed = !AssistantSetup.openSettings(context)
+            }
+            Unit
+        }
         if (!isDefault) {
-            Button(
-                onClick = {
-                    val intent = AssistantSetup.roleRequestIntent(context)
-                    if (intent != null) {
-                        roleLauncher.launch(intent)
-                    } else {
-                        openFailed = !AssistantSetup.openSettings(context)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.onboarding_set)) }
+            if (fresh) PillButton(stringResource(R.string.onboarding_set), onClick = requestRole)
+            else Button(onClick = { requestRole() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.onboarding_set)) }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { openFailed = !AssistantSetup.openSettings(context) },
@@ -118,6 +120,8 @@ fun AssistantSetupScreen(isFirstRun: Boolean, onDone: () -> Unit) {
             TextButton(onClick = onDone) {
                 Text(stringResource(if (isFirstRun) R.string.onboarding_skip else R.string.back))
             }
+        } else if (fresh) {
+            PillButton(stringResource(R.string.onboarding_continue), onClick = onDone)
         } else {
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.onboarding_continue))

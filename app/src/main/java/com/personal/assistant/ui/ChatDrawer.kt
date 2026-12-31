@@ -1,5 +1,13 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import java.util.Calendar
 import androidx.compose.foundation.layout.size
@@ -58,7 +66,10 @@ fun ChatDrawer(
     /** Null when there is nothing to share: an empty or private chat. */
     onShare: (() -> Unit)? = null
 ) {
-    ModalDrawerSheet {
+    val fresh = !Appearance.look.classic
+    val colors = MaterialTheme.colorScheme
+    val light = colors.background.luminance() > 0.5f
+    ModalDrawerSheet(drawerContainerColor = colors.surface) {
         Column(modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
             Text(
                 "ANVO",
@@ -74,11 +85,19 @@ fun ChatDrawer(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
             )
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Button(onClick = onNewChat, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                if (fresh) PillButton(stringResource(R.string.drawer_new_chat), onClick = onNewChat)
+                else Button(onClick = onNewChat, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text(stringResource(R.string.drawer_new_chat))
                 }
                 // A search is about the chats, so the places step aside for its results.
-                if (query.isBlank()) {
+                if (query.isBlank() && fresh) {
+                    Spacer(Modifier.height(8.dp))
+                    DotItem(Color(if (light) 0xFFC2185B else 0xFFFF5C97), stringResource(R.string.memory_screen_title), onMemory)
+                    DotItem(Color(if (light) 0xFF6B3FC4 else 0xFFC59BFF), stringResource(R.string.persona_screen_title), onPersona)
+                    DotItem(Color(if (light) 0xFF1F6FC4 else 0xFF7DB7FF), stringResource(R.string.projects_title), onProjects)
+                    DotItem(colors.tertiary, stringResource(R.string.commands_title), onCommands)
+                    if (onShare != null) DotItem(colors.onSurfaceVariant, stringResource(R.string.export_title), onShare)
+                } else if (query.isBlank()) {
                     DrawerItem(Glyph.CUBE, stringResource(R.string.memory_screen_title), onMemory)
                     DrawerItem(Glyph.PERSON, stringResource(R.string.persona_screen_title), onPersona)
                     DrawerItem(Glyph.FOLDER, stringResource(R.string.projects_title), onProjects)
@@ -102,7 +121,7 @@ fun ChatDrawer(
                         Text(
                             stringResource(age),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (fresh) colors.tertiary else colors.onSurfaceVariant,
                             modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
                         )
                     }
@@ -114,12 +133,14 @@ fun ChatDrawer(
                     }
                 }
             }
-            HorizontalDivider()
+            if (!fresh) HorizontalDivider()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onSettings).padding(16.dp)
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(if (fresh) colors.secondaryContainer else Color.Transparent)
+                    .clickable(onClick = onSettings).padding(if (fresh) 12.dp else 16.dp)
             ) {
-                LineIcon(Glyph.PERSON, MaterialTheme.colorScheme.tertiary)
+                if (fresh) Initial(userName) else LineIcon(Glyph.PERSON, MaterialTheme.colorScheme.tertiary)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     if (userName.isNotBlank()) Text(userName)
                     Text(stringResource(R.string.settings), color = MaterialTheme.colorScheme.tertiary)
@@ -172,4 +193,17 @@ private fun DrawerItem(glyph: Glyph, label: String, onClick: () -> Unit) {
         selected = false,
         onClick = onClick
     )
+}
+
+@Composable
+private fun DotItem(dot: Color, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick)
+            .heightIn(min = 52.dp).padding(horizontal = 16.dp)
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+        Spacer(Modifier.width(14.dp))
+        Text(label)
+    }
 }

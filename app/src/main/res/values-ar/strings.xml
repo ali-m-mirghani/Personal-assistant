@@ -943,4 +943,5 @@
     <string name="home_day_label">ملخص يومك</string>
     <string name="thinking_reading_title">أقرأ التعليمات</string>
     <string name="thinking_count">%1$d من %2$d · %3$d ث</string>
+    <string name="control_center">مركز التحكم</string>
 </resources>

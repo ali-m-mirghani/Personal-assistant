@@ -1,5 +1,9 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.TextButton
 import android.app.Activity
 import android.app.KeyguardManager
@@ -99,7 +103,17 @@ fun LockScreen(onBack: (() -> Unit)? = null) {
     val unlock = { ask { AppLock.unlocked = true } }
     LaunchedEffect(Unit) { unlock() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        if (!Appearance.look.classic) Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        ) {
+            BreathingFlower(220.dp)
+            Spacer(Modifier.height(20.dp))
+            Text(stringResource(R.string.lock_title), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(32.dp))
+            PillButton(stringResource(R.string.lock_unlock), onClick = unlock)
+            if (onBack != null) TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+        } else Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             AnvoLogo(Modifier.fillMaxWidth(0.6f))
             Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.height(24.dp))

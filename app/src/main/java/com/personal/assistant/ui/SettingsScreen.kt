@@ -1,5 +1,18 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import com.personal.assistant.features.Extra
 import com.personal.assistant.features.Usage
 import kotlin.math.roundToInt
@@ -200,6 +213,7 @@ fun SettingsScreen(
     }
     BackHandler(enabled = group.isNotEmpty() || query.isNotBlank()) { group = ""; query = "" }
 
+    val fresh = !Appearance.look.classic
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
@@ -207,8 +221,13 @@ fun SettingsScreen(
         ) {
             IconSlot(stringResource(R.string.back), back) { BackIcon(colors.onBackground) }
             Text(
-                text = stringResource(if (query.isBlank()) open?.title ?: R.string.settings else R.string.settings),
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif)
+                text = stringResource(
+                    if (query.isNotBlank()) R.string.settings
+                    else open?.title ?: if (fresh) R.string.control_center else R.string.settings
+                ),
+                style = if (!fresh) MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif)
+                else if (open == null) MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
+                else MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
             )
         }
 
@@ -239,7 +258,9 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             if (query.isNotBlank() && titles.keys.none { shown(it) }) Text(stringResource(R.string.settings_search_none))
-            if (query.isBlank() && group.isEmpty()) GroupList { group = it }
+            if (query.isBlank() && group.isEmpty()) {
+                if (fresh) ControlCenter(name) { group = it } else GroupList { group = it }
+            }
             if (shown("appearance")) Section(R.string.section_appearance) { AppearanceSection() }
             if (shown("profile")) Section(R.string.section_profile) {
             OutlinedTextField(
@@ -590,5 +611,75 @@ private fun OptionRow(selected: Boolean, label: String, onClick: () -> Unit) {
         RadioButton(selected = selected, onClick = null)
         Spacer(Modifier.width(8.dp))
         Text(label)
+    }
+}
+
+/** The first page in the new design: memory on top, six tiles, then features, about and the account. */
+@Composable
+private fun ControlCenter(userName: String, onOpen: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val light = colors.background.luminance() > 0.5f
+    val byId = SETTINGS_GROUPS.associateBy { it.id }
+    val memory = byId.getValue("memory")
+
+    val hero = RoundedCornerShape(28.dp)
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 150.dp).clip(hero)
+            .background(
+                Brush.linearGradient(
+                    if (light) listOf(Color(0xFFFFDCEB), Color(0xFFF4E6FA)) else listOf(Color(0xFF4A0F33), Color(0xFF170A1E))
+                )
+            )
+            .border(1.dp, if (light) Color(0xFFEDB8D3) else Color(0xFF5A1F45), hero)
+            .clickable { onOpen(memory.id) }
+    ) {
+        AnvoMark(150.dp, Modifier.align(Alignment.TopEnd))
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text(stringResource(memory.title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(memory.hint), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    val bars = listOf(Color(0xFFFF5C97), Color(0xFF9B6BFF), Color(0xFF3E8FE8), Color(0xFFE8A23C), Color(0xFF22B07A), Color(0xFFC85BE8))
+    val tiles = listOf("minds", "voice", "online", "alerts", "security", "look").map { byId.getValue(it) }
+    tiles.chunked(2).forEachIndexed { row, pair ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            pair.forEachIndexed { column, group ->
+                val card = RoundedCornerShape(24.dp)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 108.dp).clip(card).background(colors.surfaceContainer)
+                        .border(1.dp, colors.outlineVariant, card).clickable { onOpen(group.id) }.padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(Modifier.size(28.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(bars[row * 2 + column]))
+                    Column(Modifier.padding(top = 16.dp)) {
+                        Text(stringResource(group.title), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(group.hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf("features", "about").forEach { id ->
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainer)
+                    .clickable { onOpen(id) }.padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(stringResource(byId.getValue(id).title), textAlign = TextAlign.Center) }
+        }
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainer)
+            .clickable { onOpen("account") }.padding(14.dp)
+    ) {
+        Initial(userName)
+        Column(Modifier.padding(horizontal = 12.dp)) {
+            if (userName.isNotBlank()) Text(userName, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.group_account), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
     }
 }
