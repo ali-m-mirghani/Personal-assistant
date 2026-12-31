@@ -98,6 +98,41 @@ class Services(
         }
     }
 
+    /** True when a question may be offered to the cloud: online mode, consent and a key. */
+    val cloudReady: Boolean get() = missingCloud(false) == null
+
+    /** A question on its way to the cloud: [scan] is what the user is shown and may edit. */
+    class Draft(val scan: PrivacyFilter.Scan, val arabic: Boolean)
+
+    /** The draft to review, or why nothing may be sent. */
+    fun draft(question: String, arabic: Boolean): Pair<Draft?, Plan.Say?> {
+        missingCloud(arabic)?.let { return null to it }
+        val s = scan(question, arabic)
+        return if (s.secret) null to blocked(arabic) else Draft(s, arabic) to null
+    }
+
+    /**
+     * What to do with the text as the user left it. A [Draft] means the filter would change it, so it must be
+     * shown again: what leaves the phone is always exactly what was on the card.
+     */
+    fun send(draft: Draft, edited: String): Pair<Draft?, Plan?> {
+        val ar = draft.arabic
+        missingCloud(ar)?.let { return null to it }
+        if (edited.isBlank()) return draft to null
+        val s = scan(draft.scan.restore(edited.trim()), ar)
+        if (s.secret) return null to blocked(ar)
+        if (s.masked != edited.trim()) return Draft(s, ar) to null
+        return null to Plan.Fetch {
+            guarded(ar) {
+                val system = "Answer the question in ${if (ar) "Arabic" else "English"}, clearly and accurately. " +
+                    "Words in square brackets are hidden on purpose: keep them as they are."
+                val answer = s.restore(complete(system, s.masked))
+                thought.get()?.let { thought.set(s.restore(it)) }
+                answer
+            }
+        }
+    }
+
     /** Idea 100: an answer written from search results. Null: no cloud model, show the results themselves. */
     fun answer(question: String, hits: List<SearchHit>, ar: Boolean): String? {
         if (!keys.flag(Keys.ONLINE) || missingCloud(ar) != null || hits.isEmpty()) return null

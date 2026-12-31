@@ -59,7 +59,8 @@ fun PendingCard(
     onReceipt: (CardScan.Receipt) -> Unit,
     onCreateFile: (place: String, path: String, name: String, content: String) -> Unit,
     onPreviewFile: (name: String, content: String) -> Unit,
-    onSkill: (name: String, description: String, body: String) -> Unit
+    onSkill: (name: String, description: String, body: String) -> Unit,
+    onCloud: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -87,6 +88,7 @@ fun PendingCard(
                     CardActions(R.string.skill_delete, onConfirm, onCancel)
                 }
                 is PendingAction.ReadFile -> ReadFileContent(pending, onConfirm, onCancel)
+                is PendingAction.ReviewCloud -> ReviewCloudContent(pending, onCloud, onCancel)
             }
         }
     }
@@ -447,6 +449,25 @@ private fun ReadFileContent(p: PendingAction.ReadFile, onConfirm: () -> Unit, on
     )
     Spacer(Modifier.height(8.dp))
     CardActions(R.string.card_file_read, onConfirm, onCancel)
+}
+
+@Composable
+private fun ReviewCloudContent(p: PendingAction.ReviewCloud, onSend: (String) -> Unit, onCancel: () -> Unit) {
+    var text by remember(p.draft) { mutableStateOf(p.draft.scan.masked) }
+    val small = MaterialTheme.typography.bodySmall
+    Text(stringResource(R.string.card_cloud_title), style = MaterialTheme.typography.titleSmall)
+    if (!p.draft.scan.clean) {
+        Text(stringResource(R.string.card_cloud_hidden, p.draft.scan.names(p.draft.arabic)), style = small)
+    }
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = text, onValueChange = { text = it },
+        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+    )
+    Text(stringResource(R.string.card_cloud_note), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(8.dp))
+    CardActions(R.string.card_cloud_send, { onSend(text) }, onCancel)
 }
 
 /** Generic preview of a model-chosen call: the exact tool name and arguments that will run. */

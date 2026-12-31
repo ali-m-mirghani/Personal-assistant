@@ -738,7 +738,7 @@ fun ChatScreen(
                 }, vm::cancelPending, vm::confirmContact, vm::confirmReceipt, vm::confirmCreateFile, { name, content ->
                     draft = vm.draft(name, content)
                     if (draft == null) android.widget.Toast.makeText(view.context, R.string.attach_failed, android.widget.Toast.LENGTH_SHORT).show()
-                }, vm::confirmSkill)
+                }, vm::confirmSkill, vm::sendCloud)
             }
         }
 

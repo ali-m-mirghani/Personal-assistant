@@ -237,7 +237,7 @@
     <string name="cd_online_on">وضع الاتصال مفعّل</string>
     <string name="cd_online_off">وضع الاتصال مطفأ</string>
     <string name="cd_ask_mode">وضع الأسئلة</string>
-    <string name="ask_mode_on">وضع الأسئلة: موضوع السؤال العام يُرسل إلى ويكيبيديا</string>
+    <string name="ask_mode_on">وضع الأسئلة: مع النموذج السحابي تراجع النص قبل إرساله، ودونه يُرسل الموضوع إلى ويكيبيديا</string>
     <string name="ask_mode_off">وضع المهام</string>
     <string name="cd_search_mode">وضع البحث في الإنترنت</string>
     <string name="menu_online">عبر الإنترنت</string>
@@ -926,4 +926,8 @@
     <string name="drawer_yesterday">أمس</string>
     <string name="drawer_week">الأسبوع الماضي</string>
     <string name="drawer_older">أقدم</string>
+    <string name="card_cloud_title">هذا النص سيغادر هاتفك</string>
+    <string name="card_cloud_hidden">حُجب: %1$s</string>
+    <string name="card_cloud_note">يمكنك تعديله. قد تفوت المرشحَ تفاصيلُ خاصة.</string>
+    <string name="card_cloud_send">إرسال</string>
 </resources>

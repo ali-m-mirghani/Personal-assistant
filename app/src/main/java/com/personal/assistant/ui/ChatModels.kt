@@ -126,6 +126,9 @@ sealed interface PendingAction {
      */
     data class ConfirmModelCall(val call: ToolCall, val userText: String) : PendingAction
 
+    /** The exact text that would go to the cloud model, to be edited, sent or dropped. */
+    data class ReviewCloud(val draft: com.personal.assistant.net.Services.Draft) : PendingAction
+
     /** A card or receipt read from a picture, to be reviewed and edited (idea 58). */
     data class ReviewScan(
         val contact: com.personal.assistant.files.CardScan.Contact? = null,

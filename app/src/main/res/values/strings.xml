@@ -237,7 +237,7 @@
     <string name="cd_online_on">Online mode on</string>
     <string name="cd_online_off">Online mode off</string>
     <string name="cd_ask_mode">Questions mode</string>
-    <string name="ask_mode_on">Questions mode: the subject of a general question is sent to Wikipedia</string>
+    <string name="ask_mode_on">Questions mode: with the cloud model on, you review the text before it is sent. Otherwise the subject goes to Wikipedia</string>
     <string name="ask_mode_off">Command mode</string>
     <string name="cd_search_mode">Web search mode</string>
     <string name="menu_online">Online</string>
@@ -926,4 +926,8 @@
     <string name="drawer_yesterday">Yesterday</string>
     <string name="drawer_week">Last week</string>
     <string name="drawer_older">Older</string>
+    <string name="card_cloud_title">This text will leave your phone</string>
+    <string name="card_cloud_hidden">Hidden: %1$s</string>
+    <string name="card_cloud_note">You can edit it. The filter can miss private details.</string>
+    <string name="card_cloud_send">Send</string>
 </resources>

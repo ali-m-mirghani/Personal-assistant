@@ -60,6 +60,7 @@ import com.personal.assistant.ai.AgentResult
 import com.personal.assistant.ai.ConfirmationGate
 import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.LlmMessage
+import com.personal.assistant.ai.CloudQuestion
 import com.personal.assistant.ai.QuestionTopic
 import com.personal.assistant.ai.LLMBackend
 import com.personal.assistant.ai.NoModelBackend
@@ -462,6 +463,13 @@ class ChatViewModel : ViewModel() {
         val known = knowledge(t)
         if (known.isNotEmpty() && DefaultRuleRouter.match(t) == null) {
             askPieces(t, known)
+            return
+        }
+        val services = deps?.services
+        if (services?.cloudReady == true && DefaultRuleRouter.match(t) == null && (askMode || CloudQuestion.matches(t))) {
+            val (draft, refused) = services.draft(t, replyLang == "ar")
+            if (draft != null) pending = PendingAction.ReviewCloud(draft)
+            refused?.let { addAssistant(MessageBody.Web(it.text)) }
             return
         }
         val asking = askMode && DefaultRuleRouter.match(t) == null
@@ -1938,6 +1946,28 @@ class ChatViewModel : ViewModel() {
             voiceConfirmable -> confirmPending()
             else -> addNotice(NoticeKind.VOICE_TAP)
         }
+    }
+
+    /** The send button of the cloud card. */
+    fun sendCloud(edited: String) {
+        val card = pending as? PendingAction.ReviewCloud ?: return
+        val services = deps?.services ?: return
+        if (busy) return
+        val (again, plan) = services.send(card.draft, edited)
+        if (again != null) {
+            pending = PendingAction.ReviewCloud(again)
+            return
+        }
+        pending = null
+        when (plan) {
+            is Plan.Fetch -> {
+                record("online request", ActionLog.Outcome.DONE, true)
+                fetch(request = plan.run)
+            }
+            is Plan.Say -> addAssistant(MessageBody.Web(plan.text))
+            else -> Unit
+        }
+        next()
     }
 
     fun cancelPending() {
