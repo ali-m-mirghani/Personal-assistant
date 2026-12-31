@@ -43,7 +43,7 @@ object FunctionGemmaPrompt {
             }
             val extra = when {
                 p.type == ParamType.INT_LIST -> "items:{type:${quoted("INTEGER")}},"
-                !p.allowed.isNullOrEmpty() -> "enum:[" + p.allowed.joinToString(",") { quoted(it) } + "],"
+                !p.allowed.isNullOrEmpty() -> "enum:[" + p.allowed.orEmpty().joinToString(",") { quoted(it) } + "],"
                 else -> ""
             }
             "${p.name}:{description:${quoted("")},$extra" + "type:${quoted(type)}}"

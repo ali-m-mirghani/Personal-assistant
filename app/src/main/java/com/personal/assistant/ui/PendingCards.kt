@@ -235,7 +235,7 @@ private fun ConfirmDeviceContent(command: DeviceCommand, onConfirm: () -> Unit, 
     Spacer(Modifier.height(10.dp))
     when (command) {
         is DeviceCommand.Dial -> {
-            if (command.name != null) Field(R.string.card_to, command.name)
+            command.name?.let { Field(R.string.card_to, it) }
             Field(R.string.card_number, PhoneNumbers.display(command.international), ltr = true)
         }
         is DeviceCommand.SetAlarm -> {
@@ -254,7 +254,7 @@ private fun ConfirmDeviceContent(command: DeviceCommand, onConfirm: () -> Unit, 
             Field(R.string.card_event_name, command.title)
             Field(R.string.card_starts, dateTime.format(Date(command.startMillis)))
             Field(R.string.card_ends, dateTime.format(Date(command.endMillis)))
-            if (command.location != null) Field(R.string.card_location, command.location)
+            command.location?.let { Field(R.string.card_location, it) }
         }
         else -> Unit
     }

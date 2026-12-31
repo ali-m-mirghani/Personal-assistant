@@ -88,7 +88,7 @@ object LocalPrompts {
                 ParamType.BOOLEAN -> "bool"
                 ParamType.INT_LIST -> "int[]"
             }
-            if (!p.allowed.isNullOrEmpty()) ty = p.allowed.joinToString("|")
+            if (!p.allowed.isNullOrEmpty()) ty = p.allowed.orEmpty().joinToString("|")
             else if (p.min != null) ty += " ${p.min}-${p.max ?: ""}"
             "${p.name}${if (p.required) "" else "?"}: $ty"
         }
