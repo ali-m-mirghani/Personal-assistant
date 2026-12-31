@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
@@ -110,6 +111,7 @@ fun SettingsScreen(
     val colors = MaterialTheme.colorScheme
     var minds by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf("") }
+    val fresh = !Appearance.look.classic
     var haptics by remember { mutableStateOf(settings.haptics) }
     // Which destructive question is open: "", "off" (stop saving) or "clear".
     var ask by remember { mutableStateOf("") }
@@ -213,7 +215,6 @@ fun SettingsScreen(
     }
     BackHandler(enabled = group.isNotEmpty() || query.isNotBlank()) { group = ""; query = "" }
 
-    val fresh = !Appearance.look.classic
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
@@ -422,10 +423,17 @@ fun SettingsScreen(
             SwitchRow(R.string.setting_model_enabled, modelEnabled) { modelEnabled = it; settings.modelEnabled = it }
 
             Text(stringResource(R.string.setting_memory_tier), style = MaterialTheme.typography.titleSmall)
+            if (fresh) Row(
+                Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("auto" to R.string.tier_auto, "S" to R.string.tier_s, "M" to R.string.tier_m, "L" to R.string.tier_l)
+                    .forEach { (id, label) -> FilterPill(stringResource(label), tier == id) { tier = id; settings.memoryTier = id } }
+            } else {
             OptionRow(tier == "auto", R.string.tier_auto) { tier = "auto"; settings.memoryTier = "auto" }
             OptionRow(tier == "S", R.string.tier_s) { tier = "S"; settings.memoryTier = "S" }
             OptionRow(tier == "M", R.string.tier_m) { tier = "M"; settings.memoryTier = "M" }
             OptionRow(tier == "L", R.string.tier_l) { tier = "L"; settings.memoryTier = "L" }
+            }
 
             OutlinedButton(onClick = { minds = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.minds_title))

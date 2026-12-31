@@ -1,5 +1,8 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -65,6 +68,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
         if (uri != null && spec != null) models.manager.startImport(context.contentResolver, uri, spec)
     }
 
+    val fresh = !Appearance.look.classic
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.model_section), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.model_tier_in_use, tier.name), style = MaterialTheme.typography.bodyMedium)
@@ -74,7 +78,15 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
         } else if (!spec.usable) {
             Text(stringResource(R.string.model_not_usable), style = MaterialTheme.typography.bodyMedium)
         } else {
-            Text(stringResource(R.string.model_name_size, spec.name, spec.sizeMb.toInt()), style = MaterialTheme.typography.titleMedium)
+            // While it arrives, the flower keeps the user company.
+            if (fresh && ((state as? ModelState.Downloading)?.spec == spec || (state as? ModelState.Verifying)?.spec == spec)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BreathingFlower(160.dp) }
+            }
+            Text(
+                stringResource(R.string.model_name_size, spec.name, spec.sizeMb.toInt()),
+                style = if (fresh) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                else MaterialTheme.typography.titleMedium
+            )
             val busyHere = (state as? ModelState.Downloading)?.spec == spec || (state as? ModelState.Verifying)?.spec == spec
             // filesVersion is read so this block recomposes after a file change.
             val fileState = remember(filesVersion, state) { models.manager.fileState(spec) }
@@ -110,7 +122,8 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
-                    LinearProgressIndicator(progress = { (st.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
+                    if (fresh) ProgressLine(st.done.toFloat() / total)
+                    else LinearProgressIndicator(progress = { (st.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.tertiary)
                 }
                 is ModelState.Paused -> if (st.spec == spec) Text(
                     stringResource(R.string.model_paused, DownloadMeter.megabytes(st.done), DownloadMeter.megabytes(st.total)),
@@ -132,7 +145,15 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                         FileState.UNVERIFIED -> stringResource(R.string.model_state_unverified)
                         FileState.READY -> stringResource(R.string.model_state_ready)
                     },
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (fresh && fileState == FileState.READY) readyColor() else Color.Unspecified
+                )
+            }
+            val idle = state !is ModelState.Downloading && state !is ModelState.Verifying
+            if (fresh && !busyHere && idle && (fileState == FileState.NONE || fileState == FileState.PARTIAL)) {
+                PillButton(
+                    stringResource(if (fileState == FileState.PARTIAL) R.string.model_resume else R.string.model_download),
+                    onClick = download
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -143,7 +164,7 @@ fun ModelSection(settings: SettingsStore, models: LocalModels, onOpenDiagnostics
                     }
                     OutlinedButton(onClick = { models.manager.discard(spec) }) { Text(stringResource(R.string.model_cancel)) }
                 } else {
-                    if (fileState == FileState.NONE || fileState == FileState.PARTIAL) {
+                    if (!(fresh && idle) && (fileState == FileState.NONE || fileState == FileState.PARTIAL)) {
                         Button(onClick = download, enabled = state !is ModelState.Downloading && state !is ModelState.Verifying) {
                             Text(stringResource(if (fileState == FileState.PARTIAL) R.string.model_resume else R.string.model_download))
                         }

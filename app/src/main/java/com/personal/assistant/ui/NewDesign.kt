@@ -347,3 +347,18 @@ fun NewHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) 
         )
     }
 }
+
+/** A rounded progress line; a plain box, so it looks the same on every version of the library. */
+@Composable
+fun ProgressLine(fraction: Float) {
+    val track = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFFEFDFEA) else Color(0xFF2A1E2D)
+    val shape = RoundedCornerShape(4.dp)
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(shape).background(track)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(shape).background(Color(0xFFFF5C97)))
+    }
+}
+
+/** Green for what is downloaded and checked. */
+@Composable
+fun readyColor(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF10794C) else Color(0xFF8FE3BC)

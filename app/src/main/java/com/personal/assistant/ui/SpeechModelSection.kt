@@ -1,5 +1,11 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -94,6 +100,7 @@ fun SpeechModelSection(settings: SettingsStore, models: LocalModels) {
             val ready = fileState == FileState.READY
             val mine = busySpec == spec
             val label = stringResource(R.string.model_name_size, spec.name, spec.sizeMb.toInt())
+            ModelCard(chosen == spec.file && ready) {
             Choice(chosen == spec.file && ready, ready, label) { choose(spec.file) }
             if (spec == recommended) {
                 Text(stringResource(R.string.speech_recommended), style = MaterialTheme.typography.labelMedium,
@@ -111,7 +118,8 @@ fun SpeechModelSection(settings: SettingsStore, models: LocalModels) {
                             DownloadMeter.megabytes(total), (s.done * 100 / total).toInt()),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    LinearProgressIndicator(progress = { (s.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                    if (!Appearance.look.classic) ProgressLine(s.done.toFloat() / total)
+                    else LinearProgressIndicator(progress = { (s.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 }
                 is ModelState.Verifying -> if (s.spec == spec) Text(stringResource(R.string.model_verifying))
                 is ModelState.Failed -> if (s.spec == spec) Text(modelErrorText(s.error, s.detail),
@@ -146,8 +154,24 @@ fun SpeechModelSection(settings: SettingsStore, models: LocalModels) {
                     }) { Text(stringResource(R.string.speech_delete)) }
                 }
             }
+            }
         }
     }
+}
+
+/** In the new design a model and its buttons share one card; the classic look lists them bare. */
+@Composable
+private fun ModelCard(chosen: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        if (Appearance.look.classic) Modifier.fillMaxWidth()
+        else Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainer)
+            .border(if (chosen) 1.5.dp else 1.dp, if (chosen) colors.primary else colors.outlineVariant, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content
+    )
 }
 
 @Composable
