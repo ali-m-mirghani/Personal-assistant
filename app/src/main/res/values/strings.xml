@@ -944,4 +944,17 @@
     <string name="thinking_reading_title">Reading the instructions</string>
     <string name="thinking_count">%1$d of %2$d · %3$d s</string>
     <string name="control_center">Control centre</string>
+    <string name="mind_title">Choose Anvo\'s mind</string>
+    <string name="mind_hint">The best fit for your phone is already chosen. You can change it later.</string>
+    <string name="mind_best">Best for your phone</string>
+    <string name="mind_desc_s">Commands only, in English.</string>
+    <string name="mind_desc_m">Light and quick: commands and short chat.</string>
+    <string name="mind_desc_l">Bigger and more capable; needs more memory.</string>
+    <string name="mind_size">%1$d MB · runs on your phone</string>
+    <string name="mind_download">Download and continue</string>
+    <string name="mind_later">Later</string>
+    <string name="mind_preparing">Getting your first mind ready</string>
+    <string name="mind_background">You can use the app while it downloads.</string>
+    <string name="mind_continue">Continue in the background</string>
+    <string name="mind_change">Choose another</string>
 </resources>

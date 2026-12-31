@@ -944,4 +944,17 @@
     <string name="thinking_reading_title">أقرأ التعليمات</string>
     <string name="thinking_count">%1$d من %2$d · %3$d ث</string>
     <string name="control_center">مركز التحكم</string>
+    <string name="mind_title">اختر عقل Anvo</string>
+    <string name="mind_hint">اخترنا الأنسب لهاتفك. يمكنك تغييره لاحقاً.</string>
+    <string name="mind_best">الأنسب لهاتفك</string>
+    <string name="mind_desc_s">للأوامر فقط، بالإنجليزية.</string>
+    <string name="mind_desc_m">خفيف وسريع: أوامر ومحادثة قصيرة.</string>
+    <string name="mind_desc_l">أكبر وأقدر، ويحتاج ذاكرة أكثر.</string>
+    <string name="mind_size">%1$d MB · يعمل على هاتفك</string>
+    <string name="mind_download">نزّل وتابع</string>
+    <string name="mind_later">لاحقاً</string>
+    <string name="mind_preparing">أجهّز عقلك الأول</string>
+    <string name="mind_background">يمكنك استخدام التطبيق أثناء التنزيل.</string>
+    <string name="mind_continue">تابع في الخلفية</string>
+    <string name="mind_change">اختر غيره</string>
 </resources>

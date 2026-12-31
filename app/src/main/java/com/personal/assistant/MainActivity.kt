@@ -74,6 +74,8 @@ import com.personal.assistant.tasks.Reminders
 import com.personal.assistant.notify.AndroidNotificationSource
 import com.personal.assistant.ui.AnvoTheme
 import com.personal.assistant.ui.AssistantSetupScreen
+import com.personal.assistant.ui.MindSetupScreen
+import com.personal.assistant.ui.wantsMindSetup
 import com.personal.assistant.ui.ChatDeps
 import com.personal.assistant.ui.ChatScreen
 import com.personal.assistant.ui.ChatViewModel
@@ -328,8 +330,14 @@ open class MainActivity : ComponentActivity() {
                     when (screen) {
                         SCREEN_SETUP -> AssistantSetupScreen(
                             isFirstRun = !settings.onboardingDone,
-                            onDone = { settings.onboardingDone = true; screen = SCREEN_CHAT }
+                            onDone = {
+                                // The first time only, and only with no model yet: offer to fetch one.
+                                val first = !settings.onboardingDone
+                                settings.onboardingDone = true
+                                screen = if (first && wantsMindSetup(settings, models)) SCREEN_MIND else SCREEN_CHAT
+                            }
                         )
+                        SCREEN_MIND -> MindSetupScreen(settings, models, onDone = { screen = SCREEN_CHAT })
                         SCREEN_SETTINGS -> SettingsScreen(
                             settings = settings,
                             onBack = { screen = SCREEN_CHAT },
@@ -390,6 +398,7 @@ open class MainActivity : ComponentActivity() {
         const val SCREEN_DIAGNOSTICS = 3
         const val SCREEN_MEMORY = 4
         const val SCREEN_PERSONA = 5
+        const val SCREEN_MIND = 6
         const val KEY_INTENT = "intent_version"
     }
 }
