@@ -8,7 +8,11 @@ import java.io.File
 /** The checks of SPEC.md section 9 that can be read from the sources. */
 class SafetyTest {
     private val main = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
-    private val sources = main.walkTopDown().filter { it.extension in setOf("kt", "cpp", "xml", "json") }.toList()
+    // The shared module is held to the same rules: code moved there must not escape them.
+    private val shared = listOf(File("../core/src/main"), File("core/src/main")).first { it.isDirectory }
+    private val sources = listOf(main, shared).flatMap { root ->
+        root.walkTopDown().filter { it.extension in setOf("kt", "cpp", "xml", "json") }.toList()
+    }
 
     private fun matching(pattern: String) = sources.filter { Regex(pattern).containsMatchIn(it.readText()) }.map { it.name }
 

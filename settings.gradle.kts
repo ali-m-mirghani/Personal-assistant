@@ -19,3 +19,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "assistant-app"
 include(":app")
+// Plain Kotlin that the phone shares with the computer version to come. No Android in here.
+include(":core")
