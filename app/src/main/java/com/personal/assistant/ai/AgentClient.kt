@@ -28,7 +28,9 @@ class AgentClient(
     private val maxRounds: Int = 2
 ) {
 
-    suspend fun handle(userText: String, history: List<LlmMessage> = emptyList(), context: String = ""): AgentResult {
+    suspend fun handle(
+        userText: String, history: List<LlmMessage> = emptyList(), context: String = "", useTools: Boolean = true,
+    ): AgentResult {
         // Off the main thread: a rule may read the label of every installed app, which takes seconds.
         val ruleCall = withContext(Dispatchers.Default) { ruleRouter.match(userText) }
         if (ruleCall != null) {
@@ -43,7 +45,7 @@ class AgentClient(
 
         for (round in 1..maxRounds) {
             val response = try {
-                backend.complete(LlmRequest(systemPrompt, ArrayList(messages), toolRouter.schemas, context))
+                backend.complete(LlmRequest(systemPrompt, ArrayList(messages), if (useTools) toolRouter.schemas else emptyList(), context))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

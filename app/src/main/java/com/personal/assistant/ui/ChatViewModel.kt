@@ -60,6 +60,7 @@ import com.personal.assistant.ai.AgentResult
 import com.personal.assistant.ai.ConfirmationGate
 import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.LlmMessage
+import com.personal.assistant.ai.QuestionTopic
 import com.personal.assistant.ai.LLMBackend
 import com.personal.assistant.ai.NoModelBackend
 import com.personal.assistant.ai.Role
@@ -282,6 +283,9 @@ class ChatViewModel : ViewModel() {
     /** The search icon of the input box: while on, every message is a web search. */
     var searchMode by mutableStateOf(false)
 
+    /** Questions mode: a general question goes to Wikipedia, and the model is given no tools. */
+    var askMode by mutableStateOf(false)
+
     /** The preview or contact-choice card waiting for the user. */
     private var card by mutableStateOf<PendingAction?>(null)
     var pending: PendingAction?
@@ -460,8 +464,13 @@ class ChatViewModel : ViewModel() {
             askPieces(t, known)
             return
         }
+        val asking = askMode && DefaultRuleRouter.match(t) == null
+        if (asking && online != null) QuestionTopic.of(t)?.let {
+            goOnline(online, OnlineRequest.Wiki(it, replyLang == "ar"))
+            return
+        }
         launchBusy(detachable = true) {
-            val result = agent.handle(t, history, background(t, said))
+            val result = agent.handle(t, history, background(t, said), useTools = !asking)
             val away = awayChat()
             if (away != null) {
                 if (result is AgentResult.ToolProposal) deliverAway(
@@ -1954,6 +1963,14 @@ class ChatViewModel : ViewModel() {
 
     private fun post(message: ChatMessage) {
         messages.add(message)
+        if (com.personal.assistant.local.Trace.chat && !privateChat) {
+            val body = when (val b = message.body) {
+                is MessageBody.Plain -> b.text
+                is MessageBody.Local -> b.text
+                else -> b.javaClass.simpleName   // the kind only: cards can hold contacts' numbers
+            }
+            com.personal.assistant.local.Trace.log((if (message.fromUser) "you: " else "anvo: ") + body.take(500))
+        }
         val d = deps ?: return
         if (!message.fromUser && message.body !is MessageBody.ActionCancelled && d.settings.saveHistory && !privateChat) {
             d.log?.currentId?.let { if (it !in unseen) unseen.add(it) }

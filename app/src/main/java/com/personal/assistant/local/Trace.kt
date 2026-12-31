@@ -19,6 +19,9 @@ object Trace {
     @Volatile var lastReason = ""
         private set
 
+    /** Writes the chat itself to the log. Off unless asked for, and off again when the app restarts. */
+    @Volatile var chat = false
+
     @Synchronized
     fun log(message: String) {
         runCatching { Log.w("Anvo", message) } // android.util.Log is a stub in JVM tests

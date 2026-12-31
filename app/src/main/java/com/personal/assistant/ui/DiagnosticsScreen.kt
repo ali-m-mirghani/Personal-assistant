@@ -120,6 +120,11 @@ fun DiagnosticsScreen(models: LocalModels, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(if (testing) R.string.diag_probe_running else R.string.trace_speed_test)) }
 
+            var logChat by remember { mutableStateOf(Trace.chat) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(stringResource(R.string.trace_log_chat), modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = logChat, onCheckedChange = { logChat = it; Trace.chat = it })
+            }
             val clipboard = LocalClipboardManager.current
             val log = remember(refresh, report) { Trace.read() }
             OutlinedButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) {

@@ -106,10 +106,12 @@ class LocalBackend(
      * about anything that has no command word, which is where it made most of its wrong calls.
      */
     private suspend fun commandOnly(spec: ModelSpec, request: LlmRequest): LlmResponse {
-        if (request.tools.isEmpty()) return LlmResponse(stopReason = StopReason.ERROR)
-        // AgentClient's second try after a rejected call ends with its own error note: the user's words come first.
-        val text = request.messages.lastOrNull { it.role == Role.USER && !it.content.startsWith("Tool error:") }
-            ?.content.orEmpty()
+        if (request.tools.isEmpty()) return LlmResponse(text = NO_QUESTIONS)
+        // AgentClient's second try after a rejected call ends with its own error note. This model would only
+        // write the same call again, so it is not asked twice.
+        val last = request.messages.lastOrNull { it.role == Role.USER }?.content.orEmpty()
+        if (last.startsWith("Tool error:")) return LlmResponse(text = NOT_A_COMMAND)
+        val text = last
         if (text.count { it in '\u0600'..'\u06FF' } > text.count { it in 'a'..'z' || it in 'A'..'Z' }) {
             return LlmResponse(text = ARABIC_ONLY_RULES)
         }
@@ -130,15 +132,28 @@ class LocalBackend(
             is EngineOutcome.Failed -> LlmResponse(stopReason = StopReason.ERROR)
             is EngineOutcome.Text -> when (val p = ToolCallParsers.parse(spec.format, outcome.text, request.tools)) {
                 is ParsedModelOutput.Call ->
-                    LlmResponse(toolCalls = listOf(ToolCall(p.name, p.args)), stopReason = StopReason.TOOL_CALL)
+                    if (saidByUser(p.args, text)) {
+                        LlmResponse(toolCalls = listOf(ToolCall(p.name, p.args)), stopReason = StopReason.TOOL_CALL)
+                    } else LlmResponse(text = NOT_A_COMMAND)
                 else -> LlmResponse(text = NOT_A_COMMAND)
             }
         }
     }
 
+    /** Names, messages and places must come from what the user wrote: the model sometimes invents them ("the user"). */
+    private fun saidByUser(args: Map<String, Any?>, text: String): Boolean {
+        val said = text.lowercase()
+        return args.filterKeys { it in GROUNDED }.values.all { value ->
+            val words = value.toString().lowercase().split(Regex("[^\\p{L}\\p{N}+]+")).filter { it.length >= 2 }
+            words.isEmpty() || words.count { it in said } * 2 >= words.size
+        }
+    }
+
     companion object {
+        private val GROUNDED = setOf("recipient_query", "phone_number", "message_body", "app_name", "destination", "query")
         private const val COMMAND_TOKENS = 128
         const val NOT_A_COMMAND = "I did not find a phone command in that. This model only carries out commands."
+        const val NO_QUESTIONS = "I can look up general facts (\"what is ...\", \"who is ...\"). Switch questions mode off to give commands."
         const val ARABIC_ONLY_RULES = "لم أفهم هذا الأمر. النموذج الحالي للأوامر الإنجليزية فقط."
     }
 }

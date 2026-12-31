@@ -236,6 +236,9 @@
     <string name="search_mode_on">Web search is on</string>
     <string name="cd_online_on">Online mode on</string>
     <string name="cd_online_off">Online mode off</string>
+    <string name="cd_ask_mode">Questions mode</string>
+    <string name="ask_mode_on">Questions mode: the subject of a general question is sent to Wikipedia</string>
+    <string name="ask_mode_off">Command mode</string>
     <string name="cd_search_mode">Web search mode</string>
     <string name="menu_online">Online</string>
     <string name="menu_offline">On this phone</string>
@@ -895,6 +898,7 @@
     <string name="group_about">About</string>
     <string name="group_about_hint">Self check and updates</string>
     <string name="menu_services">Connected services</string>
+    <string name="trace_log_chat">Write chat text to this log (off when the app restarts)</string>
     <string name="trace_log_refresh">Refresh the log</string>
     <string name="trace_log_copy">Copy the log</string>
     <string name="trace_log_clear">Clear the log</string>

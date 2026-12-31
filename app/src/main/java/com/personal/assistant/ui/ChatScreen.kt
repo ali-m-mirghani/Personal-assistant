@@ -892,6 +892,18 @@ fun ChatScreen(
                             vm.searchMode = !vm.searchMode
                         }
                     ) { SearchIcon(if (vm.searchMode) colors.onPrimary else colors.onSurfaceVariant) }
+                    Spacer(Modifier.padding(4.dp))
+                    val askContext = androidx.compose.ui.platform.LocalContext.current
+                    val askNote = stringResource(if (vm.askMode) R.string.ask_mode_off else R.string.ask_mode_on)
+                    CircleButton(
+                        background = if (vm.askMode) colors.primary else colors.surfaceVariant,
+                        description = stringResource(R.string.cd_ask_mode),
+                        onClick = {
+                            if (!vm.askMode) setOnline(true) // Wikipedia needs the connection
+                            vm.askMode = !vm.askMode
+                            Toast.makeText(askContext, askNote, Toast.LENGTH_LONG).show()
+                        }
+                    ) { LineIcon(Glyph.BOOK, if (vm.askMode) colors.onPrimary else colors.onSurfaceVariant) }
                     Spacer(Modifier.weight(1f))
                     if (settings.holdToTalk) {
                         HoldButton(

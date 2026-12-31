@@ -225,4 +225,16 @@ class LocalBackendTest {
         val e = fgEngine(text("No phone action is needed."))
         assertEquals(LocalBackend.NOT_A_COMMAND, LocalBackend(e, clock).complete(request(user("set the mood"))).text)
     }
+
+    @Test fun inventedMessageIsNotOffered() = runBlocking {
+        val e = fgEngine(text("<start_function_call>call:send_whatsapp_message{message_body:<escape>the user<escape>,recipient_query:<escape>user<escape>}<end_function_call>"))
+        assertEquals(LocalBackend.NOT_A_COMMAND, LocalBackend(e, clock).complete(request(user("send it"))).text)
+    }
+
+    @Test fun rejectedCallIsNotAskedForAgain() = runBlocking {
+        val e = fgEngine()
+        val r = LocalBackend(e, clock).complete(request(user("send it"), user("Tool error: missing recipient_query")))
+        assertEquals(LocalBackend.NOT_A_COMMAND, r.text)
+        assertTrue(e.jobs.isEmpty())
+    }
 }
