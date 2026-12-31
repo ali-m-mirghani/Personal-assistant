@@ -63,11 +63,13 @@ fun PendingCard(
     onCloud: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val fresh = !Appearance.look.classic
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.surfaceVariant,
-        border = BorderStroke(1.dp, colors.primary)
+        shape = RoundedCornerShape(if (fresh) 28.dp else 24.dp),
+        color = if (fresh) colors.surfaceContainer else colors.surfaceVariant,
+        // A card that waits for a yes: tinted towards the accent, so it stands apart from the chat.
+        border = BorderStroke(1.dp, if (fresh) androidx.compose.ui.graphics.lerp(colors.outlineVariant, colors.primary, 0.45f) else colors.primary)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             when (pending) {

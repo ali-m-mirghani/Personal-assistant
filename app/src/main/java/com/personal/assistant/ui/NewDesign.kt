@@ -323,3 +323,27 @@ fun Initial(name: String) {
         else Text(name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.SemiBold)
     }
 }
+
+/** A list card of the new design: raised surface with a hairline edge. */
+@Composable
+fun Modifier.card(radius: Int = 20): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(radius.dp)
+    return clip(shape).background(colors.surfaceContainer).border(1.dp, colors.outlineVariant, shape)
+}
+
+/** The colours that tell list sections and projects apart. */
+val Accents = listOf(Color(0xFFFF5C97), Color(0xFF9B6BFF), Color(0xFF3E8FE8), Color(0xFFE8A23C), Color(0xFF22B07A), Color(0xFFC85BE8))
+
+/** The header of an inner page: a round back button and a heavy title. */
+@Composable
+fun NewHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val back = stringResource(R.string.back)
+    Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(back, onBack) { BackIcon(MaterialTheme.colorScheme.onBackground) }
+        Text(
+            title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+            maxLines = 2, modifier = Modifier.weight(1f).padding(start = 12.dp)
+        )
+    }
+}

@@ -552,7 +552,12 @@ fun ChatScreen(
         }
 
         if (vm.privateChat) {
-            Text(
+            if (fresh) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).card(16).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Text(
+                    stringResource(R.string.private_banner), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium, color = colors.primary
+                )
+            } else Text(
                 stringResource(R.string.private_banner),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 textAlign = TextAlign.Center,

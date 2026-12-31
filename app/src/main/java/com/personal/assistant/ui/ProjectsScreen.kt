@@ -74,18 +74,21 @@ private fun ProjectList(store: Projects, all: List<Projects.Project>, onOpen: (S
     var archived by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.project_new_name)) },
         singleLine = true, modifier = Modifier.fillMaxWidth())
-    Button(enabled = name.isNotBlank(), onClick = {
-        store.create(name)?.let { name = ""; onChanged(); onOpen(it.id) }
-    }) { Text(stringResource(R.string.project_create)) }
+    val fresh = !Appearance.look.classic
+    val create: () -> Unit = { store.create(name)?.let { name = ""; onChanged(); onOpen(it.id) } }
+    // The pill has no disabled state, so it appears once there is a name.
+    if (!fresh) Button(enabled = name.isNotBlank(), onClick = create) { Text(stringResource(R.string.project_create)) }
+    else if (name.isNotBlank()) PillButton(stringResource(R.string.project_create), onClick = create)
     val shown = all.filter { it.archived == archived }
     if (shown.isEmpty()) Text(stringResource(R.string.projects_empty))
-    shown.forEach { p ->
+    shown.forEachIndexed { index, p ->
         Surface(
             shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+            border = if (fresh) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable { onOpen(p.id) }
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                LineIcon(Glyph.FOLDER, MaterialTheme.colorScheme.tertiary)
+                LineIcon(Glyph.FOLDER, if (fresh) Accents[index % Accents.size] else MaterialTheme.colorScheme.tertiary)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Text(p.name, style = MaterialTheme.typography.titleMedium)
                     if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodySmall, maxLines = 2)
@@ -127,7 +130,9 @@ private fun ProjectPage(
     }
     fun edited() = project.copy(name = name, description = description, instructions = instructions)
 
-    Button(onClick = { save(edited()); onNewChat(project.id) }) { Text(stringResource(R.string.project_new_chat)) }
+    val start: () -> Unit = { save(edited()); onNewChat(project.id) }
+    if (Appearance.look.classic) Button(onClick = start) { Text(stringResource(R.string.project_new_chat)) }
+    else PillButton(stringResource(R.string.project_new_chat), onClick = start)
     OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.project_name)) },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(description, { description = it }, label = { Text(stringResource(R.string.project_description)) },

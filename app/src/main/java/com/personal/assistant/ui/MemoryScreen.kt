@@ -1,5 +1,10 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.lazy.items
@@ -117,7 +122,7 @@ fun MemoryScreen(onBack: () -> Unit) {
                 )
             }
         }
-        shown.forEach { (title, entries) ->
+        shown.forEachIndexed { section, (title, entries) ->
             item {
                 Text(
                     stringResource(title), style = MaterialTheme.typography.titleSmall, color = colors.tertiary,
@@ -125,11 +130,18 @@ fun MemoryScreen(onBack: () -> Unit) {
                 )
             }
             items(entries) { entry ->
+                val fresh = !Appearance.look.classic
                 Surface(
-                    shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant,
+                    shape = RoundedCornerShape(if (fresh) 20.dp else 16.dp),
+                    color = if (fresh) colors.surfaceContainer else colors.surfaceVariant,
+                    border = if (fresh) androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant) else null,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {
                     Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (fresh) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(Accents[section % Accents.size]))
+                            Spacer(Modifier.width(12.dp))
+                        }
                         Text(entry.text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
                         IconSlot(stringResource(R.string.memory_delete), { deleting = entry }) {
                             LineIcon(Glyph.CLOSE, colors.onSurfaceVariant, Modifier.size(18.dp))

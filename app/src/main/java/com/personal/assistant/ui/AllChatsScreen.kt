@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -100,16 +101,18 @@ fun AllChatsScreen(vm: ChatViewModel, shownTitle: (String) -> String, onOpen: (S
 
     BackHandler { if (selected.isNotEmpty()) selected = emptySet() else onClose() }
 
+    val fresh = !Appearance.look.classic
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (fresh) 64.dp else 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconSlot(stringResource(R.string.back), { if (selected.isNotEmpty()) selected = emptySet() else onClose() }) {
                     BackIcon(colors.onBackground)
                 }
                 Text(
                     if (chosen.isEmpty()) stringResource(R.string.drawer_chats)
                     else stringResource(R.string.chats_selected, chosen.size),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (fresh) MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+                    else MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 if (chosen.isNotEmpty()) {
@@ -194,7 +197,11 @@ fun AllChatsScreen(vm: ChatViewModel, shownTitle: (String) -> String, onOpen: (S
                         val title = shownTitle(chat.title)
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .background(if (chat.id in selected) colors.primaryContainer else colors.background)
+                                .then(if (fresh) Modifier.padding(horizontal = 12.dp, vertical = 3.dp).card() else Modifier)
+                                .background(
+                                    if (chat.id in selected) colors.primaryContainer
+                                    else if (fresh) Color.Transparent else colors.background
+                                )
                                 .combinedClickable(
                                     onClick = { if (selected.isEmpty()) onOpen(chat.id) else toggle(chat.id) },
                                     onLongClick = { toggle(chat.id) },
@@ -248,6 +255,10 @@ fun AllChatsScreen(vm: ChatViewModel, shownTitle: (String) -> String, onOpen: (S
 
 @Composable
 private fun Tab(label: String, on: Boolean, onClick: () -> Unit) {
+    if (!Appearance.look.classic) {
+        FilterPill(label, on, onClick)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,

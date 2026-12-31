@@ -246,7 +246,10 @@ private fun SheetGrid(items: List<SheetItem>, tint: Color) {
                         .padding(vertical = 8.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = sheetEdge()
+                    ) {
                         LineIcon(item.glyph, tint, Modifier.padding(12.dp).size(22.dp))
                     }
                     Text(
@@ -259,6 +262,11 @@ private fun SheetGrid(items: List<SheetItem>, tint: Color) {
         }
     }
 }
+
+@Composable
+private fun sheetEdge() =
+    if (Appearance.look.classic) null
+    else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
 private fun Heading(label: Int) {
@@ -275,6 +283,7 @@ private fun Tile(glyph: Glyph, label: Int, modifier: Modifier, onClick: () -> Un
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = sheetEdge(),
         modifier = modifier.clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {

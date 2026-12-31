@@ -1,5 +1,6 @@
 package com.personal.assistant.ui
 
+import androidx.compose.foundation.layout.Box
 import com.personal.assistant.features.Extra
 import com.personal.assistant.data.SettingsStore
 import androidx.compose.ui.Alignment
@@ -51,8 +52,10 @@ private fun InfoPage(titleRes: Int, onBack: () -> Unit, content: @Composable Col
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        IconSlot(stringResource(R.string.back), onBack) { BackIcon(colors.onBackground) }
-        Text(stringResource(titleRes), style = MaterialTheme.typography.titleLarge)
+        if (Appearance.look.classic) {
+            IconSlot(stringResource(R.string.back), onBack) { BackIcon(colors.onBackground) }
+            Text(stringResource(titleRes), style = MaterialTheme.typography.titleLarge)
+        } else NewHeader(stringResource(titleRes), onBack)
         content()
     }
 }
@@ -62,6 +65,9 @@ fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val subject = "Anvo ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE}, ${Build.MODEL}"
     InfoPage(R.string.about_title, onBack) {
+        if (!Appearance.look.classic) Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            BreathingFlower(160.dp)
+        }
         Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
         Text(stringResource(R.string.about_privacy_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.about_privacy_body))

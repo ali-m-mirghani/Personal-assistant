@@ -20,6 +20,10 @@ import com.personal.assistant.R
 /** The identity's screen header: the back arrow, then the title. */
 @Composable
 fun ScreenHeader(title: String, onBack: () -> Unit) {
+    if (!Appearance.look.classic) {
+        NewHeader(title, onBack)
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconSlot(stringResource(R.string.back), onBack) { BackIcon(MaterialTheme.colorScheme.onBackground) }
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
@@ -32,8 +36,9 @@ fun FilterPill(label: String, chosen: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (chosen) colors.tertiary else colors.surfaceVariant,
-        contentColor = if (chosen) colors.onTertiary else colors.onSurfaceVariant,
+        color = if (!chosen) colors.surfaceVariant else if (Appearance.look.classic) colors.tertiary else colors.primary,
+        contentColor = if (!chosen) colors.onSurfaceVariant else if (Appearance.look.classic) colors.onTertiary else colors.onPrimary,
+        border = if (chosen || Appearance.look.classic) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).semantics { selected = chosen }
     ) {
         Text(label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
