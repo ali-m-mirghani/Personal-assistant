@@ -61,6 +61,7 @@ import com.personal.assistant.ai.ConfirmationGate
 import com.personal.assistant.ai.DefaultRuleRouter
 import com.personal.assistant.ai.LlmMessage
 import com.personal.assistant.ai.CloudQuestion
+import com.personal.assistant.ai.CommandHints
 import com.personal.assistant.ai.QuestionTopic
 import com.personal.assistant.ai.LLMBackend
 import com.personal.assistant.ai.NoModelBackend
@@ -397,7 +398,7 @@ class ChatViewModel : ViewModel() {
             val plain = m.body as? MessageBody.Plain ?: return@mapNotNull null
             LlmMessage(if (m.fromUser) Role.USER else Role.ASSISTANT, plain.text)
         }
-        val history = said.takeLast(HISTORY)
+        val history: List<LlmMessage> = said.takeLast(HISTORY)
         post(ChatMessage(nextId++, true, MessageBody.Plain(typed)))
         sharedText = null
         val online = deps?.online
@@ -466,18 +467,37 @@ class ChatViewModel : ViewModel() {
             return
         }
         val services = deps?.services
-        if (services?.cloudReady == true && DefaultRuleRouter.match(t) == null && (askMode || CloudQuestion.matches(t))) {
+        // With the user's own computer set up, everything that is not a command goes to it.
+        val usePc = services?.pcReady == true && DefaultRuleRouter.match(t) == null &&
+            (askMode || CloudQuestion.matches(t) || !CommandHints.mayBeCommand(history + LlmMessage(Role.USER, t)))
+        if (!usePc && services?.cloudReady == true && DefaultRuleRouter.match(t) == null && (askMode || CloudQuestion.matches(t))) {
             val (draft, refused) = services.draft(t, replyLang == "ar")
             if (draft != null) pending = PendingAction.ReviewCloud(draft)
             refused?.let { addAssistant(MessageBody.Web(it.text)) }
             return
         }
         val asking = askMode && DefaultRuleRouter.match(t) == null
-        if (asking && online != null) QuestionTopic.of(t)?.let {
+        if (asking && !usePc && online != null) QuestionTopic.of(t)?.let {
             goOnline(online, OnlineRequest.Wiki(it, replyLang == "ar"))
             return
         }
         launchBusy(detachable = true) {
+            if (usePc && services != null) {
+                val mark = if (replyLang == "en") "\n\n— from your computer" else "\n\n— من حاسوبك"
+                val earlier = history.map { it.copy(content = it.content.removeSuffix(mark)) }
+                val answer = withContext(Dispatchers.IO) { services.askPc(t, earlier, replyLang == "ar") }
+                val elsewhere = awayChat()
+                if (answer != null) {
+                    val body = MessageBody.Plain(answer + mark)
+                    if (elsewhere != null) deliverAway(elsewhere, body, true)
+                    else post(ChatMessage(nextId++, false, body, replyLang, Source.MODEL))
+                    return@launchBusy
+                }
+                if (elsewhere == null) addAssistant(MessageBody.Local(
+                    if (replyLang == "en") "Your computer did not answer, so the phone will."
+                    else "لم يرد حاسوبك، فأجيب من الهاتف."
+                ))
+            }
             val result = agent.handle(t, history, background(t, said), useTools = !asking)
             val away = awayChat()
             if (away != null) {

@@ -36,7 +36,8 @@ class HttpsTransport : Transport {
             try {
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 15_000
-                conn.readTimeout = 30_000
+                // A model on a home computer may need minutes for one answer.
+                conn.readTimeout = if (target.endsWith("/chat/completions")) 300_000 else 30_000
                 conn.requestMethod = verb
                 conn.setRequestProperty("User-Agent", "Anvo/1.0 (Android personal assistant)")
                 headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }

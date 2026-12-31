@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,8 +15,9 @@ android {
         applicationId = "com.personal.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 64
-        versionName = "0.64.0"
+        val version = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+        versionCode = version.getProperty("VERSION_CODE").toInt()
+        versionName = version.getProperty("VERSION_NAME")
 
         // "owner/name" on GitHub Actions, for "check for update"; empty elsewhere.
         buildConfigField("String", "ANVO_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")

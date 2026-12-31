@@ -29,6 +29,9 @@ interface Keys {
         const val CLOUD_NAME = "cloud_name"
         /** "low", "medium", "high", or empty for the model's own choice. */
         const val CLOUD_EFFORT = "cloud_effort"
+        /** A model on the user's own computer (Ollama or llama.cpp server), reached at a private address. */
+        const val PC_URL = "pc_url"
+        const val PC_NAME = "pc_name"
         const val TELEGRAM_TOKEN = "telegram_token"
         const val TELEGRAM_CHAT = "telegram_chat"
         const val HA_URL = "ha_url"
@@ -42,6 +45,7 @@ interface Keys {
         const val GOOGLE_URL = "google_url"
         const val GOOGLE_SECRET = "google_secret"
 
+        const val DEFAULT_PC_NAME = "qwen3.5:2b"
         const val DEFAULT_CLOUD_URL = "https://api.groq.com/openai/v1"
         const val DEFAULT_CLOUD_NAME = "openai/gpt-oss-20b"
     }

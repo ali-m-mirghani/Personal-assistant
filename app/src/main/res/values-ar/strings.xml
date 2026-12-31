@@ -930,4 +930,7 @@
     <string name="card_cloud_hidden">حُجب: %1$s</string>
     <string name="card_cloud_note">يمكنك تعديله. قد تفوت المرشحَ تفاصيلُ خاصة.</string>
     <string name="card_cloud_send">إرسال</string>
+    <string name="setting_pc">حاسوبي</string>
+    <string name="setting_pc_url">عنوان الحاسوب</string>
+    <string name="setting_pc_hint">يحتاج وضع الاتصال. يقبل عناوين شبكتك المنزلية أو Tailscale فقط (https). يصل نصك إلى حاسوبك كما هو.</string>
 </resources>

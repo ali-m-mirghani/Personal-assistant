@@ -25,7 +25,7 @@ jobs:
       - name: Version, tag and notes
         id: version
         run: |
-          VERSION=$(sed -n 's/^ *versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          VERSION=$(sed -n 's/^VERSION_NAME=//p' version.properties)
           test -n "$VERSION" || { echo "versionName not found"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
             echo "Tag $GITHUB_REF_NAME does not match versionName $VERSION"; exit 1

@@ -3,6 +3,8 @@ package com.personal.assistant.net
 import com.personal.assistant.lang.Marks
 import com.personal.assistant.features.Extra
 import com.personal.assistant.features.Extras
+import com.personal.assistant.ai.LlmMessage
+import com.personal.assistant.ai.Role
 import com.personal.assistant.ai.ToolCall
 import com.personal.assistant.data.MiniJson
 import com.personal.assistant.features.westernDigits
@@ -130,6 +132,31 @@ class Services(
                 thought.get()?.let { thought.set(s.restore(it)) }
                 answer
             }
+        }
+    }
+
+    /** True when online mode is on and the computer's address is one of the user's own. */
+    val pcReady: Boolean get() = keys.flag(Keys.ONLINE) && OwnAddress.accepts(keys.get(Keys.PC_URL))
+
+    /**
+     * Asks the model on the user's computer. The text goes as written: it stays on the user's own devices.
+     * Null when the computer did not answer.
+     */
+    fun askPc(question: String, earlier: List<LlmMessage>, arabic: Boolean): String? {
+        if (!pcReady) return null
+        val said = earlier.takeLast(6).joinToString("\n") {
+            (if (it.role == Role.USER) "User: " else "Assistant: ") + it.content.take(1500)
+        }
+        val user = if (said.isEmpty()) question else "Earlier conversation:\n$said\n\nNew message:\n$question"
+        return try {
+            completeWith(
+                "You are Anvo, a helpful assistant. Reply in ${if (arabic) "Arabic" else "English"}.", user,
+                keys.get(Keys.PC_URL).trim(), "local", keys.get(Keys.PC_NAME).trim().ifEmpty { Keys.DEFAULT_PC_NAME }
+            ).trim().ifEmpty { null }
+        } catch (e: IOException) {
+            null
+        } catch (e: RuntimeException) {
+            null
         }
     }
 

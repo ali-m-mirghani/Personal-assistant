@@ -930,4 +930,7 @@
     <string name="card_cloud_hidden">Hidden: %1$s</string>
     <string name="card_cloud_note">You can edit it. The filter can miss private details.</string>
     <string name="card_cloud_send">Send</string>
+    <string name="setting_pc">My computer</string>
+    <string name="setting_pc_url">Computer address</string>
+    <string name="setting_pc_hint">Needs online mode. Only home network or Tailscale addresses (https) are accepted. Your text goes to your computer as written.</string>
 </resources>
