@@ -49,7 +49,8 @@ class PcModelTest {
     @Test fun onlyOwnAddresses() {
         listOf("https://pc.tail1.ts.net/v1", "https://192.168.1.5:11434/v1", "https://100.101.2.3/v1", "https://pc.local/v1")
             .forEach { assertTrue(it, OwnAddress.accepts(it)) }
-        listOf("", "https://api.groq.com/openai/v1", "http://192.168.1.5/v1", "https://8.8.8.8/v1", "https://10.evil.com/v1")
+        listOf("", "https://api.groq.com/openai/v1", "http://192.168.1.5/v1", "https://8.8.8.8/v1", "https://10.evil.com/v1",
+            "https://api.groq.com@192.168.1.5/v1", "https://192.168.1.5\\@evil.com/v1", "https://evil.com#@192.168.1.5")
             .forEach { assertFalse(it, OwnAddress.accepts(it)) }
     }
 }
