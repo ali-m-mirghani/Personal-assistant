@@ -69,7 +69,9 @@ fun AnvoMark(
     modifier: Modifier = Modifier,
     state: MarkState = MarkState.IDLE,
     online: Boolean = false,
-    alive: Boolean = false
+    alive: Boolean = false,
+    /** Glass crystals with colours travelling round the flower, instead of one colour. */
+    prism: Boolean = false
 ) {
     val target = if (state == MarkState.THINKING) VIOLET else CRIMSON
     val deep by animateColorAsState(target.deep, tween(600), label = "deep")
@@ -95,6 +97,7 @@ fun AnvoMark(
 
     // The arms flip while thinking; afterwards the current flip is finished quickly and the mark rests.
     var turn by remember { mutableFloatStateOf(0f) }
+    var hue by remember { mutableFloatStateOf(0f) }
     val thinking = state == MarkState.THINKING
     LaunchedEffect(thinking) {
         if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) {
@@ -108,6 +111,7 @@ fun AnvoMark(
             last = now
             val next = turn + dt / if (thinking) TURN_SECONDS else SETTLE_SECONDS
             turn = if (thinking) next % 1f else if (next >= 1f) 0f else next
+            if (prism) hue = (hue + dt / HUE_SECONDS) % 1f
         }
     }
     val violet by animateFloatAsState(if (thinking) 1f else 0f, tween(600), label = "violet")
@@ -129,7 +133,8 @@ fun AnvoMark(
             geometry.build((turn * turn * (3f - 2f * turn)).toDouble())
             val colors = CRIMSON_3D.indices.map { lerp(CRIMSON_3D[it], VIOLET_3D[it], violet) }
             val crystalUnit = this.size.minDimension / 1060f
-            scale(wave) { crystals(geometry, facePath, crystalUnit, colors) }
+            val opal = if (prism) hue else null
+            scale(wave) { crystals(geometry, facePath, crystalUnit, colors, opal) }
         } else {
             scale(wave) { spokes(SMALL_OUTER, unit, shades) }
             core(unit * 120f, light, p)
@@ -138,7 +143,17 @@ fun AnvoMark(
     }
 }
 
-private fun DrawScope.crystals(shape: MarkGeometry, path: Path, unit: Float, colors: List<Color>) {
+private val OPAL = listOf(Color(0xFFFF4D8D), Color(0xFF9B6BFF), Color(0xFF5FA8FF), Color(0xFFC85BE8), Color(0xFFFFA65C))
+private const val HUE_SECONDS = 6f
+
+/** The opal colour at [at] turns round the wheel. */
+private fun opal(at: Float): Color {
+    val x = (at - kotlin.math.floor(at)) * OPAL.size
+    val i = x.toInt() % OPAL.size
+    return lerp(OPAL[i], OPAL[(i + 1) % OPAL.size], x - x.toInt())
+}
+
+private fun DrawScope.crystals(shape: MarkGeometry, path: Path, unit: Float, colors: List<Color>, hue: Float? = null) {
     val (dark, middle, lit) = colors
     val rim = Stroke((unit * 1.6f).coerceAtLeast(0.5f), join = StrokeJoin.Round)
     val edge = lit.copy(alpha = 0.5f)
@@ -152,10 +167,23 @@ private fun DrawScope.crystals(shape: MarkGeometry, path: Path, unit: Float, col
             path.lineTo(p[at + 4] * unit, p[at + 5] * unit)
             path.close()
             val d = shape.light[face]
-            val color = if (d < 0.6f) lerp(dark, middle, d / 0.6f)
-            else lerp(middle, lit, ((d - 0.6f) / 0.4f).coerceAtMost(1f).pow(1.5f))
-            drawPath(path, color.copy(alpha = if (shape.back[face]) 0.55f else 0.92f))
-            drawPath(path, edge, style = rim)
+            var deepest = dark
+            var body = middle
+            var shine = lit
+            var line = edge
+            if (hue != null) {
+                // Every arm has its own place on the wheel.
+                body = opal(hue + (face / (MarkGeometry.FACES / 12)) / 12f)
+                deepest = lerp(body, Color(0xFF12041F), 0.72f)
+                shine = lerp(body, Color.White, 0.82f)
+                line = shine.copy(alpha = 0.75f)
+            }
+            val color = if (d < 0.6f) lerp(deepest, body, d / 0.6f)
+            else lerp(body, shine, ((d - 0.6f) / 0.4f).coerceAtMost(1f).pow(1.5f))
+            // Opal is glassier: the faces behind show through.
+            val solid = if (hue != null) 0.80f else 0.92f
+            drawPath(path, color.copy(alpha = if (shape.back[face]) (if (hue != null) 0.38f else 0.55f) else solid))
+            drawPath(path, line, style = rim)
         }
     }
 }

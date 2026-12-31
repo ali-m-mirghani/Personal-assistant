@@ -933,4 +933,14 @@
     <string name="setting_pc">My computer</string>
     <string name="setting_pc_url">Computer address</string>
     <string name="setting_pc_hint">Needs online mode. Only home network or Tailscale addresses (https) are accepted. Your text goes to your computer as written.</string>
+    <string name="design_style">Design</string>
+    <string name="design_new">New</string>
+    <string name="design_classic">Classic</string>
+    <string name="pill_device">On your phone</string>
+    <string name="pill_online">Online</string>
+    <string name="cd_more">More</string>
+    <string name="home_starts">Three ways to start</string>
+    <string name="home_day_label">Your day</string>
+    <string name="thinking_reading_title">Reading the instructions</string>
+    <string name="thinking_count">%1$d of %2$d · %3$d s</string>
 </resources>

@@ -933,4 +933,14 @@
     <string name="setting_pc">حاسوبي</string>
     <string name="setting_pc_url">عنوان الحاسوب</string>
     <string name="setting_pc_hint">يحتاج وضع الاتصال. يقبل عناوين شبكتك المنزلية أو Tailscale فقط (https). يصل نصك إلى حاسوبك كما هو.</string>
+    <string name="design_style">التصميم</string>
+    <string name="design_new">الجديد</string>
+    <string name="design_classic">الكلاسيكي</string>
+    <string name="pill_device">على جهازك</string>
+    <string name="pill_online">متصل</string>
+    <string name="cd_more">المزيد</string>
+    <string name="home_starts">ثلاث بدايات سريعة</string>
+    <string name="home_day_label">ملخص يومك</string>
+    <string name="thinking_reading_title">أقرأ التعليمات</string>
+    <string name="thinking_count">%1$d من %2$d · %3$d ث</string>
 </resources>

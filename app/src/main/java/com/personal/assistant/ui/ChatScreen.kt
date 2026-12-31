@@ -38,6 +38,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -490,7 +491,28 @@ fun ChatScreen(
     ) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar: menu, title, speaker toggle
-        Row(
+        val fresh = !Appearance.look.classic
+        if (fresh) NewTopBar(
+            project = vm.project?.name,
+            online = online,
+            speak = speak,
+            private = vm.privateChat,
+            hideAmounts = hideAmounts,
+            onMenu = { scope.launch { drawer.open() } },
+            onSpeak = {
+                speak = !speak
+                settings.speakReplies = speak
+                if (!speak) speechOutput.stop()
+            },
+            onPrivate = { speechOutput.stop(); vm.togglePrivate() },
+            onNewChat = { speechOutput.stop(); vm.newChat() },
+            onAmounts = {
+                speechOutput.stop()
+                hideAmounts = !hideAmounts
+                settings.hideAmounts = hideAmounts
+            },
+            onLog = { debugOpen = true }
+        ) else Row(
             modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -560,7 +582,24 @@ fun ChatScreen(
         )
 
         // Messages or the empty greeting
-        if (vm.messages.isEmpty()) {
+        if (vm.messages.isEmpty() && fresh) {
+            val morning = stringResource(R.string.command_morning)
+            val tasks = stringResource(R.string.chip_tasks)
+            val message = stringResource(R.string.chip_message)
+            val messageStart = stringResource(R.string.chip_message_start)
+            val learned = remember { vm.startButtons() }
+            NewHome(
+                name = settings.displayName,
+                first = (learned + tasks).first { it != morning },
+                message = message,
+                onVoice = { holding = false; onMicClick() },
+                onMorning = { vm.send(morning) },
+                onFirst = { vm.send(it) },
+                onMessage = { inputState.value = messageStart },
+                onGuide = { guideOpen = true },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+        } else if (vm.messages.isEmpty()) {
             val hour = remember { java.time.LocalTime.now().hour }
             val greeting = stringResource(if (hour in 4..11) R.string.hello_morning else R.string.hello_evening)
             val name = settings.displayName
@@ -803,6 +842,8 @@ fun ChatScreen(
         )
 
         // Input card
+        val gap = if (fresh) 1.dp else 4.dp
+        val micBrush = if (fresh && Appearance.look.accent.isEmpty() && !listening) MicBrush else null
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             shape = RoundedCornerShape(30.dp),
@@ -841,15 +882,15 @@ fun ChatScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = if (fresh) 0.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircleButton(
-                        background = colors.surfaceVariant,
+                        background = if (fresh) colors.secondaryContainer else colors.surfaceVariant,
                         description = stringResource(R.string.cd_attach),
                         onClick = { sheetOpen = true }
                     ) { PlusIcon(colors.onSurfaceVariant) }
-                    Spacer(Modifier.padding(4.dp))
+                    Spacer(Modifier.padding(gap))
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.Transparent,
@@ -877,13 +918,13 @@ fun ChatScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.padding(4.dp))
+                    Spacer(Modifier.padding(gap))
                     CircleButton(
                         background = if (online) colors.primary else colors.surfaceVariant,
                         description = stringResource(if (online) R.string.cd_online_on else R.string.cd_online_off),
                         onClick = { setOnline(!online) }
                     ) { GlobeIcon(if (online) colors.onPrimary else colors.onSurfaceVariant) }
-                    Spacer(Modifier.padding(4.dp))
+                    Spacer(Modifier.padding(gap))
                     CircleButton(
                         background = if (vm.searchMode) colors.primary else colors.surfaceVariant,
                         description = stringResource(R.string.cd_search_mode),
@@ -892,7 +933,7 @@ fun ChatScreen(
                             vm.searchMode = !vm.searchMode
                         }
                     ) { SearchIcon(if (vm.searchMode) colors.onPrimary else colors.onSurfaceVariant) }
-                    Spacer(Modifier.padding(4.dp))
+                    Spacer(Modifier.padding(gap))
                     val askContext = androidx.compose.ui.platform.LocalContext.current
                     val askNote = stringResource(if (vm.askMode) R.string.ask_mode_off else R.string.ask_mode_on)
                     CircleButton(
@@ -909,6 +950,7 @@ fun ChatScreen(
                         HoldButton(
                             background = if (listening) colors.tertiary else colors.primary,
                             description = stringResource(R.string.cd_mic),
+                            brush = micBrush,
                             onStart = {
                                 if (listening) speechInput.cancel()
                                 holding = true
@@ -921,10 +963,11 @@ fun ChatScreen(
                         CircleButton(
                             background = if (listening) colors.tertiary else colors.primary,
                             description = stringResource(R.string.cd_mic),
+                            brush = micBrush,
                             onClick = { holding = false; onMicClick() }
                         ) { MicIcon(colors.onPrimary) }
                     }
-                    Spacer(Modifier.padding(4.dp))
+                    Spacer(Modifier.padding(gap))
                     // While Anvo works: stop, and send as soon as something is typed; that one waits.
                     val typed = inputState.value.isNotBlank()
                     if (vm.canStop && !typed) {
@@ -937,7 +980,8 @@ fun ChatScreen(
                         val canSend = typed
                         val wait = vm.busy || vm.queued != null
                         CircleButton(
-                            background = if (canSend) colors.primary else colors.outlineVariant,
+                            background = if (canSend) colors.primary
+                            else if (fresh) colors.secondaryContainer else colors.outlineVariant,
                             description = stringResource(if (wait) R.string.queue_add else R.string.send),
                             enabled = canSend,
                             onClick = {
@@ -1083,16 +1127,21 @@ private fun MessageItem(
         )
 
         message.fromUser -> Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            // The new design: a crimson gradient with a tail, unless the user picked colours of their own.
+            val gradient = !look.classic && look.userBubble && look.bubble.isEmpty() && look.background.isEmpty() && look.accent.isEmpty()
+            val round = if (look.classic || look.corner != 18) look.corner.dp else 22.dp
+            val shape = if (look.classic) RoundedCornerShape(round)
+            else RoundedCornerShape(topStart = round, topEnd = round, bottomEnd = minOf(round, 6.dp), bottomStart = round)
             Surface(
-                shape = RoundedCornerShape(look.corner.dp),
-                color = bubble,
-                contentColor = if (bubble == Color.Transparent || look.bubble.isEmpty()) colors.onSurface
+                shape = shape,
+                color = if (gradient) Color.Transparent else bubble,
+                contentColor = if (gradient) Color.White else if (bubble == Color.Transparent || look.bubble.isEmpty()) colors.onSurface
                 else if (bubble.luminance() > 0.4f) Color.Black else Color.White,
-                modifier = Modifier.widthIn(max = 300.dp)
+                modifier = Modifier.widthIn(max = 300.dp).then(if (gradient) Modifier.background(BubbleBrush, shape) else Modifier)
             ) {
                 NativeSelectableText(
                     text = text,
-                    color = if (bubble == Color.Transparent || look.bubble.isEmpty()) colors.onSurface
+                    color = if (gradient) Color.White else if (bubble == Color.Transparent || look.bubble.isEmpty()) colors.onSurface
                     else if (bubble.luminance() > 0.4f) Color.Black else Color.White,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                 )

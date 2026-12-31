@@ -54,6 +54,9 @@ fun AppearanceSection() {
     var advanced by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Picker(R.string.design_style, listOf(R.string.design_new, R.string.design_classic), look.style) {
+            set(look.copy(style = it))
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.color_mode), modifier = Modifier.weight(1f))
@@ -78,7 +81,7 @@ fun AppearanceSection() {
         Text(stringResource(R.string.look_accent))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ACCENTS.forEach { hex ->
-                val color = Look.color(hex)?.let { Color(it) } ?: Color(0xFFB8237F)
+                val color = Look.color(hex)?.let { Color(it) } ?: if (look.classic) Color(0xFFB8237F) else Color(0xFFD81B70)
                 Box(
                     modifier = Modifier.size(34.dp).clip(CircleShape).background(color)
                         .border(if (look.accent == hex) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
@@ -98,7 +101,7 @@ fun AppearanceSection() {
             Text(stringResource(R.string.look_user_bubble), modifier = Modifier.weight(1f))
             Switch(checked = look.userBubble, onCheckedChange = { set(look.copy(userBubble = it)) })
         }
-        TextButton(onClick = { set(Look()) }) { Text(stringResource(R.string.look_reset)) }
+        TextButton(onClick = { set(Look(style = look.style)) }) { Text(stringResource(R.string.look_reset)) }
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -167,13 +168,15 @@ fun CircleButton(
     description: String,
     enabled: Boolean = true,
     onClick: () -> Unit,
+    brush: Brush? = null,
     content: @Composable () -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(40.dp)
+            .then(if (brush != null) Modifier.glow() else Modifier)
             .clip(CircleShape)
-            .background(background)
+            .then(if (brush != null) Modifier.background(brush) else Modifier.background(background))
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
@@ -234,7 +237,8 @@ fun EyeIcon(hidden: Boolean, color: Color, modifier: Modifier = Modifier.size(20
 /** A round button that records only while it is held; a screen reader's click starts and stops it. */
 @Composable
 fun HoldButton(
-    background: Color, description: String, onStart: () -> Unit, onEnd: () -> Unit, content: @Composable () -> Unit
+    background: Color, description: String, onStart: () -> Unit, onEnd: () -> Unit, brush: Brush? = null,
+    content: @Composable () -> Unit
 ) {
     val start by rememberUpdatedState(onStart)
     val end by rememberUpdatedState(onEnd)
@@ -242,8 +246,9 @@ fun HoldButton(
     Box(
         modifier = Modifier
             .size(40.dp)
+            .then(if (brush != null) Modifier.glow() else Modifier)
             .clip(CircleShape)
-            .background(background)
+            .then(if (brush != null) Modifier.background(brush) else Modifier.background(background))
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     start()

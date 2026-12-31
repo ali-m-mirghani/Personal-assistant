@@ -51,6 +51,35 @@ private val DarkColors = darkColorScheme(
     tertiary = Color(0xFFC9A35B)
 )
 
+// The default design. The two schemes above stay as they were: they are the classic look.
+private val NewLight = lightColorScheme(
+    primary = Color(0xFFB0105C), onPrimary = Color(0xFFFFFFFF),
+    background = Color(0xFFFBF6F9), onBackground = Color(0xFF1C0F1F),
+    surface = Color(0xFFFFFFFF), onSurface = Color(0xFF1C0F1F),
+    surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF5E4C61),
+    primaryContainer = Color(0xFFFFDCEB), onPrimaryContainer = Color(0xFF3A0A22),
+    secondaryContainer = Color(0xFFF4E9F1), onSecondaryContainer = Color(0xFF1C0F1F),
+    outline = Color(0xFFD9C4D2), outlineVariant = Color(0xFFE8D9E3),
+    tertiary = Color(0xFF8A6418),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Color(0xFFF4E9F1)
+)
+
+private val NewDark = darkColorScheme(
+    primary = Color(0xFFD81B70), onPrimary = Color(0xFFFFFFFF),
+    background = Color(0xFF07030A), onBackground = Color(0xFFF6EFF4),
+    surface = Color(0xFF100A13), onSurface = Color(0xFFF6EFF4),
+    surfaceVariant = Color(0xFF160E1A), onSurfaceVariant = Color(0xFFB9AABB),
+    primaryContainer = Color(0xFF4A0F33), onPrimaryContainer = Color(0xFFF6EFF4),
+    secondaryContainer = Color(0xFF241827), onSecondaryContainer = Color(0xFFF6EFF4),
+    outline = Color(0xFF3A2A3B), outlineVariant = Color(0xFF30222F),
+    tertiary = Color(0xFFE8B765),
+    surfaceContainerLowest = Color(0xFF07030A), surfaceContainerLow = Color(0xFF100A13),
+    surfaceContainer = Color(0xFF130C17), surfaceContainerHigh = Color(0xFF160E1A),
+    surfaceContainerHighest = Color(0xFF241827)
+)
+
 @Composable
 fun AnvoTheme(content: @Composable () -> Unit) {
     Appearance.load(LocalContext.current.applicationContext)
@@ -60,7 +89,10 @@ fun AnvoTheme(content: @Composable () -> Unit) {
         Look.DARK -> true
         else -> isSystemInDarkTheme()
     }
-    var colors = if (dark) DarkColors else LightColors
+    var colors = when {
+        look.classic -> if (dark) DarkColors else LightColors
+        else -> if (dark) NewDark else NewLight
+    }
     Look.color(look.accent)?.let { colors = colors.copy(primary = Color(it), onPrimary = readableOn(Color(it))) }
     Look.color(look.background)?.let {
         val back = Color(it)
@@ -70,6 +102,8 @@ fun AnvoTheme(content: @Composable () -> Unit) {
             background = back, onBackground = text, surface = lerp(back, text, 0.04f), onSurface = text,
             surfaceVariant = lerp(back, text, 0.09f), onSurfaceVariant = lerp(back, text, 0.70f),
             primaryContainer = lerp(back, text, 0.09f), onPrimaryContainer = text,
+            secondaryContainer = lerp(back, text, 0.14f), onSecondaryContainer = text,
+            surfaceContainer = lerp(back, text, 0.06f), surfaceContainerHigh = lerp(back, text, 0.08f),
             outline = lerp(back, text, 0.25f), outlineVariant = lerp(back, text, 0.15f)
         )
     }

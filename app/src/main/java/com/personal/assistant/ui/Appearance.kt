@@ -24,11 +24,17 @@ data class Look(
     /** Imported reading fonts (see [ReadingFonts]); empty means the phone's own. */
     val latinFont: String = "",
     val arabicFont: String = "",
+    /** [NEW] or [CLASSIC]. */
+    val style: Int = NEW,
 ) {
+    val classic get() = style == CLASSIC
+
     companion object {
         const val LIGHT = 1
         const val DARK = 2
         const val SYSTEM = 0
+        const val NEW = 0
+        const val CLASSIC = 1
 
         /** 0xFFRRGGBB, or null when the text is not a colour. */
         fun color(hex: String): Long? {
@@ -56,6 +62,7 @@ object Appearance {
             p.getInt("text", d.textPercent), p.getInt("line", d.linePercent), p.getInt("corner", d.corner),
             p.getInt("spacing", d.spacing), p.getBoolean("user_bubble", d.userBubble),
             p.getString("latin_font", "") ?: "", p.getString("arabic_font", "") ?: "",
+            p.getInt("style", d.style),
         )
     }
 
@@ -67,6 +74,7 @@ object Appearance {
             .putInt("text", value.textPercent).putInt("line", value.linePercent).putInt("corner", value.corner)
             .putInt("spacing", value.spacing).putBoolean("user_bubble", value.userBubble)
             .putString("latin_font", value.latinFont).putString("arabic_font", value.arabicFont)
+            .putInt("style", value.style)
             .apply()
     }
 

@@ -20,6 +20,10 @@ import androidx.compose.runtime.collectAsState
 @Composable
 fun ThinkingRow() {
     val reading by ReadingProgress.state.collectAsState()
+    if (!Appearance.look.classic) {
+        NewThinking(reading?.let { it.done to it.total }, reading?.seconds)
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AnvoMark(96.dp, state = MarkState.THINKING)
         val at = reading
