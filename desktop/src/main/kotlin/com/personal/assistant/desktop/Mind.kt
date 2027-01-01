@@ -62,11 +62,14 @@ class Mind {
     var control by mutableStateOf(controlMark.isFile)
         private set
 
-    /** Separate from the model's key; deleting the file makes a new one. */
-    val controlKey: String by lazy {
-        runCatching { controlKeyFile.readText().trim() }.getOrNull()?.takeIf { it.length >= 32 }
-            ?: LocalModel.newKey().also { home.mkdirs(); controlKeyFile.writeText(it) }
-    }
+    private var cachedControlKey: String? = null
+
+    /** Separate from the model's key. Switching control off forgets it, so a lost phone does not get back in. */
+    val controlKey: String
+        get() = cachedControlKey
+            ?: (runCatching { controlKeyFile.readText().trim() }.getOrNull()?.takeIf { it.length >= 32 }
+                ?: LocalModel.newKey().also { home.mkdirs(); controlKeyFile.writeText(it) })
+                .also { cachedControlKey = it }
 
     var who by mutableStateOf(runCatching { Who.valueOf(whoFile.readText().trim()) }.getOrDefault(Who.BOTH))
         private set
@@ -82,6 +85,10 @@ class Mind {
     suspend fun allowControl(on: Boolean) {
         control = on
         runCatching { home.mkdirs(); if (on) controlMark.writeText("") else controlMark.delete() }
+        if (!on) {
+            cachedControlKey = null
+            runCatching { controlKeyFile.delete() }
+        }
         file?.let { load(it) }
     }
 

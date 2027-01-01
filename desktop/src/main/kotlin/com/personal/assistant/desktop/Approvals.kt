@@ -60,12 +60,12 @@ class Approvals(
             Who.PHONE -> device == Device.PHONE
         }
 
-    /** False when this answer does not count. The computer may always say no. */
+    /** False when this answer does not count. Either side may always say no to what the phone asked. */
     @Synchronized
     fun decide(id: String, yes: Boolean, device: Device): Boolean {
         expire()
         val request = current?.takeIf { it.id == id && it.state == "waiting" } ?: return false
-        if (!may(device, request) && (yes || device != Device.COMPUTER)) return false
+        if (!may(device, request) && (yes || (device != Device.COMPUTER && !request.remote))) return false
         Action.note(log, request.action, yes)
         if (!yes) {
             finish(request, "refused")
