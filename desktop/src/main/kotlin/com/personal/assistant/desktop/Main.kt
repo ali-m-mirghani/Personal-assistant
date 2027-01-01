@@ -67,6 +67,7 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.util.Properties
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
 import kotlinx.coroutines.delay
 import javax.imageio.ImageIO
@@ -178,6 +179,8 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
     var open by remember { mutableStateOf<Request?>(null) }
     var waitingState by remember { mutableStateOf("") }
 
+    val stop = remember { AtomicBoolean() }
+
     fun add(line: Line) {
         lines.add(line)
         ChatStore.save(chatFile, lines)
@@ -242,8 +245,18 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
             return
         }
         busy = true
+        stop.set(false)
+        // The answer's place, filled as it is written; other lines can only be added after it.
+        val at = lines.size
+        lines.add(Line(false, "…"))
         scope.launch {
-            add(Line(false, mind.ask(text)))
+            var finished = false
+            val answer = mind.ask(text, { part ->
+                SwingUtilities.invokeLater { if (!finished) lines[at] = Line(false, part) }
+            }, stop::get)
+            finished = true
+            lines[at] = Line(false, answer)
+            ChatStore.save(chatFile, lines)
             busy = false
         }
     }
@@ -267,7 +280,7 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
                 open?.takeIf { waitingState == "waiting" }?.let { request ->
                     Approval(request, approvals.may(Device.COMPUTER, request)) { yes -> approvals.decide(request.id, yes, Device.COMPUTER) }
                 }
-                Composer(busy || running, ::send)
+                Composer(busy || running, if (busy) ({ stop.set(true) }) else null, ::send)
             }
         }
     }
@@ -323,7 +336,8 @@ private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
 @Composable
 private fun Talk(lines: List<Line>, modifier: Modifier) {
     val list = rememberLazyListState()
-    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex) }
+    // A large offset stops at the end, so a long answer is followed as it grows.
+    LaunchedEffect(lines.size, lines.lastOrNull()?.text) { if (lines.isNotEmpty()) list.scrollToItem(lines.lastIndex, 100_000) }
     // Arabic and English lines each read in their own direction.
     val own = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
     LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -398,7 +412,7 @@ private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) ->
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Composer(busy: Boolean, onSend: (String) -> Unit) {
+private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     val own = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
 
@@ -424,6 +438,7 @@ private fun Composer(busy: Boolean, onSend: (String) -> Unit) {
                 }
             },
         )
-        Button(onClick = { send() }, enabled = !busy, modifier = Modifier.padding(start = 8.dp)) { Text(if (busy) "يعمل…" else "إرسال") }
+        if (onStop != null) OutlinedButton(onClick = onStop, modifier = Modifier.padding(start = 8.dp)) { Text("أوقف") }
+        else Button(onClick = { send() }, enabled = !busy, modifier = Modifier.padding(start = 8.dp)) { Text(if (busy) "يعمل…" else "إرسال") }
     }
 }

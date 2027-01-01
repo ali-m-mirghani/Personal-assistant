@@ -14,9 +14,14 @@ import java.security.SecureRandom
  */
 class LocalModel private constructor(private val process: Process, private val port: Int, private val key: String) {
 
-    /** [turns] are (role, text) pairs, oldest first. Blocks until the whole answer is written. */
-    fun ask(turns: List<Pair<String, String>>): String {
-        val body = Json.write(mapOf("messages" to turns.map { mapOf("role" to it.first, "content" to it.second) }, "max_tokens" to 800))
+    /**
+     * [turns] are (role, text) pairs, oldest first. Blocks until the answer is written, giving [soFar]
+     * the text each time it grows. Closing the connection once [stopped] also stops the engine.
+     */
+    fun ask(turns: List<Pair<String, String>>, soFar: (String) -> Unit = {}, stopped: () -> Boolean = { false }): String {
+        val body = Json.write(
+            mapOf("messages" to turns.map { mapOf("role" to it.first, "content" to it.second) }, "max_tokens" to 800, "stream" to true)
+        )
         val connection = open("/v1/chat/completions")
         connection.requestMethod = "POST"
         connection.doOutput = true
@@ -25,7 +30,22 @@ class LocalModel private constructor(private val process: Process, private val p
         connection.outputStream.use { it.write(body.toByteArray()) }
         val code = connection.responseCode
         check(code == 200) { "HTTP $code " + connection.errorStream?.use { it.readBytes().decodeToString().take(300) }.orEmpty() }
-        return content(connection.inputStream.use { it.readBytes().decodeToString() })
+        val answer = StringBuilder()
+        try {
+            connection.inputStream.bufferedReader().use { reader ->
+                while (!stopped()) {
+                    val line = reader.readLine() ?: break
+                    if (line == "data: [DONE]") break
+                    val more = piece(line)
+                    if (more.isEmpty()) continue
+                    answer.append(more)
+                    soFar(answer.toString())
+                }
+            }
+        } finally {
+            if (stopped()) connection.disconnect()
+        }
+        return answer.toString().trim()
     }
 
     fun close() {
@@ -45,9 +65,13 @@ class LocalModel private constructor(private val process: Process, private val p
     }.getOrDefault(false)
 
     companion object {
-        fun content(response: String): String {
-            val choice = ((Json.read(response) as Map<*, *>)["choices"] as List<*>).first() as Map<*, *>
-            return ((choice["message"] as Map<*, *>)["content"] as? String).orEmpty().trim()
+        /** The new text in one line of a streamed answer; empty for the other lines. */
+        fun piece(line: String): String {
+            if (!line.startsWith("data: {")) return ""
+            val event = Json.read(line.removePrefix("data: ")) as Map<*, *>
+            check(event["error"] == null) { event["error"].toString().take(300) }
+            val choice = (event["choices"] as? List<*>)?.firstOrNull() as? Map<*, *> ?: return ""
+            return (choice["delta"] as? Map<*, *>)?.get("content") as? String ?: ""
         }
 
         /** The port the phone is pointed at. It stays the same so that it is set up only once. */
