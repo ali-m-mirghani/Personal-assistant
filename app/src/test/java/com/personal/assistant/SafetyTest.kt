@@ -18,8 +18,8 @@ class SafetyTest {
     private fun matching(pattern: String) = sources.filter { Regex(pattern).containsMatchIn(it.readText()) }.map { it.name }
 
     @Test fun onlyTheDownloaderAndHttpUseTheNetwork() = assertEquals(
-        // LocalModel.kt and HomeLink.kt are the computer's; what they may do is checked below.
-        listOf("HomeLink.kt", "Http.kt", "LocalModel.kt", "ModelDownloader.kt"),
+        // Actions.kt, LocalModel.kt and HomeLink.kt are the computer's; what they may do is checked below.
+        listOf("Actions.kt", "HomeLink.kt", "Http.kt", "LocalModel.kt", "ModelDownloader.kt"),
         matching("""java\.net\.|okhttp|retrofit|io\.ktor|<sys/socket\.h>""").sorted()
     )
 
@@ -37,6 +37,14 @@ class SafetyTest {
         assertTrue(code.contains("!right -> reply(exchange, 401"))
         assertTrue(code.contains("MessageDigest.isEqual"))
         assertTrue(!code.contains("0.0.0.0"))
+    }
+
+    /** Actions.kt only hands an address to the browser; nothing from the network or the model can act. */
+    @Test fun computerActionsComeOnlyFromTheWindow() {
+        val code = sources.single { it.name == "Actions.kt" }.readText()
+        assertEquals(listOf("java.net.URI"), Regex("""java\.net\.\w+""").findAll(code).map { it.value }.toList())
+        assertEquals(listOf("Actions.kt", "Main.kt"), matching("""\bAction\.(parse|Open|Site|Find|Read)\b|sealed class Action\b""").sorted())
+        assertEquals(1, Regex("""action\.run\(\)""").findAll(sources.single { it.name == "Main.kt" && "desktop" in it.path }.readText()).count())
     }
 
     @Test fun webViewOnlyShowsPagesAndIsSealed() {

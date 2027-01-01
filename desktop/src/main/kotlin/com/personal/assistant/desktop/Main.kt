@@ -1,23 +1,29 @@
 package com.personal.assistant.desktop
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -47,17 +53,20 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.util.Properties
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-
-private data class Line(val mine: Boolean, val text: String)
+import kotlinx.coroutines.withContext
 
 private fun version(): String {
     val stream = Line::class.java.getResourceAsStream("/version.properties") ?: return ""
@@ -109,15 +118,171 @@ private fun pickModel(): File? {
     return dialog.file?.let { File(dialog.directory, it) }
 }
 
+// The phone's new design, in the same colours.
+private val Light = lightColorScheme(
+    primary = Color(0xFFB0105C), onPrimary = Color.White,
+    background = Color(0xFFFBF6F9), onBackground = Color(0xFF1C0F1F),
+    surface = Color.White, onSurface = Color(0xFF1C0F1F),
+    surfaceVariant = Color.White, onSurfaceVariant = Color(0xFF5E4C61),
+    outline = Color(0xFFD9C4D2), outlineVariant = Color(0xFFE8D9E3),
+)
+private val Dark = darkColorScheme(
+    primary = Color(0xFFD81B70), onPrimary = Color.White,
+    background = Color(0xFF07030A), onBackground = Color(0xFFF6EFF4),
+    surface = Color(0xFF100A13), onSurface = Color(0xFFF6EFF4),
+    surfaceVariant = Color(0xFF160E1A), onSurfaceVariant = Color(0xFFB9AABB),
+    outline = Color(0xFF3A2A3B), outlineVariant = Color(0xFF30222F),
+)
+
+private val home = File(System.getProperty("user.home"))
+private val chatFile = File(home, ".anvo/chat.json")
+private val actionLog = File(home, ".anvo/actions.log")
+
 fun main() = application {
     val mind = remember { Mind() }
-    Window(onCloseRequest = { mind.close(); exitApplication() }, title = "Anvo ${version()}") {
-        val crimson = Color(0xFFB3123A)
-        val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFFF5C7A))
-        else lightColorScheme(primary = crimson)
-        MaterialTheme(colorScheme = colors) {
+    val size = rememberWindowState(size = DpSize(1100.dp, 750.dp))
+    Window(onCloseRequest = { mind.close(); exitApplication() }, state = size, title = "Anvo ${version()}") {
+        LaunchedEffect(Unit) { this@Window.window.minimumSize = Dimension(860, 560) }
+        MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Surface(Modifier.fillMaxSize()) { Chat(mind) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Screen(mind) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Screen(mind: Mind) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val lines = remember { mutableStateListOf<Line>().apply { addAll(ChatStore.load(chatFile)) } }
+    val apps = remember { Action.installedApps() }
+    // Something asked for and not yet agreed to. Only one at a time.
+    var waiting by remember { mutableStateOf<Action?>(null) }
+    LaunchedEffect(Unit) { mind.loadSaved() }
+
+    fun add(line: Line) {
+        lines.add(line)
+        ChatStore.save(chatFile, lines)
+    }
+
+    fun send(text: String) {
+        add(Line(true, text))
+        waiting = Action.parse(text, home, apps)
+        if (waiting != null) return
+        val known = Answers.known(text)
+        if (known != null || !mind.ready) {
+            add(Line(false, known ?: Answers.noModel(text)))
+            return
+        }
+        busy = true
+        scope.launch {
+            add(Line(false, mind.ask(text)))
+            busy = false
+        }
+    }
+
+    fun decide(agreed: Boolean) {
+        val action = waiting ?: return
+        waiting = null
+        Action.note(actionLog, action, agreed)
+        if (!agreed) {
+            add(Line(false, "لم أنفّذ شيئاً."))
+            return
+        }
+        busy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { action.run() } }
+            add(Line(false, result.getOrElse { "تعذر: " + it.message.orEmpty() }))
+            busy = false
+        }
+    }
+
+    Row(Modifier.fillMaxSize()) {
+        Surface(Modifier.width(320.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Side(mind, busy) {
+                    lines.clear()
+                    waiting = null
+                    mind.forget()
+                    ChatStore.save(chatFile, lines)
+                }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 780.dp).fillMaxSize().padding(16.dp)) {
+                Talk(lines, Modifier.weight(1f))
+                waiting?.let { Approval(it, ::decide) }
+                Composer(busy, ::send)
+            }
+        }
+    }
+}
+
+/** The model and the two ways to the phone. */
+@Composable
+private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    Text("Anvo", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+    Text(mind.status, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), maxLines = 6)
+    Button(
+        enabled = !mind.loading && !busy,
+        onClick = { pickModel()?.let { file -> scope.launch { mind.load(file) } } },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("اختر نموذجاً") }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("مشاركة مع الهاتف", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = mind.sharing, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.share(it) } })
+    }
+    if (mind.sharing) SharingHelp(mind.shareKey)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("ربط في البيت برمز QR", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = mind.atHome, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.linkAtHome(it) } })
+    }
+    if (mind.atHome) HomeHelp(mind.pairing, mind.linkProblem)
+    Text(
+        "أوامر على هذا الحاسوب، ولا ينفَّذ شيء قبل موافقتك:\n" +
+            "افتح <برنامج أو موقع أو مسار>\nابحث عن ملف <اسم>\nاقرأ ملف <مسار>",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    TextButton(enabled = !busy, onClick = onClear) { Text("مسح المحادثة") }
+}
+
+@Composable
+private fun Talk(lines: List<Line>, modifier: Modifier) {
+    val list = rememberLazyListState()
+    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex) }
+    // Arabic and English lines each read in their own direction.
+    val own = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
+    LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(lines) { line ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterStart else Alignment.CenterEnd) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (line.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.widthIn(max = 620.dp),
+                ) {
+                    SelectionContainer { Text(line.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = own) }
+                }
+            }
+        }
+    }
+}
+
+/** What will be done, in full, and the two answers. Nothing happens without the first. */
+@Composable
+private fun Approval(action: Action, decide: (Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(action.question(), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { decide(true) }) { Text("نفّذ") }
+                OutlinedButton(onClick = { decide(false) }) { Text("إلغاء") }
             }
         }
     }
@@ -125,81 +290,32 @@ fun main() = application {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Chat(mind: Mind) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { mind.loadSaved() }
-    val lines = remember { mutableStateListOf<Line>() }
+private fun Composer(busy: Boolean, onSend: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
-    val list = rememberLazyListState()
-    // Arabic and English lines each read in their own direction.
     val own = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
 
     fun send() {
         val text = input.trim()
         if (text.isEmpty() || busy) return
-        lines.add(Line(true, text))
         input = ""
-        val known = Answers.known(text)
-        if (known != null || !mind.ready) {
-            lines.add(Line(false, known ?: Answers.noModel(text)))
-            return
-        }
-        busy = true
-        scope.launch {
-            lines.add(Line(false, mind.ask(text)))
-            busy = false
-        }
+        onSend(text)
     }
-    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(mind.status, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), maxLines = 4)
-            TextButton(
-                enabled = !mind.loading && !busy,
-                onClick = { pickModel()?.let { file -> scope.launch { mind.load(file) } } },
-            ) { Text("اختر نموذجاً") }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("مشاركة مع الهاتف", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = mind.sharing, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.share(it) } })
-        }
-        if (mind.sharing) SharingHelp(mind.shareKey)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("ربط في البيت برمز QR", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = mind.atHome, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.linkAtHome(it) } })
-        }
-        if (mind.atHome) HomeHelp(mind.pairing, mind.linkProblem)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(lines) { line ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterStart else Alignment.CenterEnd) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (line.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.widthIn(max = 560.dp),
-                    ) {
-                        SelectionContainer { Text(line.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = own) }
-                    }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it },
+            singleLine = true,
+            textStyle = own,
+            placeholder = { Text("اكتب هنا") },
+            modifier = Modifier.weight(1f).onPreviewKeyEvent {
+                if (it.key != Key.Enter) false
+                else {
+                    if (it.type == KeyEventType.KeyDown) send()
+                    true
                 }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                singleLine = true,
-                textStyle = own,
-                placeholder = { Text("اكتب هنا") },
-                modifier = Modifier.weight(1f).onPreviewKeyEvent {
-                    if (it.key != Key.Enter) false
-                    else {
-                        if (it.type == KeyEventType.KeyDown) send()
-                        true
-                    }
-                },
-            )
-            Button(onClick = { send() }, enabled = !busy, modifier = Modifier.padding(start = 8.dp)) { Text(if (busy) "يكتب…" else "إرسال") }
-        }
+            },
+        )
+        Button(onClick = { send() }, enabled = !busy, modifier = Modifier.padding(start = 8.dp)) { Text(if (busy) "يعمل…" else "إرسال") }
     }
 }

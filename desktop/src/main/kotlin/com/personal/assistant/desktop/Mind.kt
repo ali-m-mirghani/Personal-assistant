@@ -10,6 +10,11 @@ import kotlinx.coroutines.withContext
 
 /** The loaded model and the conversation with it, as the window sees them. */
 class Mind {
+    /** Drops what the model remembers of the conversation. */
+    fun forget() {
+        history = emptyList()
+    }
+
     var status by mutableStateOf("لا نموذج")
         private set
     var loading by mutableStateOf(false)
