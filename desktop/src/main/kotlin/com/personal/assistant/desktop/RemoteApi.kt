@@ -26,7 +26,8 @@ class RemoteApi(
         val id = sent["id"] as? String ?: ""
         return when (path) {
             "/v1/remote/ask" -> {
-                val action = parse(sent["text"] as? String ?: "") ?: return error(422, "not a command")
+                val action = parse(sent["text"] as? String ?: "")?.takeIf { it !is Action.Phone }
+                    ?: return error(422, "not a command")
                 val request = approvals.offer(action, remote = true) ?: return error(409, "busy")
                 200 to Json.write(
                     mapOf(
@@ -37,6 +38,20 @@ class RemoteApi(
             }
             "/v1/remote/decide" ->
                 if (approvals.decide(id, sent["yes"] == true, Device.PHONE)) 200 to "{}" else error(403, "not allowed")
+            "/v1/remote/next" -> {
+                val (request, go) = approvals.forPhone() ?: return 200 to "{}"
+                val action = request.action as Action.Phone
+                200 to Json.write(
+                    mapOf(
+                        "id" to request.id, "question" to action.question(), "kind" to action.kind,
+                        "value" to action.value, "approve" to approvals.may(Device.PHONE, request), "go" to go,
+                    )
+                )
+            }
+            "/v1/remote/report" -> {
+                approvals.report(id, (sent["result"] as? String ?: "").take(500))
+                200 to "{}"
+            }
             "/v1/remote/state" -> {
                 val request = approvals.get(id) ?: return error(404, "gone")
                 val reply = mutableMapOf<String, Any?>("state" to request.state, "result" to request.result)

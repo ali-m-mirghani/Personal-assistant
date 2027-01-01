@@ -956,6 +956,10 @@
     <string name="control_not_allowed">لا يوافَق على هذا من الهاتف، أو حُسم بالفعل.</string>
     <string name="control_unreachable">الحاسوب لم يرد.</string>
     <string name="control_needs_lock">ضع قفل شاشة على الهاتف لتوافق منه.</string>
+    <string name="control_receive">استقبال أوامر من الحاسوب</string>
+    <string name="control_receive_hint">يعمل فقط وهذه الشاشة مفتوحة والهاتف مضاء.</string>
+    <string name="control_no_app">لا يوجد تطبيق واحد باسم %1$s</string>
+    <string name="control_failed">تعذر التنفيذ على الهاتف</string>
     <string name="setting_pc_hint">يحتاج وضع الاتصال. يقبل عناوين شبكتك المنزلية أو Tailscale فقط (https). يصل نصك إلى حاسوبك كما هو.</string>
     <string name="design_style">التصميم</string>
     <string name="design_new">الجديد</string>

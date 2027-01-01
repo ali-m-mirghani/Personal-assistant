@@ -956,6 +956,10 @@
     <string name="control_not_allowed">This request is not approved from the phone, or it is already settled.</string>
     <string name="control_unreachable">The computer did not answer.</string>
     <string name="control_needs_lock">Set a screen lock on the phone to approve from it.</string>
+    <string name="control_receive">Receive commands from the computer</string>
+    <string name="control_receive_hint">Works only while this screen is open and the phone is awake.</string>
+    <string name="control_no_app">No single app called %1$s</string>
+    <string name="control_failed">Could not do it on the phone</string>
     <string name="setting_pc_hint">Needs online mode. Only home network or Tailscale addresses (https) are accepted. Your text goes to your computer as written.</string>
     <string name="design_style">Design</string>
     <string name="design_new">New</string>

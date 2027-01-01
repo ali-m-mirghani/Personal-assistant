@@ -192,9 +192,9 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
                 // Read now: the request moves on while this waits for the window's thread.
                 val state = request.state
                 SwingUtilities.invokeLater {
-                    open = request.takeIf { state == "waiting" || state == "running" }
+                    open = request.takeIf { state == "waiting" || state == "running" || state == "approved" }
                     waitingState = state
-                    running = state == "running"
+                    running = state == "running" && request.action !is Action.Phone
                     val from = if (request.remote) "من الهاتف: ${request.action.exact}\n" else ""
                     when (state) {
                         "done" -> {
@@ -206,6 +206,7 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
                         }
                         "refused" -> add(Line(false, from + "لم أنفّذ شيئاً."))
                         "expired" -> add(Line(false, from + "انتهت المهلة، ولم أنفّذ شيئاً."))
+                        "approved" -> add(Line(false, "بانتظار الهاتف…"))
                         "running" -> if (request.action.needsScreen) shot = null
                     }
                 }
@@ -227,6 +228,10 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
     fun send(text: String) {
         add(Line(true, text))
         val action = Action.parse(text, home, apps)
+        if (action is Action.Phone && !mind.control) {
+            add(Line(false, "فعّل «التحكم من الهاتف» أولاً."))
+            return
+        }
         if (action != null) {
             if (approvals.offer(action, remote = false) == null) add(Line(false, "انتظر حتى ينتهي الأمر الجاري."))
             return
@@ -303,6 +308,7 @@ private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
     }
     if (mind.control) {
         Text("يحتاج نموذجاً محمّلاً وإحدى طريقتي الربط أعلاه. بعد تفعيله امسح رمز QR من جديد.", style = MaterialTheme.typography.bodySmall)
+        Text("للإرسال إلى الهاتف: «على الهاتف افتح …» أو «مؤقت ٥» أو «انسخ …» أو «رسالة …»، مع تشغيل الاستقبال في الهاتف.", style = MaterialTheme.typography.bodySmall)
         Text("من يوافق على أوامر الهاتف:", style = MaterialTheme.typography.bodySmall)
         listOf(Who.BOTH to "أيٌّ من الجهازين", Who.COMPUTER to "الحاسوب فقط", Who.PHONE to "الهاتف فقط").forEach { (who, name) ->
             Row(verticalAlignment = Alignment.CenterVertically) {

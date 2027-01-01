@@ -10,6 +10,9 @@ class Remote(private val transport: Transport, private val keys: Keys) {
     /** [state] is waiting, running, done, refused or expired; the picture comes with a screenshot. */
     class Status(val state: String, val result: String, val image: String, val width: Int, val height: Int)
 
+    /** Something the computer wants done here. [go] means it was approved and is to be done now. */
+    class Task(val id: String, val question: String, val kind: String, val value: String, val mayApprove: Boolean, val go: Boolean)
+
     class Refused(val code: Int) : Exception("HTTP $code")
 
     val ready: Boolean
@@ -32,6 +35,15 @@ class Remote(private val transport: Transport, private val keys: Keys) {
 
     fun decide(id: String, yes: Boolean) {
         post("decide", mapOf("id" to id, "yes" to yes))
+    }
+
+    fun next(): Task? = post("next", emptyMap()).let {
+        val id = it["id"] as? String ?: return null
+        Task(id, it["question"] as String, it["kind"] as String, it["value"] as String, it["approve"] == true, it["go"] == true)
+    }
+
+    fun report(id: String, result: String) {
+        post("report", mapOf("id" to id, "result" to result))
     }
 
     fun status(id: String): Status = post("state", mapOf("id" to id)).let {

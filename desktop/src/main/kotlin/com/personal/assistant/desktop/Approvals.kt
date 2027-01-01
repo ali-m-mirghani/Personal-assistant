@@ -9,7 +9,7 @@ enum class Device { COMPUTER, PHONE }
 enum class Who { BOTH, COMPUTER, PHONE }
 
 class Request(val id: String, val action: Action, val remote: Boolean, val at: Long) {
-    /** waiting, running, done, refused or expired. */
+    /** waiting, approved (for the phone to fetch), running, done, refused or expired. */
     @Volatile var state = "waiting"
     @Volatile var result = ""
 }
@@ -40,7 +40,7 @@ class Approvals(
         expire()
         val open = current
         if (open != null && open.state == "running") return null
-        if (open != null && open.state == "waiting") {
+        if (open != null && (open.state == "waiting" || open.state == "approved")) {
             if (remote) return null
             finish(open, "refused")
         }
@@ -53,22 +53,27 @@ class Approvals(
     }
 
     fun may(device: Device, request: Request): Boolean =
-        if (!request.remote) device == Device.COMPUTER
+        if (!request.remote && request.action !is Action.Phone) device == Device.COMPUTER
         else when (who()) {
             Who.BOTH -> true
             Who.COMPUTER -> device == Device.COMPUTER
             Who.PHONE -> device == Device.PHONE
         }
 
-    /** False when this answer does not count. Either side may always say no to what the phone asked. */
+    /** False when this answer does not count. Either side may always say no to what comes from or goes to the phone. */
     @Synchronized
     fun decide(id: String, yes: Boolean, device: Device): Boolean {
         expire()
         val request = current?.takeIf { it.id == id && it.state == "waiting" } ?: return false
-        if (!may(device, request) && (yes || (device != Device.COMPUTER && !request.remote))) return false
+        if (!may(device, request) && (yes || (device != Device.COMPUTER && !request.remote && request.action !is Action.Phone))) return false
         Action.note(log, request.action, yes)
         if (!yes) {
             finish(request, "refused")
+            return true
+        }
+        if (request.action is Action.Phone) {
+            request.state = "approved"
+            changed(request)
             return true
         }
         request.state = "running"
@@ -77,17 +82,50 @@ class Approvals(
         return true
     }
 
+    /**
+     * What the phone has to look at: a card waiting, or an approved request. The second is true once
+     * only, so that nothing runs twice.
+     */
+    @Synchronized
+    fun forPhone(): Pair<Request, Boolean>? {
+        expire()
+        val request = current?.takeIf { it.action is Action.Phone } ?: return null
+        return when (request.state) {
+            "waiting" -> request to false
+            "approved" -> {
+                request.state = "running"
+                changed(request)
+                request to true
+            }
+            else -> null
+        }
+    }
+
+    /** The phone says how it went. */
+    @Synchronized
+    fun report(id: String, result: String) {
+        val request = current?.takeIf { it.id == id && it.state == "running" && it.action is Action.Phone } ?: return
+        request.result = result
+        finish(request, "done")
+    }
+
     @Synchronized
     fun get(id: String): Request? {
         expire()
         return listOfNotNull(current, previous).firstOrNull { it.id == id }
     }
 
-    /** What the phone asked for counts as refused after two minutes without an answer. */
+    /** What the phone asked for, or has to do, is dropped after two minutes without an answer. */
     @Synchronized
     fun expire() {
         val request = current ?: return
-        if (request.remote && request.state == "waiting" && clock() - request.at > 120_000) finish(request, "expired")
+        val phone = request.action is Action.Phone
+        if (clock() - request.at <= 120_000) return
+        if ((request.remote || phone) && (request.state == "waiting" || request.state == "approved")) finish(request, "expired")
+        else if (phone && request.state == "running") {
+            request.result = "لم يؤكد الهاتف التنفيذ."
+            finish(request, "done")
+        }
     }
 
     private fun finish(request: Request, state: String) {

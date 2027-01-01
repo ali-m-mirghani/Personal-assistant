@@ -1,5 +1,11 @@
 package com.personal.assistant.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.AlarmClock
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.Image
@@ -18,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,11 +34,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
@@ -39,6 +48,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
 import com.personal.assistant.R
 import com.personal.assistant.net.HttpsTransport
 import com.personal.assistant.net.Keys
@@ -61,6 +71,11 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
     var status by remember { mutableStateOf<Remote.Status?>(null) }
     var problem by remember { mutableStateOf(0) }
     var sending by remember { mutableStateOf(false) }
+    // Off every time the screen is opened: the computer reaches the phone only while this is on.
+    var receiving by remember { mutableStateOf(false) }
+    var task by remember { mutableStateOf<Remote.Task?>(null) }
+    var received by remember { mutableStateOf("") }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     fun failed(e: Throwable) {
         problem = when ((e as? Remote.Refused)?.code) {
@@ -107,6 +122,26 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
             if (now.state != "waiting" && now.state != "running") return@LaunchedEffect
         }
         problem = R.string.control_unreachable
+    }
+
+    LaunchedEffect(receiving) {
+        task = null
+        while (receiving) {
+            delay(2000)
+            // Android lets nothing be opened from behind another app.
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) continue
+            val next = withContext(Dispatchers.IO) { runCatching { remote.next() } }
+            next.onSuccess { if (problem == R.string.control_unreachable) problem = 0 }.onFailure(::failed)
+            val now = next.getOrNull()
+            if (now == null || !now.go) {
+                task = now
+                continue
+            }
+            task = null
+            val result = doHere(context, now.kind, now.value)
+            received = result
+            withContext(Dispatchers.IO) { runCatching { remote.report(now.id, result) } }
+        }
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -156,6 +191,24 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
                         Text(it, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content))
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.control_receive), Modifier.weight(1f))
+                    Switch(checked = receiving, onCheckedChange = { receiving = it })
+                }
+                if (receiving) Text(stringResource(R.string.control_receive_hint), style = MaterialTheme.typography.bodySmall)
+                task?.let { asked ->
+                    Text(asked.question, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
+                    Text(asked.value, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (asked.mayApprove) Button(onClick = {
+                            if (AppLock.possible(context)) authenticate { decide(asked.id, true) }
+                            else problem = R.string.control_needs_lock
+                        }) { Text(stringResource(R.string.control_yes)) }
+                        else Text(stringResource(R.string.control_at_computer))
+                        OutlinedButton(onClick = { decide(asked.id, false) }) { Text(stringResource(R.string.pair_no)) }
+                    }
+                }
+                if (received.isNotEmpty()) Text(received, style = MaterialTheme.typography.bodySmall)
                 status?.takeIf { it.image.isNotEmpty() }?.let { shot ->
                     val picture = remember(shot.image) {
                         runCatching {
@@ -183,3 +236,30 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
         }
     }
 }
+
+/** The four things the computer may ask for. Says what happened, for both screens. */
+private fun doHere(context: Context, kind: String, value: String): String = runCatching {
+    when (kind) {
+        "open" -> {
+            val intent = if (value.startsWith("https://") || value.startsWith("http://")) {
+                Intent(Intent.ACTION_VIEW, Uri.parse(value))
+            } else {
+                val pm = context.packageManager
+                val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                    .associate { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+                val name = apps.entries.firstOrNull { it.key.equals(value, ignoreCase = true) }?.value
+                    ?: apps.filterKeys { it.contains(value, ignoreCase = true) }.values.distinct().singleOrNull()
+                name?.let { pm.getLaunchIntentForPackage(it) } ?: return@runCatching context.getString(R.string.control_no_app, value)
+            }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        "timer" -> context.startActivity(
+            Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, value.toInt() * 60)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        "copy" -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Anvo", value))
+        "show" -> return@runCatching value
+        else -> return@runCatching context.getString(R.string.control_unknown)
+    }
+    context.getString(R.string.control_done) + ": " + value
+}.getOrElse { context.getString(R.string.control_failed) }

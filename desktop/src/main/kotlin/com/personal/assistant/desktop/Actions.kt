@@ -76,6 +76,18 @@ sealed class Action {
         }
     }
 
+    /** For the phone to do: [kind] is open, timer, copy or show. It never runs on the computer. */
+    data class Phone(val kind: String, val value: String) : Action() {
+        override fun question() = when (kind) {
+            "open" -> "أفتح هذا على الهاتف؟"
+            "timer" -> "أضبط على الهاتف مؤقتاً بهذه الدقائق؟"
+            "copy" -> "أنسخ هذا إلى حافظة الهاتف؟"
+            else -> "أعرض هذا النص على الهاتف؟"
+        }
+        override val exact get() = value
+        override fun run(): String = error("runs on the phone")
+    }
+
     data class NewFolder(val folder: File) : Action() {
         override fun question() = "أنشئ هذا المجلد؟"
         override val exact get() = folder.absolutePath
@@ -305,6 +317,8 @@ sealed class Action {
             // Invisible characters could make the card show something other than what would run.
             if (text.length > 600 || text.any { it.isISOControl() || it.category == CharCategory.FORMAT }) return null
             after(text, run)?.let { return Command(it, home) }
+            // Before the rest, so that "on the phone open x" is never taken for the computer.
+            after(text, onPhone)?.let { return phone(it) }
             if (text.lowercase() in running) return Running
             if (text.lowercase() in screenshot) {
                 val name = "screen-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".png"
@@ -333,6 +347,18 @@ sealed class Action {
                 ?: apps.filterKeys { wanted in it.lowercase() }.values.singleOrNull())?.let { return Open(it) }
             if (!address.matches(target)) return null
             return Site(if (target.startsWith("http", ignoreCase = true)) target else "https://$target")
+        }
+
+        private val onPhone = listOf("على الهاتف: ", "على الهاتف ", "on my phone ", "on phone ")
+
+        private fun phone(text: String): Action? {
+            after(text, open)?.let { return Phone("open", it) }
+            after(text, listOf("مؤقت ", "timer "))?.let { minutes ->
+                return westernDigits(minutes).toIntOrNull()?.takeIf { it in 1..1440 }?.let { Phone("timer", it.toString()) }
+            }
+            after(text, listOf("انسخ ", "copy "))?.let { return Phone("copy", it) }
+            after(text, listOf("رسالة ", "message "))?.let { return Phone("show", it) }
+            return null
         }
 
         private fun closing(name: String): Action? {
