@@ -1,0 +1,39 @@
+name: Build Windows
+
+# The computer window. Separate from the APK build: a failure here does not stop the phone app.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'core/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'version.properties'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # A folder with Anvo.exe and its own Java inside: nothing to install on the computer.
+      - name: Build
+        run: gradle -PdesktopOnly=true :desktop:createDistributable --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Anvo-windows
+          path: desktop/build/compose/binaries/main/app
+          if-no-files-found: error

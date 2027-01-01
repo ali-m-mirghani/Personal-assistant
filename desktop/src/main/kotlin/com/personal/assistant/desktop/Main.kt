@@ -1,0 +1,120 @@
+package com.personal.assistant.desktop
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import java.util.Properties
+
+private data class Line(val mine: Boolean, val text: String)
+
+private fun version(): String {
+    val stream = Line::class.java.getResourceAsStream("/version.properties") ?: return ""
+    return stream.use { Properties().apply { load(it) } }.getProperty("VERSION_NAME", "")
+}
+
+fun main() = application {
+    Window(onCloseRequest = ::exitApplication, title = "Anvo ${version()}") {
+        val crimson = Color(0xFFB3123A)
+        val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFFF5C7A))
+        else lightColorScheme(primary = crimson)
+        MaterialTheme(colorScheme = colors) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Surface(Modifier.fillMaxSize()) { Chat() }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun Chat() {
+    val lines = remember { mutableStateListOf<Line>() }
+    var input by remember { mutableStateOf("") }
+    val list = rememberLazyListState()
+    // Arabic and English lines each read in their own direction.
+    val own = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
+
+    fun send() {
+        val text = input.trim()
+        if (text.isEmpty()) return
+        lines.add(Line(true, text))
+        lines.add(Line(false, Answers.to(text)))
+        input = ""
+    }
+    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex) }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(lines) { line ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterStart else Alignment.CenterEnd) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (line.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.widthIn(max = 560.dp),
+                    ) {
+                        SelectionContainer { Text(line.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = own) }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                singleLine = true,
+                textStyle = own,
+                placeholder = { Text("اكتب هنا") },
+                modifier = Modifier.weight(1f).onPreviewKeyEvent {
+                    if (it.key != Key.Enter) false
+                    else {
+                        if (it.type == KeyEventType.KeyDown) send()
+                        true
+                    }
+                },
+            )
+            Button(onClick = { send() }, modifier = Modifier.padding(start = 8.dp)) { Text("إرسال") }
+        }
+    }
+}

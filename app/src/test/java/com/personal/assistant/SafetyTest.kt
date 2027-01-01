@@ -10,7 +10,8 @@ class SafetyTest {
     private val main = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
     // The shared module is held to the same rules: code moved there must not escape them.
     private val shared = listOf(File("../core/src/main"), File("core/src/main")).first { it.isDirectory }
-    private val sources = listOf(main, shared).flatMap { root ->
+    private val computer = listOf(File("../desktop/src/main"), File("desktop/src/main")).first { it.isDirectory }
+    private val sources = listOf(main, shared, computer).flatMap { root ->
         root.walkTopDown().filter { it.extension in setOf("kt", "cpp", "xml", "json") }.toList()
     }
 

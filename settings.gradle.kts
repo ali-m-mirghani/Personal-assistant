@@ -18,6 +18,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "assistant-app"
-include(":app")
-// Plain Kotlin that the phone shares with the computer version to come. No Android in here.
+// Plain Kotlin that the phone and the computer share. No Android in here.
 include(":core")
+// One build makes one of the two: the phone app (default), or the computer window with -PdesktopOnly=true.
+if (providers.gradleProperty("desktopOnly").isPresent) include(":desktop") else include(":app")

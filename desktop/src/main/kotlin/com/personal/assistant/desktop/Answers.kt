@@ -1,0 +1,59 @@
+package com.personal.assistant.desktop
+
+import com.personal.assistant.ai.DefaultRuleRouter
+import com.personal.assistant.features.Calculator
+import com.personal.assistant.features.Hijri
+import com.personal.assistant.features.Prayer
+import com.personal.assistant.features.number
+import com.personal.assistant.features.westernDigits
+import com.personal.assistant.lang.LanguageDetector
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** What the window can answer with no model: only things the shared logic already does. */
+object Answers {
+    private val prayerWords = listOf("صلاة", "الصلاة", "مواقيت", "prayer")
+    private val dateWords = listOf("التاريخ", "تاريخ اليوم", "الهجري", "date", "today", "hijri")
+    private val prayerNamesAr = listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
+    private val prayerNamesEn = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
+
+    fun to(input: String, today: LocalDate? = null): String {
+        val text = input.trim()
+        val ar = LanguageDetector.detect(text, "ar") == "ar"
+        return prayer(text, ar, today) ?: date(text, ar, today) ?: sum(text) ?: command(text, ar)
+            ?: if (ar) "لا يوجد نموذج على الحاسوب بعد. جرّب: «25 * 4»، «صلاة بغداد»، «التاريخ»."
+            else "No model on the computer yet. Try: \"25 * 4\", \"prayer baghdad\", \"date\"."
+    }
+
+    private fun prayer(text: String, ar: Boolean, today: LocalDate?): String? {
+        val lower = text.lowercase()
+        if (prayerWords.none { it in lower }) return null
+        // The longest name wins, so that a short name inside a longer one is not taken for it.
+        val found = Prayer.cities.flatMap { city -> city.names.map { it to city } }
+            .filter { it.first in lower }.maxByOrNull { it.first.length }?.second
+            ?: return if (ar) "اكتب المدينة، مثل: صلاة بغداد" else "Name the city, e.g. prayer baghdad"
+        val day = today ?: LocalDate.now(ZoneId.of(found.zone))
+        val names = if (ar) prayerNamesAr else prayerNamesEn
+        val city = if (ar) found.names.first() else found.names.last()
+        return city + "\n" + Prayer.times(found, day).mapIndexed { i, t -> "${names[i]}  $t" }.joinToString("\n")
+    }
+
+    private fun date(text: String, ar: Boolean, today: LocalDate?): String? {
+        if (text.lowercase().trimEnd('?', '؟') !in dateWords) return null
+        val day = today ?: LocalDate.now()
+        return "$day\n" + Hijri.text(day, 0, ar)
+    }
+
+    private fun sum(text: String): String? {
+        val expression = westernDigits(text).removePrefix("احسب").trim().trimEnd('=', '?', '؟')
+        return Calculator.evaluate(expression)?.let { number(it) }
+    }
+
+    /** A command the rules understand. It is only shown: the computer does not run commands yet. */
+    private fun command(text: String, ar: Boolean): String? {
+        val call = DefaultRuleRouter.match(text) ?: return null
+        val details = call.args.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+        val head = if (ar) "فهمت الأمر، لكن الحاسوب لا ينفّذ الأوامر بعد:" else "Understood, but the computer does not run commands yet:"
+        return "$head\n${call.name}\n$details"
+    }
+}
