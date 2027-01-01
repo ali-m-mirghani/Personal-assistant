@@ -4,6 +4,14 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.cert.Certificate
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 class HttpStatusException(val code: Int) : IOException("HTTP $code")
 
@@ -24,8 +32,11 @@ interface Transport {
 
 fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-/** The only network code besides the model downloader: https only, with time and size limits. */
-class HttpsTransport : Transport {
+/**
+ * The only network code besides the model downloader: https only, with time and size limits.
+ * [pinFor] names the one certificate an address must present: the user's paired computer signs its own.
+ */
+class HttpsTransport(private val pinFor: (String) -> String? = { null }) : Transport {
     override fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpReply {
         var target = url
         var verb = method
@@ -34,6 +45,7 @@ class HttpsTransport : Transport {
             if (!target.startsWith("https://", ignoreCase = true)) throw IOException("https only")
             val conn = URL(target).openConnection() as HttpURLConnection
             try {
+                pinFor(target)?.let { pin(conn as HttpsURLConnection, it) }
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 15_000
                 // A model on a home computer may need minutes for one answer.
@@ -80,6 +92,24 @@ class HttpsTransport : Transport {
             }
         }
         throw IOException("too many redirects")
+    }
+
+    private fun pin(conn: HttpsURLConnection, fingerprint: String) {
+        fun matches(certificate: Certificate) = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+            .joinToString("") { "%02x".format(it) } == fingerprint
+        val onlyThat = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) =
+                throw CertificateException("not used")
+
+            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+                if (chain.isEmpty() || !matches(chain[0])) throw CertificateException("not the paired computer")
+            }
+
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        conn.sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf(onlyThat), null) }.socketFactory
+        // The certificate names no address, so the name check is the fingerprint again.
+        conn.hostnameVerifier = HostnameVerifier { _, session -> matches(session.peerCertificates[0]) }
     }
 
     private companion object {

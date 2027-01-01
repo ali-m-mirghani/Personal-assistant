@@ -933,6 +933,11 @@
     <string name="setting_pc">My computer</string>
     <string name="setting_pc_url">Computer address</string>
     <string name="setting_pc_key">Computer key (from Anvo on the computer)</string>
+    <string name="setting_pair_code">Pairing code from the computer</string>
+    <string name="pair_title">Pair with this computer?</string>
+    <string name="pair_text">%1$s\nOnly agree if this code is on your own computer screen. Online mode must be on to use it.</string>
+    <string name="pair_yes">Pair</string>
+    <string name="pair_no">Cancel</string>
     <string name="setting_pc_hint">Needs online mode. Only home network or Tailscale addresses (https) are accepted. Your text goes to your computer as written.</string>
     <string name="design_style">Design</string>
     <string name="design_new">New</string>

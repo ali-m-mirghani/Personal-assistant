@@ -19,6 +19,8 @@ import com.personal.assistant.net.CountingTransport
 import com.personal.assistant.net.HttpsTransport
 import com.personal.assistant.net.Quota
 import com.personal.assistant.net.Online
+import com.personal.assistant.net.Pairing
+import com.personal.assistant.ui.PairDialog
 import com.personal.assistant.net.WebSearch
 import android.content.Intent
 import com.personal.assistant.features.AndroidCalendarSource
@@ -208,7 +210,7 @@ open class MainActivity : ComponentActivity() {
                         var names = emptyList<String>()
                         var readAt = 0L
                         Services(
-                            CountingTransport(HttpsTransport(), quota), keys, Watches(applicationContext.filesDir),
+                            CountingTransport(HttpsTransport { Pairing.pinFor(keys.get(Keys.PC_PIN), it) }, quota), keys, Watches(applicationContext.filesDir),
                             reschedule = { scheduleWatches(applicationContext) },
                             known = {
                                 val now = System.currentTimeMillis()
@@ -289,10 +291,14 @@ open class MainActivity : ComponentActivity() {
                     // Nothing an intent asks for happens before the app lock is passed.
                     val locked = settings.lockMode == 1 && !AppLock.unlocked && AppLock.possible(applicationContext)
                     var handled by rememberSaveable { mutableStateOf(-1) }
+                    // A pairing code opened from the camera; asked about before anything is saved.
+                    var pairCode by rememberSaveable { mutableStateOf("") }
                     LaunchedEffect(locked, intentVersion) {
                         if (!locked && handled != intentVersion) {
                             handled = intentVersion
-                            if (intent.getBooleanExtra(DoneNotifier.EXTRA_OPEN, false)) {
+                            if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "anvo") {
+                                pairCode = intent.data.toString()
+                            } else if (intent.getBooleanExtra(DoneNotifier.EXTRA_OPEN, false)) {
                                 screen = SCREEN_CHAT
                                 intent.getStringExtra(DoneNotifier.EXTRA_CHAT)?.let(vm::openChat)
                             } else if (intent.action == Intent.ACTION_SEND && !intent.hasExtra(Intent.EXTRA_TEXT) &&
@@ -377,6 +383,9 @@ open class MainActivity : ComponentActivity() {
                             onOpenMemory = { screen = SCREEN_MEMORY },
                             onOpenPersona = { personaFromChat = true; screen = SCREEN_PERSONA }
                         )
+                    }
+                    if (!locked) Pairing.parse(pairCode)?.let {
+                        PairDialog(it, AndroidKeys.get(applicationContext)) { pairCode = "" }
                     }
                     // Drawn over the screens, so a pending file picker keeps its result.
                     if (locked) LockScreen()

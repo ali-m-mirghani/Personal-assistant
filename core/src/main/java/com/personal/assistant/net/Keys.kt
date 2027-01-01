@@ -33,6 +33,8 @@ interface Keys {
         const val PC_URL = "pc_url"
         /** The key the computer's app shows. Empty for a server that asks for none. */
         const val PC_KEY = "pc_key"
+        /** "url fingerprint" from a pairing code: the certificate that address must present. */
+        const val PC_PIN = "pc_pin"
         const val PC_NAME = "pc_name"
         const val TELEGRAM_TOKEN = "telegram_token"
         const val TELEGRAM_CHAT = "telegram_chat"

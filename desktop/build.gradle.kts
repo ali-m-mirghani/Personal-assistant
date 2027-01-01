@@ -24,6 +24,8 @@ dependencies {
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    // Draws the pairing code.
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 // The window reads its version number from the same single file as the phone.
@@ -37,7 +39,7 @@ compose.desktop {
         nativeDistributions {
             packageName = "Anvo"
             // Arabic names of days and months are not in the default Java runtime.
-            modules("jdk.localedata")
+            modules("jdk.localedata", "jdk.httpserver", "jdk.crypto.ec")
             // The model engine (llama-server) is put here by the Windows build and shipped beside the app.
             appResourcesRootDir.set(layout.projectDirectory.dir("resources"))
         }

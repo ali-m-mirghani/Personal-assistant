@@ -18,8 +18,8 @@ class SafetyTest {
     private fun matching(pattern: String) = sources.filter { Regex(pattern).containsMatchIn(it.readText()) }.map { it.name }
 
     @Test fun onlyTheDownloaderAndHttpUseTheNetwork() = assertEquals(
-        // LocalModel.kt is the computer's, and may only speak to the computer itself (checked below).
-        listOf("Http.kt", "LocalModel.kt", "ModelDownloader.kt"),
+        // LocalModel.kt and HomeLink.kt are the computer's; what they may do is checked below.
+        listOf("HomeLink.kt", "Http.kt", "LocalModel.kt", "ModelDownloader.kt"),
         matching("""java\.net\.|okhttp|retrofit|io\.ktor|<sys/socket\.h>""").sorted()
     )
 
@@ -29,6 +29,14 @@ class SafetyTest {
         assertEquals(listOf("http://127.0.0.1"), addresses)
         assertTrue(code.contains(""""--host", "127.0.0.1""""))
         assertTrue(code.contains("Proxy.NO_PROXY"))
+    }
+
+    @Test fun theHomeLinkNeedsTheKeyAndLeadsOnlyToTheEngine() {
+        val code = sources.single { it.name == "HomeLink.kt" }.readText()
+        assertEquals(listOf("http://127.0.0.1"), Regex("""https?://[^/:"$]+""").findAll(code).map { it.value }.toList())
+        assertTrue(code.contains("!right -> reply(exchange, 401"))
+        assertTrue(code.contains("MessageDigest.isEqual"))
+        assertTrue(!code.contains("0.0.0.0"))
     }
 
     @Test fun webViewOnlyShowsPagesAndIsSealed() {

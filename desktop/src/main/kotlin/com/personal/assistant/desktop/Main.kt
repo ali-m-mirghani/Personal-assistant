@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -79,6 +80,27 @@ private fun SharingHelp(key: String) {
     TextButton(onClick = { clipboard.setText(AnnotatedString(key)) }) { Text("انسخ المفتاح") }
 }
 
+/** The code the phone scans. It holds the key, so it stays hidden until asked for. */
+@Composable
+private fun HomeHelp(code: String, problem: String) {
+    val clipboard = LocalClipboardManager.current
+    var shown by remember { mutableStateOf(false) }
+    if (problem.isNotEmpty()) Text(problem, style = MaterialTheme.typography.bodySmall)
+    if (code.isEmpty()) {
+        if (problem.isEmpty()) Text("حمّل نموذجاً ليظهر الرمز.", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    Text(
+        "امسح الرمز بكاميرا الهاتف، أو انسخه إلى: الإعدادات، الاتصال، حاسوبي، رمز الربط. إن سألك ويندوز عن الجدار الناري فاسمح للشبكات الخاصة. لا ترسل الرمز لأحد.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Row {
+        TextButton(onClick = { shown = !shown }) { Text(if (shown) "أخفِ الرمز" else "أظهر الرمز") }
+        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { Text("انسخ رمز الربط") }
+    }
+    if (shown) QrCode(code, Modifier.size(260.dp))
+}
+
 private fun pickModel(): File? {
     val dialog = FileDialog(null as Frame?, "GGUF", FileDialog.LOAD)
     // Windows ignores filename filters in this dialog but honours a pattern typed as the file name.
@@ -144,6 +166,11 @@ private fun Chat(mind: Mind) {
             Switch(checked = mind.sharing, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.share(it) } })
         }
         if (mind.sharing) SharingHelp(mind.shareKey)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("ربط في البيت برمز QR", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = mind.atHome, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.linkAtHome(it) } })
+        }
+        if (mind.atHome) HomeHelp(mind.pairing, mind.linkProblem)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(lines) { line ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterStart else Alignment.CenterEnd) {

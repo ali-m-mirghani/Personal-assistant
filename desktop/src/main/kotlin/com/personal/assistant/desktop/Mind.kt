@@ -3,6 +3,7 @@ package com.personal.assistant.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.personal.assistant.net.Pairing
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,6 +36,36 @@ class Mind {
             ?: LocalModel.newKey().also { home.mkdirs(); keyFile.writeText(it) }
     }
 
+    private val homeMark = File(home, "home.txt")
+    private var link: HomeLink? = null
+
+    /** The home network link, remembered like [sharing]. */
+    var atHome by mutableStateOf(homeMark.isFile)
+        private set
+    /** What the phone scans, empty while the link is not up. */
+    var pairing by mutableStateOf("")
+        private set
+    var linkProblem by mutableStateOf("")
+        private set
+
+    suspend fun linkAtHome(on: Boolean) {
+        atHome = on
+        runCatching { home.mkdirs(); if (on) homeMark.writeText("") else homeMark.delete() }
+        file?.let { load(it) }
+    }
+
+    private fun openLink() {
+        linkProblem = ""
+        if (!atHome) return
+        runCatching {
+            val at = HomeLink.address() ?: error("الحاسوب ليس على شبكة منزلية")
+            HomeLink.start(at, File(home, "home.p12"), shareKey, LocalModel.SHARE_PORT)
+        }.onSuccess {
+            link = it
+            pairing = Pairing(it.url, shareKey, it.pin).code()
+        }.onFailure { linkProblem = "تعذر فتح الربط: " + it.message.orEmpty() }
+    }
+
     suspend fun share(on: Boolean) {
         sharing = on
         runCatching { home.mkdirs(); if (on) shareMark.writeText("") else shareMark.delete() }
@@ -61,12 +92,13 @@ class Mind {
         close()
         status = "يحمّل ${file.name}…"
         val result = withContext(Dispatchers.IO) {
-            runCatching { LocalModel.start(engine, file, File(home, "engine.log"), shareKey.takeIf { sharing }) }
+            runCatching { LocalModel.start(engine, file, File(home, "engine.log"), shareKey.takeIf { sharing || atHome }) }
         }
         result.onSuccess {
             model = it
             ready = true
             status = file.name
+            openLink()
             runCatching { home.mkdirs(); saved.writeText(file.absolutePath) }
         }.onFailure { status = "تعذر تحميل النموذج: " + it.message.orEmpty() }
         loading = false
@@ -85,6 +117,9 @@ class Mind {
     }
 
     fun close() {
+        link?.close()
+        link = null
+        pairing = ""
         model?.close()
         model = null
         ready = false

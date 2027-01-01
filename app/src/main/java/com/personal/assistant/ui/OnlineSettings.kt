@@ -11,6 +11,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.assistant.R
 import com.personal.assistant.net.AndroidKeys
 import com.personal.assistant.net.Keys
+import com.personal.assistant.net.Pairing
 import com.personal.assistant.net.SearchProvider
 
 /** The content of the "Online" card: the two consents, then one foldable group per service. */
@@ -48,8 +50,26 @@ fun OnlineSettings() {
     }
     Group(R.string.setting_pc) {
         Text(stringResource(R.string.setting_pc_hint), style = MaterialTheme.typography.bodySmall)
-        KeyField(keys, Keys.PC_URL, R.string.setting_pc_url, hint = "https://my-pc.example.ts.net/v1")
-        KeyField(keys, Keys.PC_KEY, R.string.setting_pc_key, secret = true)
+        var code by remember { mutableStateOf("") }
+        var paired by remember { mutableStateOf(0) }
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it },
+            label = { Text(stringResource(R.string.setting_pair_code)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Pairing.parse(code)?.let {
+            PairDialog(it, keys) { saved ->
+                code = ""
+                if (saved) paired++
+            }
+        }
+        // Made anew after pairing, so the fields show what was saved.
+        key(paired) {
+            KeyField(keys, Keys.PC_URL, R.string.setting_pc_url, hint = "https://my-pc.example.ts.net/v1")
+            KeyField(keys, Keys.PC_KEY, R.string.setting_pc_key, secret = true)
+        }
         KeyField(keys, Keys.PC_NAME, R.string.setting_cloud_name, hint = Keys.DEFAULT_PC_NAME)
     }
     Service("Google") {

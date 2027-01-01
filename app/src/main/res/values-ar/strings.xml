@@ -933,6 +933,11 @@
     <string name="setting_pc">حاسوبي</string>
     <string name="setting_pc_url">عنوان الحاسوب</string>
     <string name="setting_pc_key">مفتاح الحاسوب (من Anvo على الحاسوب)</string>
+    <string name="setting_pair_code">رمز الربط من الحاسوب</string>
+    <string name="pair_title">ربط بهذا الحاسوب؟</string>
+    <string name="pair_text">%1$s\nلا توافق إلا إن كان الرمز على شاشة حاسوبك أنت. استخدامه يحتاج وضع الاتصال.</string>
+    <string name="pair_yes">اربط</string>
+    <string name="pair_no">إلغاء</string>
     <string name="setting_pc_hint">يحتاج وضع الاتصال. يقبل عناوين شبكتك المنزلية أو Tailscale فقط (https). يصل نصك إلى حاسوبك كما هو.</string>
     <string name="design_style">التصميم</string>
     <string name="design_new">الجديد</string>
