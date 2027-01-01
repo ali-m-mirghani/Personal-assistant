@@ -6,3 +6,4 @@ local.properties
 *.gguf
 *.traineddata
 .cxx/
+desktop/resources/

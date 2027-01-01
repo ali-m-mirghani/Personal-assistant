@@ -10,6 +10,7 @@ on:
       - 'gradle/**'
       - '*.gradle.kts'
       - 'version.properties'
+      - 'third_party/llama.cpp'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 
@@ -18,6 +19,33 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      # The same pinned llama.cpp the phone uses. Built once, then kept until the pin changes.
+      - name: Fetch llama.cpp
+        shell: bash
+        run: |
+          git submodule update --init --depth 1 third_party/llama.cpp
+          echo "LLAMA_SHA=$(git -C third_party/llama.cpp rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: desktop/resources/windows
+          key: engine-v1-${{ runner.os }}-${{ env.LLAMA_SHA }}
+
+      # One self-contained exe: static runtime, no OpenMP, and not tuned to the build machine's CPU.
+      - name: Build the model engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cmake -S third_party/llama.cpp -B engine -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_BUILD_COMMON=ON -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_SERVER=ON \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+          cmake --build engine --config Release --target llama-server --parallel 4
+          mkdir -p desktop/resources/windows
+          cp "$(find engine -name llama-server.exe | head -1)" desktop/resources/windows/
 
       - uses: actions/setup-java@v4
         with:

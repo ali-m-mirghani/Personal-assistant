@@ -17,13 +17,18 @@ object Answers {
     private val prayerNamesAr = listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
     private val prayerNamesEn = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
 
-    fun to(input: String, today: LocalDate? = null): String {
+    /** The exact answer the shared logic has for [input], or null when it takes a model. */
+    fun known(input: String, today: LocalDate? = null): String? {
         val text = input.trim()
-        val ar = LanguageDetector.detect(text, "ar") == "ar"
+        val ar = arabic(text)
         return prayer(text, ar, today) ?: date(text, ar, today) ?: sum(text) ?: command(text, ar)
-            ?: if (ar) "لا يوجد نموذج على الحاسوب بعد. جرّب: «25 * 4»، «صلاة بغداد»، «التاريخ»."
-            else "No model on the computer yet. Try: \"25 * 4\", \"prayer baghdad\", \"date\"."
     }
+
+    fun noModel(input: String): String =
+        if (arabic(input)) "لم يُحمَّل نموذج بعد. اضغط «اختر نموذجاً»، أو جرّب: «25 * 4»، «صلاة بغداد»، «التاريخ»."
+        else "No model is loaded yet. Choose one, or try: \"25 * 4\", \"prayer baghdad\", \"date\"."
+
+    private fun arabic(text: String) = LanguageDetector.detect(text, "ar") == "ar"
 
     private fun prayer(text: String, ar: Boolean, today: LocalDate?): String? {
         val lower = text.lowercase()

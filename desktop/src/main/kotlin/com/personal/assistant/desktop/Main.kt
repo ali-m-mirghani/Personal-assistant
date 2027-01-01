@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -45,7 +47,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import java.awt.FileDialog
+import java.awt.Frame
+import java.io.File
 import java.util.Properties
+import kotlinx.coroutines.launch
 
 private data class Line(val mine: Boolean, val text: String)
 
@@ -54,14 +60,23 @@ private fun version(): String {
     return stream.use { Properties().apply { load(it) } }.getProperty("VERSION_NAME", "")
 }
 
+private fun pickModel(): File? {
+    val dialog = FileDialog(null as Frame?, "GGUF", FileDialog.LOAD)
+    // Windows ignores filename filters in this dialog but honours a pattern typed as the file name.
+    dialog.file = "*.gguf"
+    dialog.isVisible = true
+    return dialog.file?.let { File(dialog.directory, it) }
+}
+
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "Anvo ${version()}") {
+    val mind = remember { Mind() }
+    Window(onCloseRequest = { mind.close(); exitApplication() }, title = "Anvo ${version()}") {
         val crimson = Color(0xFFB3123A)
         val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFFFF5C7A))
         else lightColorScheme(primary = crimson)
         MaterialTheme(colorScheme = colors) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Surface(Modifier.fillMaxSize()) { Chat() }
+                Surface(Modifier.fillMaxSize()) { Chat(mind) }
             }
         }
     }
@@ -69,7 +84,10 @@ fun main() = application {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Chat() {
+private fun Chat(mind: Mind) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { mind.loadSaved() }
     val lines = remember { mutableStateListOf<Line>() }
     var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
@@ -78,14 +96,30 @@ private fun Chat() {
 
     fun send() {
         val text = input.trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty() || busy) return
         lines.add(Line(true, text))
-        lines.add(Line(false, Answers.to(text)))
         input = ""
+        val known = Answers.known(text)
+        if (known != null || !mind.ready) {
+            lines.add(Line(false, known ?: Answers.noModel(text)))
+            return
+        }
+        busy = true
+        scope.launch {
+            lines.add(Line(false, mind.ask(text)))
+            busy = false
+        }
     }
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.lastIndex) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(mind.status, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), maxLines = 4)
+            TextButton(
+                enabled = !mind.loading && !busy,
+                onClick = { pickModel()?.let { file -> scope.launch { mind.load(file) } } },
+            ) { Text("اختر نموذجاً") }
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(lines) { line ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterStart else Alignment.CenterEnd) {
@@ -114,7 +148,7 @@ private fun Chat() {
                     }
                 },
             )
-            Button(onClick = { send() }, modifier = Modifier.padding(start = 8.dp)) { Text("إرسال") }
+            Button(onClick = { send() }, enabled = !busy, modifier = Modifier.padding(start = 8.dp)) { Text(if (busy) "يكتب…" else "إرسال") }
         }
     }
 }

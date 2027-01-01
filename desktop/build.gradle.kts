@@ -38,6 +38,8 @@ compose.desktop {
             packageName = "Anvo"
             // Arabic names of days and months are not in the default Java runtime.
             modules("jdk.localedata")
+            // The model engine (llama-server) is put here by the Windows build and shipped beside the app.
+            appResourcesRootDir.set(layout.projectDirectory.dir("resources"))
         }
     }
 }
