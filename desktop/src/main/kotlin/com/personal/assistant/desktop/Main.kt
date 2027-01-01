@@ -182,6 +182,7 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
 
     val stop = remember { AtomicBoolean() }
     val reminders = remember { Reminders(File(home, ".anvo/tasks.tsv")) }
+    val facts = remember { Facts(File(home, ".anvo/memory.tsv")) }
 
     fun add(line: Line) {
         lines.add(line)
@@ -250,7 +251,13 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
         // First, as its phrases are exact: "delete task x" must not be read as a file.
         val about = reminders.handle(text)
         if (about != null) {
+            facts.cancel()
             add(Line(false, about))
+            return
+        }
+        val remembered = facts.handle(text)
+        if (remembered != null) {
+            add(Line(false, remembered))
             return
         }
         val action = Action.parse(text, home, apps)
@@ -274,7 +281,7 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
         lines.add(Line(false, "…"))
         scope.launch {
             var finished = false
-            val answer = mind.ask(text, { part ->
+            val answer = mind.ask(text, facts.background(text), { part ->
                 SwingUtilities.invokeLater { if (!finished) lines[at] = Line(false, part) }
             }, stop::get)
             finished = true

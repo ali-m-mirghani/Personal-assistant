@@ -20,7 +20,7 @@ object Guard {
     private val sensitiveWords by lazy {
         list(
             // health
-            "مرض|مريض|مرضي|صحتي|سكري|السكر|ضغط|ربو|دواء|أدوية|علاج|طبيب|نفسي|اكتئاب|قلق|حساسية|حامل|حمل|سرطان|مستشفى|" +
+            "مرض|مريض|مرضي|دوائي|أدويتي|علاجي|طبيبي|صحتي|سكري|السكر|ضغط|ربو|دواء|أدوية|علاج|طبيب|نفسي|اكتئاب|قلق|حساسية|حامل|حمل|سرطان|مستشفى|" +
                 "diabetes|diabetic|disease|sick|illness|medication|medicine|doctor|therapy|depression|anxiety|allergy|allergic|pregnant|cancer|" +
                 // politics, religion, origin, orientation
                 "سياسة|سياسي|حزب|حزبي|انتخاب|انتخابات|ديانتي|مذهبي|طائفتي|مسلم|مسلمة|مسيحي|مسيحية|قبيلتي|عرقي|مثلي|" +
