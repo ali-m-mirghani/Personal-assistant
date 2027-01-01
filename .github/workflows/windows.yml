@@ -65,3 +65,36 @@ jobs:
           name: Anvo-windows
           path: desktop/build/compose/binaries/main/app
           if-no-files-found: error
+
+      # Proof that it opens, after the upload so that the folder can be had either way.
+      - name: Open it once and take a picture
+        shell: pwsh
+        run: |
+          $folder = "desktop/build/compose/binaries/main/app/Anvo"
+          $engine = Get-ChildItem $folder -Recurse -Filter llama-server.exe | Select-Object -First 1
+          if (-not $engine) { throw "llama-server.exe is not in the folder" }
+          & $engine.FullName --version
+          if ($LASTEXITCODE -ne 0) { throw "llama-server does not run: $LASTEXITCODE" }
+
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "screen left as it is" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $app = Start-Process -PassThru "$folder/Anvo.exe"
+          Start-Sleep -Seconds 30
+
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          $drawing = [System.Drawing.Graphics]::FromImage($picture)
+          $drawing.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          New-Item -ItemType Directory -Force screen | Out-Null
+          $picture.Save("$PWD/screen/anvo.png")
+
+          if ($app.HasExited) { throw "Anvo closed by itself, exit code $($app.ExitCode)" }
+          # The launcher starts a second process; end both.
+          taskkill /T /F /PID $app.Id
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Anvo-screen
+          path: screen
+          if-no-files-found: ignore
