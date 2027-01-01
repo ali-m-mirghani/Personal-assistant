@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -242,7 +244,9 @@ private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
     if (mind.atHome) HomeHelp(mind.pairing, mind.linkProblem)
     Text(
         "أوامر على هذا الحاسوب، ولا ينفَّذ شيء قبل موافقتك:\n" +
-            "افتح <برنامج أو موقع أو مسار>\nابحث عن ملف <اسم>\nاقرأ ملف <مسار>",
+            "افتح <برنامج أو موقع أو مسار>\nابحث عن ملف <اسم>\nاقرأ ملف <مسار>\n" +
+            "أنشئ مجلد <مسار>\nانقل <مسار> إلى <مسار>\nانسخ <مسار> إلى <مسار>\nأعد تسمية <مسار> إلى <اسم>\nاحذف <مسار>\n" +
+            "البرامج المفتوحة\nأغلق <برنامج>\nنفّذ أمر <أمر PowerShell>",
         style = MaterialTheme.typography.bodySmall,
     )
     TextButton(enabled = !busy, onClick = onClear) { Text("مسح المحادثة") }
@@ -280,6 +284,14 @@ private fun Approval(action: Action, decide: (Boolean) -> Unit) {
     ) {
         Column(Modifier.padding(14.dp)) {
             Text(action.question(), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
+            // Apart from the sentence, so that right-to-left text cannot reorder a path or a command.
+            if (action.exact.isNotEmpty()) SelectionContainer {
+                Text(
+                    action.exact,
+                    Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                )
+            }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { decide(true) }) { Text("نفّذ") }
                 OutlinedButton(onClick = { decide(false) }) { Text("إلغاء") }
