@@ -54,11 +54,11 @@ object Answers {
         return Calculator.evaluate(expression)?.let { number(it) }
     }
 
-    /** A command the rules understand. It is only shown: the computer does not run commands yet. */
+    /** A command the rules understand. It is only shown: these are the phone's commands. */
     private fun command(text: String, ar: Boolean): String? {
         val call = DefaultRuleRouter.match(text) ?: return null
         val details = call.args.entries.joinToString("\n") { "${it.key}: ${it.value}" }
-        val head = if (ar) "فهمت الأمر، لكن الحاسوب لا ينفّذ الأوامر بعد:" else "Understood, but the computer does not run commands yet:"
+        val head = if (ar) "فهمت الأمر، لكنه غير متاح على الحاسوب:" else "Understood, but it is not available on the computer:"
         return "$head\n${call.name}\n$details"
     }
 }

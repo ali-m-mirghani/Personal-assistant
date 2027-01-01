@@ -4,6 +4,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Idea 169: every data file is written beside itself first and then renamed over the old one, so a write that
@@ -28,7 +30,8 @@ object SafeFile {
                 it.flush()
                 it.fd.sync()
             }
-            if (!part.renameTo(file)) throw IOException("cannot replace ${file.name}")
+            // Windows does not rename over a file that exists; Files.move does.
+            if (!part.renameTo(file)) Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
             part.delete()
         }

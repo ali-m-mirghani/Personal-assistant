@@ -66,6 +66,7 @@ import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.awt.Toolkit
 import java.util.Properties
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
@@ -180,6 +181,7 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
     var waitingState by remember { mutableStateOf("") }
 
     val stop = remember { AtomicBoolean() }
+    val reminders = remember { Reminders(File(home, ".anvo/tasks.tsv")) }
 
     fun add(line: Line) {
         lines.add(line)
@@ -220,6 +222,21 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
         mind.remote = RemoteApi({ mind.controlKey.takeIf { mind.control } }, approvals) { Action.parse(it, home, apps) }
         mind.loadSaved()
     }
+    // Reminders, including those that fell due while Anvo was closed.
+    LaunchedEffect(Unit) {
+        while (true) {
+            // Not while a command is using the screen: the window must not come in front of it.
+            if (!running) {
+                val due = reminders.due()
+                if (due.isNotEmpty()) {
+                    due.forEach { add(Line(false, "⏰ ${reminders.time(it)}  ${it.title}")) }
+                    stepAside(false)
+                    Toolkit.getDefaultToolkit().beep()
+                }
+            }
+            delay(10_000)
+        }
+    }
     // A request from the phone that nobody answers must leave the card.
     LaunchedEffect(Unit) {
         while (true) {
@@ -230,6 +247,12 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
 
     fun send(text: String) {
         add(Line(true, text))
+        // First, as its phrases are exact: "delete task x" must not be read as a file.
+        val about = reminders.handle(text)
+        if (about != null) {
+            add(Line(false, about))
+            return
+        }
         val action = Action.parse(text, home, apps)
         if (action is Action.Phone && !mind.control) {
             add(Line(false, "فعّل «التحكم من الهاتف» أولاً."))
