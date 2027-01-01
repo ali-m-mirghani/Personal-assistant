@@ -25,7 +25,7 @@ object Backup {
     const val MAX_BYTES = 64 * 1024 * 1024
     const val MIN_PASSWORD = 6
 
-    internal val FILES = listOf(
+    val FILES = listOf(
         "memory.txt", "about.txt", "phrases.txt", "ratings.txt", "missed.txt", "crash.txt", "people.txt", "frequent.txt", "notes.txt", "jots.txt", "shopping.txt", "expenses.txt", "budget.txt", "debts.txt", "routines.txt", "macros.txt", "places.txt",
         "city.txt", "feeds.txt", "tasks.txt", "reminder_log.txt", "actions.txt", "file_access.txt", "skills/enabled.txt", "quota.txt", "usage_month.txt", "chats/current", "chats/limit",
     )
@@ -53,7 +53,7 @@ object Backup {
         File(root, "chats").list().orEmpty().map { "chats/$it" }.filter { BLOB.matches(it) }
 
     /** Newest first by file id, as long as they fit in [room] bytes. */
-    internal fun fitting(root: File, room: Long): List<String> {
+    fun fitting(root: File, room: Long): List<String> {
         var left = room
         return blobs(root).sortedByDescending { it.split('.')[1].toLong() }.filter {
             val size = File(root, it).length()
