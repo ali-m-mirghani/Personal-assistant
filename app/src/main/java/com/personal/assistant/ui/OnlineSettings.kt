@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -69,7 +70,13 @@ fun OnlineSettings() {
         key(paired) {
             KeyField(keys, Keys.PC_URL, R.string.setting_pc_url, hint = "https://my-pc.example.ts.net/v1")
             KeyField(keys, Keys.PC_KEY, R.string.setting_pc_key, secret = true)
+            KeyField(keys, Keys.PC_CONTROL, R.string.setting_pc_control, secret = true)
         }
+        var controlling by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { controlling = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.control_title))
+        }
+        if (controlling) ComputerControl(keys) { controlling = false }
         KeyField(keys, Keys.PC_NAME, R.string.setting_cloud_name, hint = Keys.DEFAULT_PC_NAME)
     }
     Service("Google") {

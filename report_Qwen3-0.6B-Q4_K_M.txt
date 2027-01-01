@@ -1,0 +1,36 @@
+continuing: 284 answers already saved
+
+commands.jsonl  current   tool 80% args 45% false 86% invalid 3% | chat 11.0s cmd 10.4s
+commands.jsonl  two_step  tool 80% args 36% false 95% invalid 6% | chat 14.1s cmd 7.6s
+routing.jsonl   current   tool 67% args 50% false 64% invalid 2% | chat 9.6s cmd 10.1s
+routing.jsonl   two_step  tool 92% args 33% false 93% invalid 0% | chat 6.5s cmd 7.2s
+continuing: 284 answers already saved
+
+commands.jsonl  current   tool 80% args 45% false 86% invalid 3% | chat 11.0s cmd 10.4s
+commands.jsonl  two_step  tool 80% args 36% false 95% invalid 6% | chat 14.1s cmd 7.6s
+routing.jsonl   current   tool 67% args 50% false 64% invalid 2% | chat 9.6s cmd 10.1s
+routing.jsonl   two_step  tool 92% args 33% false 93% invalid 0% | chat 6.5s cmd 7.2s
+continuing: 284 answers already saved
+
+commands.jsonl  current   tool 80% args 45% false 86% invalid 3% | chat 11.0s cmd 10.4s
+commands.jsonl  two_step  tool 80% args 36% false 95% invalid 6% | chat 14.1s cmd 7.6s
+routing.jsonl   current   tool 67% args 50% false 64% invalid 2% | chat 9.6s cmd 10.1s
+routing.jsonl   two_step  tool 92% args 33% false 93% invalid 0% | chat 6.5s cmd 7.2s
+continuing: 284 answers already saved
+
+commands.jsonl  current   tool 80% args 45% false 86% invalid 3% | chat 11.0s cmd 10.4s
+commands.jsonl  two_step  tool 80% args 36% false 95% invalid 6% | chat 14.1s cmd 7.6s
+routing.jsonl   current   tool 67% args 50% false 64% invalid 2% | chat 9.6s cmd 10.1s
+routing.jsonl   two_step  tool 92% args 33% false 93% invalid 0% | chat 6.5s cmd 7.2s
+continuing: 284 answers already saved
+
+commands.jsonl  current   tool 80% args 45% false 86% invalid 3% | chat 11.0s cmd 10.4s
+commands.jsonl  two_step  tool 80% args 36% false 95% invalid 6% | chat 14.1s cmd 7.6s
+routing.jsonl   current   tool 67% args 50% false 64% invalid 2% | chat 9.6s cmd 10.1s
+routing.jsonl   two_step  tool 92% args 33% false 93% invalid 0% | chat 6.5s cmd 7.2s
+continuing: 284 answers already saved
+
+commands.jsonl  current   tool 80% args 45% false 86% invalid 3% | chat 11.0s cmd 10.4s
+commands.jsonl  two_step  tool 80% args 36% false 95% invalid 6% | chat 14.1s cmd 7.6s
+routing.jsonl   current   tool 67% args 50% false 64% invalid 2% | chat 9.6s cmd 10.1s
+routing.jsonl   two_step  tool 92% args 33% false 93% invalid 0% | chat 6.5s cmd 7.2s

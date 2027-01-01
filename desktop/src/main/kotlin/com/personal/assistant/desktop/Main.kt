@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -66,6 +67,7 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.util.Properties
+import javax.swing.SwingUtilities
 import kotlinx.coroutines.delay
 import javax.imageio.ImageIO
 import androidx.compose.ui.unit.IntSize
@@ -76,9 +78,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Image
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private fun version(): String {
     val stream = Line::class.java.getResourceAsStream("/version.properties") ?: return ""
@@ -87,18 +87,19 @@ private fun version(): String {
 
 /** What to do once, on both devices, for the phone to use this computer's model. */
 @Composable
-private fun SharingHelp(key: String) {
+private fun SharingHelp(key: String, controlKey: String?) {
     val clipboard = LocalClipboardManager.current
     SelectionContainer {
         Text(
             "١. ثبّت Tailscale على الحاسوب والهاتف بالحساب نفسه.\n" +
-                "٢. في موجّه الأوامر، مرة واحدة: tailscale serve --bg ${LocalModel.SHARE_PORT}\n" +
+                "٢. في موجّه الأوامر، مرة واحدة: tailscale serve --bg ${if (controlKey == null) LocalModel.SHARE_PORT else HomeLink.DOOR}\n" +
                 "٣. انسخ العنوان الذي يظهر وأضف /v1، وضعه في الهاتف: الإعدادات، الاتصال، حاسوبي.\n" +
                 "٤. انسخ المفتاح إلى خانة مفتاح الحاسوب. لا تشاركه.",
             style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
         )
     }
     TextButton(onClick = { clipboard.setText(AnnotatedString(key)) }) { Text("انسخ المفتاح") }
+    if (controlKey != null) TextButton(onClick = { clipboard.setText(AnnotatedString(controlKey)) }) { Text("انسخ مفتاح التحكم") }
 }
 
 /** The code the phone scans. It holds the key, so it stays hidden until asked for. */
@@ -169,21 +170,67 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
     var shot by remember { mutableStateOf<ImageBitmap?>(null) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    // A command running, apart from the model answering: either can finish first.
+    var running by remember { mutableStateOf(false) }
     val lines = remember { mutableStateListOf<Line>().apply { addAll(ChatStore.load(chatFile)) } }
     val apps = remember { Action.installedApps() }
-    // Something asked for and not yet agreed to. Only one at a time.
-    var waiting by remember { mutableStateOf<Action?>(null) }
-    LaunchedEffect(Unit) { mind.loadSaved() }
+    // The request on the card, or running. Only one at a time.
+    var open by remember { mutableStateOf<Request?>(null) }
+    var waitingState by remember { mutableStateOf("") }
 
     fun add(line: Line) {
         lines.add(line)
         ChatStore.save(chatFile, lines)
     }
 
+    val approvals = remember {
+        Approvals(
+            who = { mind.who },
+            stepAside = { away -> SwingUtilities.invokeLater { stepAside(away) } },
+            log = actionLog,
+            changed = { request ->
+                // Read now: the request moves on while this waits for the window's thread.
+                val state = request.state
+                SwingUtilities.invokeLater {
+                    open = request.takeIf { state == "waiting" || state == "running" }
+                    waitingState = state
+                    running = state == "running"
+                    val from = if (request.remote) "من الهاتف: ${request.action.exact}\n" else ""
+                    when (state) {
+                        "done" -> {
+                            add(Line(false, from + request.result))
+                            val action = request.action
+                            if (action is Action.Screenshot) {
+                                shot = runCatching { ImageIO.read(action.file).toComposeImageBitmap() }.getOrNull()
+                            }
+                        }
+                        "refused" -> add(Line(false, from + "لم أنفّذ شيئاً."))
+                        "expired" -> add(Line(false, from + "انتهت المهلة، ولم أنفّذ شيئاً."))
+                        "running" -> if (request.action.needsScreen) shot = null
+                    }
+                }
+            },
+        )
+    }
+    LaunchedEffect(Unit) {
+        mind.remote = RemoteApi({ mind.controlKey.takeIf { mind.control } }, approvals) { Action.parse(it, home, apps) }
+        mind.loadSaved()
+    }
+    // A request from the phone that nobody answers must leave the card.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5_000)
+            approvals.expire()
+        }
+    }
+
     fun send(text: String) {
         add(Line(true, text))
-        waiting = Action.parse(text, home, apps)
-        if (waiting != null) return
+        val action = Action.parse(text, home, apps)
+        if (action != null) {
+            if (approvals.offer(action, remote = false) == null) add(Line(false, "انتظر حتى ينتهي الأمر الجاري."))
+            return
+        }
         val known = Answers.known(text)
         if (known != null || !mind.ready) {
             add(Line(false, known ?: Answers.noModel(text)))
@@ -196,38 +243,11 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
         }
     }
 
-    fun decide(agreed: Boolean) {
-        val action = waiting ?: return
-        waiting = null
-        Action.note(actionLog, action, agreed)
-        if (!agreed) {
-            add(Line(false, "لم أنفّذ شيئاً."))
-            return
-        }
-        busy = true
-        scope.launch {
-            if (action.needsScreen) {
-                shot = null
-                stepAside(true)
-                // The window takes a moment to go, and the one behind it to take the keyboard.
-                delay(700)
-            }
-            val result = withContext(Dispatchers.IO) { runCatching { action.run() } }
-            if (action.needsScreen) stepAside(false)
-            if (action is Action.Screenshot && result.isSuccess) {
-                shot = withContext(Dispatchers.IO) { runCatching { ImageIO.read(action.file).toComposeImageBitmap() }.getOrNull() }
-            }
-            add(Line(false, result.getOrElse { "تعذر: " + it.message.orEmpty() }))
-            busy = false
-        }
-    }
-
     Row(Modifier.fillMaxSize()) {
         Surface(Modifier.width(320.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Side(mind, busy) {
+                Side(mind, busy || running) {
                     lines.clear()
-                    waiting = null
                     mind.forget()
                     ChatStore.save(chatFile, lines)
                 }
@@ -237,10 +257,12 @@ private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
             Column(Modifier.widthIn(max = 780.dp).fillMaxSize().padding(16.dp)) {
                 Talk(lines, Modifier.weight(1f))
                 shot?.let { image ->
-                    ScreenPicture(image, onPick = { x, y -> if (!busy) waiting = Action.Click(x, y) }, onClose = { shot = null })
+                    ScreenPicture(image, onPick = { x, y -> if (!running) approvals.offer(Action.Click(x, y), remote = false) }, onClose = { shot = null })
                 }
-                waiting?.let { Approval(it, ::decide) }
-                Composer(busy, ::send)
+                open?.takeIf { waitingState == "waiting" }?.let { request ->
+                    Approval(request, approvals.may(Device.COMPUTER, request)) { yes -> approvals.decide(request.id, yes, Device.COMPUTER) }
+                }
+                Composer(busy || running, ::send)
             }
         }
     }
@@ -261,7 +283,7 @@ private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
         Text("مشاركة مع الهاتف", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = mind.sharing, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.share(it) } })
     }
-    if (mind.sharing) SharingHelp(mind.shareKey)
+    if (mind.sharing) SharingHelp(mind.shareKey, mind.controlKey.takeIf { mind.control })
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("ربط في البيت برمز QR", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = mind.atHome, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.linkAtHome(it) } })
@@ -275,6 +297,20 @@ private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
             "صورة الشاشة\nانقر <x> <y>\nاكتب في النافذة <نص>\nاضغط <ctrl+s>",
         style = MaterialTheme.typography.bodySmall,
     )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("التحكم من الهاتف", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = mind.control, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.allowControl(it) } })
+    }
+    if (mind.control) {
+        Text("يحتاج نموذجاً محمّلاً وإحدى طريقتي الربط أعلاه. بعد تفعيله امسح رمز QR من جديد.", style = MaterialTheme.typography.bodySmall)
+        Text("من يوافق على أوامر الهاتف:", style = MaterialTheme.typography.bodySmall)
+        listOf(Who.BOTH to "أيٌّ من الجهازين", Who.COMPUTER to "الحاسوب فقط", Who.PHONE to "الهاتف فقط").forEach { (who, name) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = mind.who == who, onClick = { mind.chooseWho(who) })
+                Text(name, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
     TextButton(enabled = !busy, onClick = onClear) { Text("مسح المحادثة") }
 }
 
@@ -327,7 +363,8 @@ private fun ScreenPicture(image: ImageBitmap, onPick: (Int, Int) -> Unit, onClos
 
 /** What will be done, in full, and the two answers. Nothing happens without the first. */
 @Composable
-private fun Approval(action: Action, decide: (Boolean) -> Unit) {
+private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) -> Unit) {
+    val action = request.action
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -335,6 +372,7 @@ private fun Approval(action: Action, decide: (Boolean) -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     ) {
         Column(Modifier.padding(14.dp)) {
+            if (request.remote) Text("طلب من الهاتف", color = MaterialTheme.colorScheme.primary)
             Text(action.question(), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
             // Apart from the sentence, so that right-to-left text cannot reorder a path or a command.
             if (action.exact.isNotEmpty()) SelectionContainer {
@@ -345,7 +383,7 @@ private fun Approval(action: Action, decide: (Boolean) -> Unit) {
                 )
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { decide(true) }) { Text("نفّذ") }
+                if (mayApprove) Button(onClick = { decide(true) }) { Text("نفّذ") } else Text("الموافقة من الهاتف")
                 OutlinedButton(onClick = { decide(false) }) { Text("إلغاء") }
             }
         }

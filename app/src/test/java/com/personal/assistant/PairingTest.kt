@@ -13,6 +13,12 @@ class PairingTest {
 
     @Test fun readsItsOwnCode() = assertEquals(pairing, Pairing.parse(" " + pairing.code() + "\n"))
 
+    @Test fun carriesTheControlKeyOnlyWhenThereIsOne() {
+        val controlled = pairing.copy(control = "ef".repeat(24))
+        assertEquals(controlled, Pairing.parse(controlled.code()))
+        assertNull(Pairing.parse(pairing.code() + "&c=short"))
+    }
+
     @Test fun refusesAnythingElse() = listOf(
         "",
         pairing.copy(url = "https://8.8.8.8:8766/v1").code(),

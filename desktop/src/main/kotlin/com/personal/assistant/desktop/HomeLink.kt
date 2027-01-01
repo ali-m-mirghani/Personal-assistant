@@ -1,6 +1,7 @@
 package com.personal.assistant.desktop
 
 import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import java.io.File
@@ -20,7 +21,7 @@ import javax.net.ssl.SSLContext
  * The one door from the home network to the model: https with the computer's own certificate, one address,
  * one kind of request, and only with the key. What passes goes to the engine on this computer.
  */
-class HomeLink private constructor(private val server: HttpsServer, val url: String, val pin: String) {
+class HomeLink private constructor(private val server: HttpServer, val url: String, val pin: String) {
 
     fun close() {
         server.stop(0)
@@ -28,6 +29,8 @@ class HomeLink private constructor(private val server: HttpsServer, val url: Str
 
     companion object {
         const val PORT = 8766
+        /** The door Tailscale is pointed at for commands; it serves the model whether they are on or not. */
+        const val DOOR = 8767
         private const val PATH = "/v1/chat/completions"
         private const val MAX_BYTES = 1024 * 1024
 
@@ -42,7 +45,9 @@ class HomeLink private constructor(private val server: HttpsServer, val url: Str
             // Home routers mostly hand out 192.168 addresses, then 10.
             .minByOrNull { if (it.hostAddress.startsWith("192.168.")) 0 else if (it.hostAddress.startsWith("10.")) 1 else 2 }
 
-        fun start(at: InetAddress, storeFile: File, key: String, enginePort: Int, port: Int = PORT): HomeLink {
+        fun start(
+            at: InetAddress, storeFile: File, key: String, enginePort: Int, port: Int = PORT, remote: RemoteApi? = null,
+        ): HomeLink {
             // A caller that sends its request too slowly is cut off.
             System.setProperty("sun.net.httpserver.maxReqTime", "30")
             val password = key.toCharArray()
@@ -51,14 +56,34 @@ class HomeLink private constructor(private val server: HttpsServer, val url: Str
             val tls = SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
             val server = HttpsServer.create(InetSocketAddress(at, port), 16)
             server.httpsConfigurator = HttpsConfigurator(tls)
-            server.executor = Executors.newFixedThreadPool(4) { Thread(it).apply { isDaemon = true } }
-            server.createContext("/") { exchange -> serve(exchange, key, enginePort) }
-            server.start()
+            open(server, key, enginePort, remote)
             return HomeLink(server, "https://${at.hostAddress}:${server.address.port}/v1", Certificate.fingerprint(store))
         }
 
-        private fun serve(exchange: HttpExchange, key: String, enginePort: Int) {
+        /** The same door for Tailscale, which brings its own https: it listens to this computer only. */
+        fun local(key: String, enginePort: Int, remote: RemoteApi?, port: Int = DOOR): HomeLink {
+            System.setProperty("sun.net.httpserver.maxReqTime", "30")
+            val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 16)
+            open(server, key, enginePort, remote)
+            return HomeLink(server, "", "")
+        }
+
+        private fun open(server: HttpServer, key: String, enginePort: Int, remote: RemoteApi?) {
+            server.executor = Executors.newFixedThreadPool(4) { Thread(it).apply { isDaemon = true } }
+            server.createContext("/") { exchange -> serve(exchange, key, enginePort, remote) }
+            server.start()
+        }
+
+        private fun serve(exchange: HttpExchange, key: String, enginePort: Int, remote: RemoteApi?) {
             try {
+                // Commands have their own key, which RemoteApi checks.
+                if (remote != null && exchange.requestURI.path.startsWith("/v1/remote/")) {
+                    val body = exchange.requestBody.readNBytes(16 * 1024)
+                    val sent = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+                    val (code, text) = remote.handle(exchange.requestMethod, exchange.requestURI.path, sent, body)
+                    reply(exchange, code, text.toByteArray())
+                    return
+                }
                 val sent = exchange.requestHeaders.getFirst("Authorization").orEmpty()
                 val right = MessageDigest.isEqual(sent.toByteArray(), "Bearer $key".toByteArray())
                 when {

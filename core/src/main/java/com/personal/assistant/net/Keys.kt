@@ -35,6 +35,8 @@ interface Keys {
         const val PC_KEY = "pc_key"
         /** "url fingerprint" from a pairing code: the certificate that address must present. */
         const val PC_PIN = "pc_pin"
+        /** The computer's second key, for commands. Empty while control is off there. */
+        const val PC_CONTROL = "pc_control"
         const val PC_NAME = "pc_name"
         const val TELEGRAM_TOKEN = "telegram_token"
         const val TELEGRAM_CHAT = "telegram_chat"

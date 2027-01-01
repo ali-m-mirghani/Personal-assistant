@@ -53,6 +53,38 @@ class Mind {
     var linkProblem by mutableStateOf("")
         private set
 
+    private val controlMark = File(home, "control.txt")
+    private val controlKeyFile = File(home, "control-key.txt")
+    private val whoFile = File(home, "approve.txt")
+    private var door: HomeLink? = null
+
+    /** Commands from the phone: off until switched on here. */
+    var control by mutableStateOf(controlMark.isFile)
+        private set
+
+    /** Separate from the model's key; deleting the file makes a new one. */
+    val controlKey: String by lazy {
+        runCatching { controlKeyFile.readText().trim() }.getOrNull()?.takeIf { it.length >= 32 }
+            ?: LocalModel.newKey().also { home.mkdirs(); controlKeyFile.writeText(it) }
+    }
+
+    var who by mutableStateOf(runCatching { Who.valueOf(whoFile.readText().trim()) }.getOrDefault(Who.BOTH))
+        private set
+
+    fun chooseWho(choice: Who) {
+        who = choice
+        runCatching { home.mkdirs(); whoFile.writeText(choice.name) }
+    }
+
+    /** Set by the window before a model is loaded. */
+    var remote: RemoteApi? = null
+
+    suspend fun allowControl(on: Boolean) {
+        control = on
+        runCatching { home.mkdirs(); if (on) controlMark.writeText("") else controlMark.delete() }
+        file?.let { load(it) }
+    }
+
     suspend fun linkAtHome(on: Boolean) {
         atHome = on
         runCatching { home.mkdirs(); if (on) homeMark.writeText("") else homeMark.delete() }
@@ -61,13 +93,19 @@ class Mind {
 
     private fun openLink() {
         linkProblem = ""
+        val commands = remote.takeIf { control }
+        if (sharing) {
+            runCatching { HomeLink.local(shareKey, LocalModel.SHARE_PORT, commands) }
+                .onSuccess { door = it }
+                .onFailure { linkProblem = "تعذر فتح المنفذ ${HomeLink.DOOR}: " + it.message.orEmpty() }
+        }
         if (!atHome) return
         runCatching {
             val at = HomeLink.address() ?: error("الحاسوب ليس على شبكة منزلية")
-            HomeLink.start(at, File(home, "home.p12"), shareKey, LocalModel.SHARE_PORT)
+            HomeLink.start(at, File(home, "home.p12"), shareKey, LocalModel.SHARE_PORT, remote = commands)
         }.onSuccess {
             link = it
-            pairing = Pairing(it.url, shareKey, it.pin).code()
+            pairing = Pairing(it.url, shareKey, it.pin, if (control) controlKey else "").code()
         }.onFailure { linkProblem = "تعذر فتح الربط: " + it.message.orEmpty() }
     }
 
@@ -122,6 +160,8 @@ class Mind {
     }
 
     fun close() {
+        door?.close()
+        door = null
         link?.close()
         link = null
         pairing = ""
