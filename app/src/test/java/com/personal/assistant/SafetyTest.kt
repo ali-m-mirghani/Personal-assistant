@@ -43,9 +43,12 @@ class SafetyTest {
     @Test fun computerActionsComeOnlyFromTheWindow() {
         val code = sources.single { it.name == "Actions.kt" }.readText()
         assertEquals(listOf("java.net.URI"), Regex("""java\.net\.\w+""").findAll(code).map { it.value }.toList())
-        assertEquals(listOf("Actions.kt", "Main.kt"), matching("""\bAction\.(parse|Open|Site|Find|Read|NewFolder|Transfer|Delete|Running|Close|Command)\b|sealed class Action\b""").sorted())
+        assertEquals(listOf("Actions.kt", "Main.kt"), matching("""\bAction\.(parse|Open|Site|Find|Read|NewFolder|Transfer|Delete|Running|Close|Command|Screenshot|Click|Type|Keys)\b|sealed class Action\b""").sorted())
         assertEquals(1, Regex("""action\.run\(\)""").findAll(sources.single { it.name == "Main.kt" && "desktop" in it.path }.readText()).count())
     }
+
+    @Test fun onlyApprovedActionsMoveTheMouseOrTouchTheScreen() =
+        assertEquals(listOf("Actions.kt"), matching("""java\.awt\.Robot"""))
 
     @Test fun webViewOnlyShowsPagesAndIsSealed() {
         assertEquals(listOf("HtmlPreview.kt"), matching("""android\.webkit"""))

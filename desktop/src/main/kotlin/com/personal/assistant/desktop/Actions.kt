@@ -1,15 +1,25 @@
 package com.personal.assistant.desktop
 
+import com.personal.assistant.features.westernDigits
 import java.awt.Desktop
+import java.awt.Rectangle
+import java.awt.Robot
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
 
 /**
- * Things done on this computer. Only words typed here make one ([parse]) — never a model's answer or the
- * phone — and [run] is called only after the user agreed to exactly what [question] shows.
+ * Things done on this computer. Only words typed here ([parse]) or a tap on a picture of the screen make one —
+ * never a model's answer or the phone — and [run] is called only after the user agreed to exactly what [question] shows.
  */
 sealed class Action {
     /** What is about to happen, in words. */
@@ -17,6 +27,8 @@ sealed class Action {
     /** The address, path or command it happens to, shown as it is, left to right. */
     abstract val exact: String
     abstract fun run(): String
+    /** True for what looks at or types into other windows: Anvo steps out of the way first. */
+    open val needsScreen: Boolean get() = false
 
     data class Site(val address: String) : Action() {
         override fun question() = "أفتح هذا الموقع في المتصفح؟"
@@ -139,7 +151,102 @@ sealed class Action {
         }
     }
 
+    /** A picture of the main screen, saved in the user's pictures and shown in the window. */
+    data class Screenshot(val file: File) : Action() {
+        override fun question() = "ألتقط صورة للشاشة الرئيسية وأحفظها هنا؟"
+        override val exact get() = file.absolutePath
+        override val needsScreen get() = true
+        override fun run(): String {
+            val image = Robot().createScreenCapture(Rectangle(Toolkit.getDefaultToolkit().screenSize))
+            file.parentFile.mkdirs()
+            ImageIO.write(image, "png", file)
+            return "التقطتها. انقر على الصورة لاختيار موضع للنقر."
+        }
+    }
+
+    /** One click at a point of the main screen. */
+    data class Click(val x: Int, val y: Int, val right: Boolean = false, val times: Int = 1) : Action() {
+        override fun question() = when {
+            right -> "أنقر بالزر الأيمن في هذا الموضع؟"
+            times == 2 -> "أنقر مرتين في هذا الموضع؟"
+            else -> "أنقر في هذا الموضع؟"
+        }
+        override val exact get() = "x=$x  y=$y"
+        override val needsScreen get() = true
+        override fun run(): String {
+            val size = Toolkit.getDefaultToolkit().screenSize
+            if (x !in 0 until size.width || y !in 0 until size.height) return "الموضع خارج الشاشة."
+            val robot = Robot().apply { autoDelay = 60 }
+            robot.mouseMove(x, y)
+            val button = if (right) InputEvent.BUTTON3_DOWN_MASK else InputEvent.BUTTON1_DOWN_MASK
+            repeat(times) {
+                robot.mousePress(button)
+                robot.mouseRelease(button)
+            }
+            return "نقرت."
+        }
+    }
+
+    /** Writes into whatever window is in front once Anvo steps aside. */
+    data class Type(val text: String) : Action() {
+        override fun question() = "أكتب هذا في النافذة التي خلف Anvo؟"
+        override val exact get() = text
+        override val needsScreen get() = true
+        override fun run(): String {
+            // Pasted, not typed key by key, which cannot write Arabic. The user's clipboard text is put back.
+            val clipboard = Toolkit.getDefaultToolkit().systemClipboard
+            val before = runCatching { clipboard.getData(DataFlavor.stringFlavor) as String }.getOrNull()
+            clipboard.setContents(StringSelection(text), null)
+            press(listOf(KeyEvent.VK_CONTROL, KeyEvent.VK_V))
+            Thread.sleep(500)
+            if (before != null) clipboard.setContents(StringSelection(before), null)
+            return "كتبته."
+        }
+    }
+
+    data class Keys(val combo: String, val codes: List<Int>) : Action() {
+        override fun question() = "أضغط هذه المفاتيح في النافذة التي خلف Anvo؟"
+        override val exact get() = combo
+        override val needsScreen get() = true
+        override fun run(): String {
+            press(codes)
+            return "ضغطتها."
+        }
+    }
+
     companion object {
+        private val named = mapOf(
+            "ctrl" to KeyEvent.VK_CONTROL, "alt" to KeyEvent.VK_ALT, "shift" to KeyEvent.VK_SHIFT, "win" to KeyEvent.VK_WINDOWS,
+            "enter" to KeyEvent.VK_ENTER, "tab" to KeyEvent.VK_TAB, "esc" to KeyEvent.VK_ESCAPE, "space" to KeyEvent.VK_SPACE,
+            "backspace" to KeyEvent.VK_BACK_SPACE, "delete" to KeyEvent.VK_DELETE, "home" to KeyEvent.VK_HOME,
+            "end" to KeyEvent.VK_END, "pageup" to KeyEvent.VK_PAGE_UP, "pagedown" to KeyEvent.VK_PAGE_DOWN,
+            "up" to KeyEvent.VK_UP, "down" to KeyEvent.VK_DOWN, "left" to KeyEvent.VK_LEFT, "right" to KeyEvent.VK_RIGHT,
+        ) + (1..12).associate { "f$it" to KeyEvent.VK_F1 + it - 1 } +
+            (('a'..'z') + ('0'..'9')).associate { it.toString() to it.uppercaseChar().code }
+
+        /** "ctrl+shift+t" as key codes, or null if any part is not a key. */
+        private fun keys(combo: String): Keys? {
+            val parts = combo.lowercase().split('+').map { it.trim() }
+            if (parts.size > 4) return null
+            return Keys(parts.joinToString("+"), parts.map { named[it] ?: return null })
+        }
+
+        private fun press(codes: List<Int>) {
+            val robot = Robot().apply { autoDelay = 30 }
+            val down = mutableListOf<Int>()
+            try {
+                codes.forEach { robot.keyPress(it); down.add(it) }
+            } finally {
+                // Nothing is left held down, whatever happened.
+                down.asReversed().forEach { robot.keyRelease(it) }
+            }
+        }
+
+        private val screenshot = setOf("صورة الشاشة", "لقطة شاشة", "screenshot")
+        private val typing = listOf("اكتب في النافذة ", "type text ")
+        private val pressing = listOf("اضغط ", "press ")
+        private val click = Regex("""(انقر مرتين|انقر باليمين|انقر|double click|right click|click)\s+(\d{1,5})[\s,]+(\d{1,5})""", RegexOption.IGNORE_CASE)
+
         private val windows = System.getProperty("os.name").startsWith("Windows")
         // Closing these takes the desktop or the session with it.
         private val SYSTEM = setOf(
@@ -199,6 +306,18 @@ sealed class Action {
             if (text.length > 600 || text.any { it.isISOControl() || it.category == CharCategory.FORMAT }) return null
             after(text, run)?.let { return Command(it, home) }
             if (text.lowercase() in running) return Running
+            if (text.lowercase() in screenshot) {
+                val name = "screen-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".png"
+                return Screenshot(File(home, "Pictures/Anvo/$name"))
+            }
+            click.matchEntire(westernDigits(text))?.let { m ->
+                val (kind, x, y) = m.destructured
+                val word = kind.lowercase()
+                return Click(x.toInt(), y.toInt(), right = word == "انقر باليمين" || word == "right click",
+                    times = if (word == "انقر مرتين" || word == "double click") 2 else 1)
+            }
+            after(text, typing)?.let { return Type(it) }
+            after(text, pressing)?.let { return keys(it) }
             after(text, close)?.let { return closing(it) }
             after(text, folder)?.let { name -> return resolve(name, home).takeIf { !it.exists() }?.let { NewFolder(it) } }
             after(text, delete)?.let { name -> return changeable(name, home)?.let { Delete(it) } }

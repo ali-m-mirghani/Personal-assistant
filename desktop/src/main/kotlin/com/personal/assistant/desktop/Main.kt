@@ -66,6 +66,16 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.util.Properties
+import kotlinx.coroutines.delay
+import javax.imageio.ImageIO
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.Image
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -142,19 +152,21 @@ private val actionLog = File(home, ".anvo/actions.log")
 
 fun main() = application {
     val mind = remember { Mind() }
-    val size = rememberWindowState(size = DpSize(1100.dp, 750.dp))
-    Window(onCloseRequest = { mind.close(); exitApplication() }, state = size, title = "Anvo ${version()}") {
+    val frame = rememberWindowState(size = DpSize(1100.dp, 750.dp))
+    Window(onCloseRequest = { mind.close(); exitApplication() }, state = frame, title = "Anvo ${version()}") {
         LaunchedEffect(Unit) { this@Window.window.minimumSize = Dimension(860, 560) }
         MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Screen(mind) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Screen(mind) { away -> frame.isMinimized = away } }
             }
         }
     }
 }
 
 @Composable
-private fun Screen(mind: Mind) {
+private fun Screen(mind: Mind, stepAside: (Boolean) -> Unit) {
+    // The last screenshot, until dismissed.
+    var shot by remember { mutableStateOf<ImageBitmap?>(null) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val lines = remember { mutableStateListOf<Line>().apply { addAll(ChatStore.load(chatFile)) } }
@@ -194,7 +206,17 @@ private fun Screen(mind: Mind) {
         }
         busy = true
         scope.launch {
+            if (action.needsScreen) {
+                shot = null
+                stepAside(true)
+                // The window takes a moment to go, and the one behind it to take the keyboard.
+                delay(700)
+            }
             val result = withContext(Dispatchers.IO) { runCatching { action.run() } }
+            if (action.needsScreen) stepAside(false)
+            if (action is Action.Screenshot && result.isSuccess) {
+                shot = withContext(Dispatchers.IO) { runCatching { ImageIO.read(action.file).toComposeImageBitmap() }.getOrNull() }
+            }
             add(Line(false, result.getOrElse { "تعذر: " + it.message.orEmpty() }))
             busy = false
         }
@@ -214,6 +236,9 @@ private fun Screen(mind: Mind) {
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 780.dp).fillMaxSize().padding(16.dp)) {
                 Talk(lines, Modifier.weight(1f))
+                shot?.let { image ->
+                    ScreenPicture(image, onPick = { x, y -> if (!busy) waiting = Action.Click(x, y) }, onClose = { shot = null })
+                }
                 waiting?.let { Approval(it, ::decide) }
                 Composer(busy, ::send)
             }
@@ -246,7 +271,8 @@ private fun Side(mind: Mind, busy: Boolean, onClear: () -> Unit) {
         "أوامر على هذا الحاسوب، ولا ينفَّذ شيء قبل موافقتك:\n" +
             "افتح <برنامج أو موقع أو مسار>\nابحث عن ملف <اسم>\nاقرأ ملف <مسار>\n" +
             "أنشئ مجلد <مسار>\nانقل <مسار> إلى <مسار>\nانسخ <مسار> إلى <مسار>\nأعد تسمية <مسار> إلى <اسم>\nاحذف <مسار>\n" +
-            "البرامج المفتوحة\nأغلق <برنامج>\nنفّذ أمر <أمر PowerShell>",
+            "البرامج المفتوحة\nأغلق <برنامج>\nنفّذ أمر <أمر PowerShell>\n" +
+            "صورة الشاشة\nانقر <x> <y>\nاكتب في النافذة <نص>\nاضغط <ctrl+s>",
         style = MaterialTheme.typography.bodySmall,
     )
     TextButton(enabled = !busy, onClick = onClear) { Text("مسح المحادثة") }
@@ -269,6 +295,32 @@ private fun Talk(lines: List<Line>, modifier: Modifier) {
                     SelectionContainer { Text(line.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = own) }
                 }
             }
+        }
+    }
+}
+
+/** The screenshot, small. A tap on it asks for a click at the same place on the screen. */
+@Composable
+private fun ScreenPicture(image: ImageBitmap, onPick: (Int, Int) -> Unit, onClose: () -> Unit) {
+    var shown by remember { mutableStateOf(IntSize.Zero) }
+    // A screen is read left to right whatever the window's language.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                image,
+                contentDescription = "صورة الشاشة",
+                modifier = Modifier.heightIn(max = 300.dp)
+                    .aspectRatio(image.width.toFloat() / image.height, matchHeightConstraintsFirst = true)
+                    .onSizeChanged { shown = it }
+                    .pointerInput(image) {
+                        detectTapGestures { at ->
+                            if (shown.width > 0 && shown.height > 0) {
+                                onPick((at.x * image.width / shown.width).toInt(), (at.y * image.height / shown.height).toInt())
+                            }
+                        }
+                    },
+            )
+            TextButton(onClick = onClose) { Text("إخفاء الصورة") }
         }
     }
 }
