@@ -19,6 +19,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -41,7 +42,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -58,6 +61,22 @@ private data class Line(val mine: Boolean, val text: String)
 private fun version(): String {
     val stream = Line::class.java.getResourceAsStream("/version.properties") ?: return ""
     return stream.use { Properties().apply { load(it) } }.getProperty("VERSION_NAME", "")
+}
+
+/** What to do once, on both devices, for the phone to use this computer's model. */
+@Composable
+private fun SharingHelp(key: String) {
+    val clipboard = LocalClipboardManager.current
+    SelectionContainer {
+        Text(
+            "١. ثبّت Tailscale على الحاسوب والهاتف بالحساب نفسه.\n" +
+                "٢. في موجّه الأوامر، مرة واحدة: tailscale serve --bg ${LocalModel.SHARE_PORT}\n" +
+                "٣. انسخ العنوان الذي يظهر وأضف /v1، وضعه في الهاتف: الإعدادات، الاتصال، حاسوبي.\n" +
+                "٤. انسخ المفتاح إلى خانة مفتاح الحاسوب. لا تشاركه.",
+            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+        )
+    }
+    TextButton(onClick = { clipboard.setText(AnnotatedString(key)) }) { Text("انسخ المفتاح") }
 }
 
 private fun pickModel(): File? {
@@ -120,6 +139,11 @@ private fun Chat(mind: Mind) {
                 onClick = { pickModel()?.let { file -> scope.launch { mind.load(file) } } },
             ) { Text("اختر نموذجاً") }
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("مشاركة مع الهاتف", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = mind.sharing, enabled = !mind.loading && !busy, onCheckedChange = { scope.launch { mind.share(it) } })
+        }
+        if (mind.sharing) SharingHelp(mind.shareKey)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(lines) { line ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterStart else Alignment.CenterEnd) {

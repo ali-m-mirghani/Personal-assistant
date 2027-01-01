@@ -50,16 +50,28 @@ class LocalModel private constructor(private val process: Process, private val p
             return ((choice["message"] as Map<*, *>)["content"] as? String).orEmpty().trim()
         }
 
-        /** Starts the engine and waits until the model is loaded. Throws with the end of the log if it cannot. */
-        fun start(engine: File, model: File, log: File, seconds: Int = 180): LocalModel {
+        /** The port the phone is pointed at. It stays the same so that it is set up only once. */
+        const val SHARE_PORT = 8765
+
+        fun newKey(): String = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+        /**
+         * Starts the engine and waits until the model is loaded. Throws with the end of the log if it cannot.
+         * With [shareKey] it listens on [SHARE_PORT] for that key, for the phone to reach through Tailscale;
+         * it still listens to this computer only.
+         */
+        fun start(engine: File, model: File, log: File, shareKey: String? = null, seconds: Int = 180): LocalModel {
             check(engine.isFile) { "Engine not found: $engine" }
             check(model.isFile) { "Model not found: $model" }
             log.absoluteFile.parentFile.mkdirs()
-            val port = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
-            val key = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            val wanted = if (shareKey == null) 0 else SHARE_PORT
+            // Binding first also makes sure that no other program answers in the engine's place.
+            val port = runCatching { ServerSocket(wanted, 1, InetAddress.getLoopbackAddress()).use { it.localPort } }
+                .getOrElse { error("Port $wanted is in use") }
+            val key = shareKey ?: newKey()
             val builder = ProcessBuilder(
                 engine.absolutePath, "-m", model.absolutePath, "--host", "127.0.0.1", "--port", "$port",
-                "-c", "4096", "--no-ui", "--offline", "--reasoning", "off",
+                "-c", "8192", "--no-ui", "--offline", "--reasoning", "off",
             ).redirectErrorStream(true).redirectOutput(log)
             // In the environment, not on the command line, where other programs could read it.
             builder.environment()["LLAMA_API_KEY"] = key

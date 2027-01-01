@@ -49,6 +49,7 @@ fun OnlineSettings() {
     Group(R.string.setting_pc) {
         Text(stringResource(R.string.setting_pc_hint), style = MaterialTheme.typography.bodySmall)
         KeyField(keys, Keys.PC_URL, R.string.setting_pc_url, hint = "https://my-pc.example.ts.net/v1")
+        KeyField(keys, Keys.PC_KEY, R.string.setting_pc_key, secret = true)
         KeyField(keys, Keys.PC_NAME, R.string.setting_cloud_name, hint = Keys.DEFAULT_PC_NAME)
     }
     Service("Google") {

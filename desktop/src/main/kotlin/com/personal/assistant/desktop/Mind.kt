@@ -17,10 +17,30 @@ class Mind {
         private set
 
     private var model: LocalModel? = null
+    private var file: File? = null
     private var history = listOf<Pair<String, String>>()
     // Outside the app's folder, so that replacing the folder with a newer one keeps the choice.
     private val home = File(System.getProperty("user.home"), ".anvo")
     private val saved = File(home, "model.txt")
+    private val shareMark = File(home, "share.txt")
+    private val keyFile = File(home, "share-key.txt")
+
+    /** Whether the phone may use the model; remembered between runs. */
+    var sharing by mutableStateOf(shareMark.isFile)
+        private set
+
+    /** Made once and kept, so the phone is set up once. Deleting the file makes a new one. */
+    val shareKey: String by lazy {
+        runCatching { keyFile.readText().trim() }.getOrNull()?.takeIf { it.length >= 32 }
+            ?: LocalModel.newKey().also { home.mkdirs(); keyFile.writeText(it) }
+    }
+
+    suspend fun share(on: Boolean) {
+        sharing = on
+        runCatching { home.mkdirs(); if (on) shareMark.writeText("") else shareMark.delete() }
+        // The engine takes its port and key at start.
+        file?.let { load(it) }
+    }
 
     private val engine: File
         get() {
@@ -35,12 +55,13 @@ class Mind {
     }
 
     suspend fun load(file: File) {
+        this.file = file
         loading = true
         ready = false
         close()
         status = "يحمّل ${file.name}…"
         val result = withContext(Dispatchers.IO) {
-            runCatching { LocalModel.start(engine, file, File(home, "engine.log")) }
+            runCatching { LocalModel.start(engine, file, File(home, "engine.log"), shareKey.takeIf { sharing }) }
         }
         result.onSuccess {
             model = it

@@ -151,7 +151,7 @@ class Services(
         return try {
             completeWith(
                 "You are Anvo, a helpful assistant. Reply in ${if (arabic) "Arabic" else "English"}.", user,
-                keys.get(Keys.PC_URL).trim(), "local", keys.get(Keys.PC_NAME).trim().ifEmpty { Keys.DEFAULT_PC_NAME }
+                keys.get(Keys.PC_URL).trim(), keys.get(Keys.PC_KEY).trim().ifEmpty { "local" }, keys.get(Keys.PC_NAME).trim().ifEmpty { Keys.DEFAULT_PC_NAME }
             ).trim().ifEmpty { null }
         } catch (e: IOException) {
             null

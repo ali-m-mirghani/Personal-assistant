@@ -31,6 +31,8 @@ interface Keys {
         const val CLOUD_EFFORT = "cloud_effort"
         /** A model on the user's own computer (Ollama or llama.cpp server), reached at a private address. */
         const val PC_URL = "pc_url"
+        /** The key the computer's app shows. Empty for a server that asks for none. */
+        const val PC_KEY = "pc_key"
         const val PC_NAME = "pc_name"
         const val TELEGRAM_TOKEN = "telegram_token"
         const val TELEGRAM_CHAT = "telegram_chat"

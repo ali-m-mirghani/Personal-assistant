@@ -932,6 +932,7 @@
     <string name="card_cloud_send">إرسال</string>
     <string name="setting_pc">حاسوبي</string>
     <string name="setting_pc_url">عنوان الحاسوب</string>
+    <string name="setting_pc_key">مفتاح الحاسوب (من Anvo على الحاسوب)</string>
     <string name="setting_pc_hint">يحتاج وضع الاتصال. يقبل عناوين شبكتك المنزلية أو Tailscale فقط (https). يصل نصك إلى حاسوبك كما هو.</string>
     <string name="design_style">التصميم</string>
     <string name="design_new">الجديد</string>

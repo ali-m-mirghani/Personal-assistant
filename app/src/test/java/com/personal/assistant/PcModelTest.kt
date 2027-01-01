@@ -17,10 +17,12 @@ import java.nio.file.Files
 class PcModelTest {
     private val sent = ArrayList<Pair<String, String>>()
     private var down = false
+    private var bearer = ""
     private val transport = object : Transport {
         override fun send(method: String, url: String, headers: Map<String, String>, body: String?): HttpReply {
             if (down) throw IOException("off")
             sent.add(url to body.orEmpty())
+            bearer = headers["Authorization"].orEmpty()
             return HttpReply(200, """{"choices":[{"message":{"content":"hello"}}]}""")
         }
     }
@@ -35,6 +37,14 @@ class PcModelTest {
         assertEquals("hello", services.askPc("mail a@b.com", emptyList(), false))
         assertEquals("https://pc.tail1.ts.net/v1/chat/completions", sent.single().first)
         assertTrue("a@b.com" in sent.single().second)
+    }
+
+    @Test fun sendsTheComputersKeyWhenThereIsOne() {
+        services.askPc("hi", emptyList(), false)
+        assertEquals("Bearer local", bearer)
+        keys.set(Keys.PC_KEY, " abc123 ")
+        services.askPc("hi", emptyList(), false)
+        assertEquals("Bearer abc123", bearer)
     }
 
     @Test fun silentComputerAndOfflineGiveNull() {
