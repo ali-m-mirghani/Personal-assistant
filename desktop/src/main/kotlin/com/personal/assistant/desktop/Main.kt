@@ -88,6 +88,7 @@ import com.personal.assistant.ui.LineIcon
 import com.personal.assistant.ui.MarkState
 import java.awt.Dimension
 import java.awt.Toolkit
+import com.personal.assistant.skills.Skills
 import java.io.File
 import java.time.LocalTime
 import java.util.Properties
@@ -161,6 +162,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     val stop = remember { AtomicBoolean() }
     val reminders = remember { Reminders(File(home, ".anvo/tasks.tsv")) }
     val facts = remember { Facts(File(home, ".anvo/memory.tsv")) }
+    val skills = remember { Skills(File(home, ".anvo/skills")) }
 
     fun save() {
         if (lines.isEmpty()) return
@@ -276,8 +278,58 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         Speech.stop()
         page = Place.CHAT
         add(Line(true, text))
+        // Skill commands first: their phrases are exact.
+        var prompt = text
+        var guide = ""
+        when (val command = Skills.command(text)) {
+            null -> {}
+            is Skills.Command.Use -> {
+                val skill = skills.find(command.name)
+                if (skill == null || !skill.enabled) {
+                    reply(tr("لا مهارة مفعّلة بهذا الاسم. راجع صفحة المهارات.", "No enabled skill with that name. See the Skills page."))
+                    return
+                }
+                if (!mind.ready) {
+                    reply(Answers.noModel(command.request))
+                    return
+                }
+                prompt = command.request
+                guide = Skills.guidance(skill, prompt)
+            }
+            Skills.Command.Listing -> {
+                val all = skills.all()
+                reply(
+                    if (all.isEmpty()) tr("لا مهارات بعد. استوردها من صفحة المهارات.", "No skills yet. Import them on the Skills page.")
+                    else all.joinToString("\n") { "${it.name}: ${it.description}" + if (it.enabled) "" else tr(" (موقوفة)", " (off)") }
+                )
+                return
+            }
+            is Skills.Command.Enable -> {
+                val skill = skills.find(command.name)
+                if (skill != null) skills.enable(skill.id, command.on)
+                reply(
+                    if (skill == null) tr("لا مهارة بهذا الاسم.", "No skill with that name.")
+                    else if (command.on) tr("فعّلت «${skill.name}».", "Enabled “${skill.name}”.")
+                    else tr("أوقفت «${skill.name}».", "Disabled “${skill.name}”.")
+                )
+                return
+            }
+            is Skills.Command.Show -> {
+                reply(skills.find(command.name)?.let { "${it.name}\n${it.description}\n\n${it.body}" } ?: tr("لا مهارة بهذا الاسم.", "No skill with that name."))
+                return
+            }
+            // Adding and deleting are done on the page, where the skill is seen first.
+            Skills.Command.Import, is Skills.Command.Delete -> {
+                page = Place.SKILLS
+                return
+            }
+            is Skills.Command.Make -> {
+                reply(tr("صنع المهارات متاح على الهاتف فقط حالياً.", "Making skills is on the phone only for now."))
+                return
+            }
+        }
         // A command is one line. Several lines are something written or pasted, and only the model reads them.
-        val one = '\n' !in text
+        val one = guide.isEmpty() && '\n' !in text
         if (one) {
             // First, as its phrases are exact: "delete task x" must not be read as a file.
             val about = reminders.handle(text)
@@ -314,10 +366,10 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         // The answer's place, filled as it is written; other lines can only be added after it.
         val at = lines.size
         lines.add(Line(false, "…"))
-        val background = facts.background(text) + attached?.background(text).orEmpty()
+        val background = facts.background(prompt) + attached?.background(prompt).orEmpty() + guide
         scope.launch {
             var finished = false
-            val answer = mind.ask(text, background, { part ->
+            val answer = mind.ask(prompt, background, { part ->
                 SwingUtilities.invokeLater { if (!finished) lines[at] = Line(false, part, rich = true) }
             }, stop::get)
             finished = true
@@ -358,6 +410,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                         page = Place.CHAT
                         if (approvals.offer(action, remote = false) == null) add(Line(false, tr("انتظر حتى ينتهي الأمر الجاري.", "Wait for the current command to finish.")))
                     }
+                    Place.SKILLS -> SkillsPage(skills, rest)
                     Place.SETTINGS -> SettingsPage(mind, working, theme, onTheme, speaking, ::setSpeaking, version(), rest)
                 }
                 if (page == Place.CHAT) shot?.let { image ->
@@ -383,7 +436,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     }
 }
 
-private enum class Place { CHAT, MEMORY, REMINDERS, COMMANDS, CONNECTORS, SETTINGS }
+private enum class Place { CHAT, MEMORY, REMINDERS, COMMANDS, CONNECTORS, SETTINGS, SKILLS }
 
 /** The side list of the phone, always open here: new chat, places, earlier chats, settings at the bottom. */
 @Composable
@@ -413,6 +466,7 @@ private fun Side(
             DotItem(Color(if (light) 0xFF1F6FC4 else 0xFF7DB7FF), tr("تذكيراتي", "My reminders"), page == Place.REMINDERS) { onPlace(Place.REMINDERS) }
             DotItem(colors.tertiary, tr("الأوامر", "Commands"), page == Place.COMMANDS) { onPlace(Place.COMMANDS) }
             DotItem(colors.primary, tr("الموصلات", "Connectors"), page == Place.CONNECTORS) { onPlace(Place.CONNECTORS) }
+            DotItem(colors.secondary, tr("المهارات", "Skills"), page == Place.SKILLS) { onPlace(Place.SKILLS) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 items(chats) { entry ->
                     Row(
