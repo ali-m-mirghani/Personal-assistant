@@ -163,7 +163,9 @@ class Mind {
         val current = model ?: return Answers.noModel(text)
         // Only as much of the past as fits comfortably in the model's window.
         var past = history.takeLast(8)
-        while (past.sumOf { it.second.length } > 5000) past = past.drop(2)
+        // An attached file takes its room from the past.
+        val room = minOf(5000, 9000 - background.length)
+        while (past.isNotEmpty() && past.sumOf { it.second.length } > room) past = past.drop(2)
         val system = "system" to "You are Anvo, a helpful assistant. Answer briefly, in the language of the user." + background
         val turns = listOf(system) + past + ("user" to text)
         return withContext(Dispatchers.IO) { runCatching { current.ask(turns, soFar, stopped) } }

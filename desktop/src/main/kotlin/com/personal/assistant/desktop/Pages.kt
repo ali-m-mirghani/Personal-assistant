@@ -79,6 +79,12 @@ fun pickModel(): File? {
     return dialog.file?.let { File(dialog.directory, it) }
 }
 
+fun pickTextFile(): File? {
+    val dialog = FileDialog(null as Frame?, "إرفاق ملف نصي", FileDialog.LOAD)
+    dialog.isVisible = true
+    return dialog.file?.let { File(dialog.directory, it) }
+}
+
 /** An inner page: a heavy title, then its cards. */
 @Composable
 private fun Page(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {

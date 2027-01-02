@@ -135,6 +135,7 @@ fun main() = application {
 private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAside: (Boolean) -> Unit) {
     // The last screenshot, until dismissed.
     var shot by remember { mutableStateOf<ImageBitmap?>(null) }
+    var attached by remember { mutableStateOf<Attachment?>(null) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     // A command running, apart from the model answering: either can finish first.
@@ -173,6 +174,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         mind.recall(Chats.turns(lines))
         facts.cancel()
         shot = null
+        attached = null
         page = Place.CHAT
     }
 
@@ -268,9 +270,10 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         // The answer's place, filled as it is written; other lines can only be added after it.
         val at = lines.size
         lines.add(Line(false, "…"))
+        val background = facts.background(text) + attached?.background(text).orEmpty()
         scope.launch {
             var finished = false
-            val answer = mind.ask(text, facts.background(text), { part ->
+            val answer = mind.ask(text, background, { part ->
                 SwingUtilities.invokeLater { if (!finished) lines[at] = Line(false, part, rich = true) }
             }, stop::get)
             finished = true
@@ -313,7 +316,17 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                 request?.takeIf { waitingState == "waiting" }?.let { waiting ->
                     Approval(waiting, approvals.may(Device.COMPUTER, waiting)) { yes -> approvals.decide(waiting.id, yes, Device.COMPUTER) }
                 }
-                if (page == Place.CHAT) Composer(working, if (busy) ({ stop.set(true) }) else null, ::send)
+                if (page == Place.CHAT) {
+                    attached?.let { FileChip(it) { attached = null } }
+                    Composer(working, if (busy) ({ stop.set(true) }) else null, ::send, onAttach = {
+                        pickTextFile()?.let { file ->
+                            when (val result = Attachment.read(file)) {
+                                is Attachment.Result.Read -> attached = result.file
+                                is Attachment.Result.Refused -> add(Line(false, result.why))
+                            }
+                        }
+                    })
+                }
             }
         }
     }
@@ -487,7 +500,7 @@ private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) ->
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> Unit) {
+private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> Unit, onAttach: () -> Unit) {
     var input by remember { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
     val own = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, textDirection = TextDirection.Content)
@@ -505,6 +518,10 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
             .border(1.dp, colors.outlineVariant, shape).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        LineIcon(
+            Glyph.FILE, colors.onSurfaceVariant,
+            Modifier.padding(end = 12.dp).size(22.dp).clickable(onClick = onAttach), description = "إرفاق ملف",
+        )
         BasicTextField(
             value = input,
             onValueChange = { input = it },
@@ -527,6 +544,23 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
         )
         if (onStop != null) RoundAction(true, onStop) { Box(Modifier.size(14.dp).background(Color.White)) }
         else RoundAction(!busy, ::send) { LineIcon(Glyph.PLANE, Color.White, description = "إرسال") }
+    }
+}
+
+/** The file that goes with each question until it is taken off. */
+@Composable
+private fun FileChip(file: Attachment, onRemove: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.padding(top = 8.dp).clip(shape).background(colors.surfaceVariant).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            file.name + if (file.long) " — يقرأ النموذج أجزاء منه" else "",
+            color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
+        )
+        Text("✕", Modifier.padding(start = 12.dp).clickable(onClick = onRemove), color = colors.onSurfaceVariant)
     }
 }
 
