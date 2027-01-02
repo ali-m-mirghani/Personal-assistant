@@ -1,5 +1,6 @@
 package com.personal.assistant.desktop
 
+import com.personal.assistant.net.Connectors
 import java.util.Base64
 
 class Service(val id: String, val name: String, val url: String)
@@ -205,7 +206,7 @@ class Mcp(val service: Service) {
         private const val OLDER = "2025-11-25"
         private val CLIENT = mapOf("name" to "Anvo", "version" to "1")
 
-        val all: List<Mcp> by lazy { listOf(Mcp(Service("canva", "Canva", "https://mcp.canva.com/mcp"))) }
+        val all: List<Mcp> by lazy { Connectors.all.map { Mcp(Service(it.id, it.name, it.url)) } }
 
         fun fields(tool: Tool): List<Field> {
             val required = (tool.schema["required"] as? List<*>).orEmpty()

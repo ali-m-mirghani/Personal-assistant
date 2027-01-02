@@ -17,31 +17,41 @@ import java.security.SecureRandom
  * listens on this phone alone, for the browser's answer.
  */
 object McpSignIn {
-    const val CANVA = "https://mcp.canva.com/mcp"
     private const val WAIT = 300_000L
 
-    fun signedIn(keys: Keys): Boolean = record(keys) != null && keys.get(Keys.MCP_URL).trim() == record(keys)?.get("server")
+    fun signedIn(keys: Keys, server: String): Boolean = server in records(keys)
 
-    fun signOut(keys: Keys) {
-        if (keys.get(Keys.MCP_TOKEN) == record(keys)?.get("access_token")) keys.set(Keys.MCP_TOKEN, "")
-        keys.set(Keys.MCP_OAUTH, "")
+    /** Makes a signed-in server the one that "mcp …" talks to. */
+    fun use(keys: Keys, server: String) {
+        val kept = records(keys)[server] ?: return
+        keys.set(Keys.MCP_URL, server)
+        keys.set(Keys.MCP_TOKEN, kept["access_token"] as String)
+    }
+
+    fun signOut(keys: Keys, server: String) {
+        val all = records(keys)
+        val gone = all[server] ?: return
+        if (keys.get(Keys.MCP_TOKEN) == gone["access_token"]) keys.set(Keys.MCP_TOKEN, "")
+        store(keys, all - server)
     }
 
     /**
-     * The token to send to [url]. A token from signing in is renewed when old and is never sent to any
-     * other server; a token typed by hand is returned as it is.
+     * The token to send to [url]. A token from signing in is renewed when old and is only ever sent to the
+     * server that issued it; a token typed by hand is returned as it is.
      */
     fun token(keys: Keys, transport: Transport, url: String): String {
         val typed = keys.get(Keys.MCP_TOKEN).trim()
-        val kept = record(keys) ?: return typed
-        if (typed != kept["access_token"]) return typed
-        if (url != kept["server"]) return ""
-        val until = (kept["expires_at"] as? Number)?.toLong() ?: return typed
-        val old = kept["refresh_token"] as? String ?: return typed
-        if (System.currentTimeMillis() < until - 60_000) return typed
+        val all = records(keys)
+        val issued = all.values.any { it["access_token"] == typed }
+        val kept = all[url]
+        if (kept == null || (typed.isNotEmpty() && !issued)) return if (issued) "" else typed
+        val access = kept["access_token"] as String
+        val until = (kept["expires_at"] as? Number)?.toLong() ?: return access
+        val old = kept["refresh_token"] as? String ?: return access
+        if (System.currentTimeMillis() < until - 60_000) return access
         return runCatching {
             save(keys, grant(transport, kept, mapOf("grant_type" to "refresh_token", "refresh_token" to old)))
-        }.getOrDefault(typed)
+        }.getOrDefault(access)
     }
 
     /** Blocks until the browser answers, or five minutes. Throws with the reason when it does not work. */
@@ -124,8 +134,8 @@ object McpSignIn {
                 transport, start,
                 mapOf("grant_type" to "authorization_code", "code" to code, "redirect_uri" to redirect, "code_verifier" to verifier)
             )
-            keys.set(Keys.MCP_URL, server)
             save(keys, tokens)
+            use(keys, server)
         }
     }
 
@@ -178,13 +188,23 @@ object McpSignIn {
     }
 
     private fun save(keys: Keys, tokens: Map<String, Any?>): String {
+        val server = tokens["server"] as String
         val access = tokens["access_token"] as String
-        keys.set(Keys.MCP_OAUTH, MiniJson.stringify(tokens.filterValues { it != null }))
-        keys.set(Keys.MCP_TOKEN, access)
+        store(keys, records(keys) + (server to tokens.filterValues { it != null }))
+        if (keys.get(Keys.MCP_URL).trim() == server) keys.set(Keys.MCP_TOKEN, access)
         return access
     }
 
-    private fun record(keys: Keys): Map<*, *>? = keys.get(Keys.MCP_OAUTH).takeIf { it.isNotEmpty() }?.let { MiniJson.parseOrNull(it) as? Map<*, *> }
+    private fun store(keys: Keys, all: Map<String, Map<*, *>>) = keys.set(Keys.MCP_OAUTH, if (all.isEmpty()) "" else MiniJson.stringify(all))
+
+    /** By server address. 1.0.2 kept a single record without that level. */
+    private fun records(keys: Keys): Map<String, Map<*, *>> {
+        val text = keys.get(Keys.MCP_OAUTH)
+        val stored = (if (text.isEmpty()) null else MiniJson.parseOrNull(text) as? Map<*, *>) ?: return emptyMap()
+        val single = stored["server"] as? String
+        if (single != null) return mapOf(single to stored)
+        return stored.entries.mapNotNull { (key, value) -> (value as? Map<*, *>)?.let { key.toString() to it } }.toMap()
+    }
 
     private fun json(transport: Transport, url: String): Map<*, *>? = runCatching {
         val reply = transport.send("GET", url, mapOf("Accept" to "application/json"))
