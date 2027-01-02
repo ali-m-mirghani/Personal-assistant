@@ -59,7 +59,12 @@ class HttpsTransport(private val pinFor: (String) -> String? = { null }) : Trans
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 15_000
                 // A model on a home computer may need minutes for one answer.
-                conn.readTimeout = if (target.endsWith("/chat/completions")) 300_000 else 30_000
+                conn.readTimeout = when {
+                    target.endsWith("/chat/completions") -> 300_000
+                    // A connector's tool may take long; giving up early invites running it twice.
+                    headers.containsKey("MCP-Protocol-Version") -> 180_000
+                    else -> 30_000
+                }
                 conn.requestMethod = verb
                 conn.setRequestProperty("User-Agent", "Anvo/1.0 (Android personal assistant)")
                 headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }

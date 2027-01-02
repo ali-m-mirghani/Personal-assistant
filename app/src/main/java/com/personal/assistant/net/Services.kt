@@ -714,7 +714,10 @@ class Services(
         return "$name: ${data["state"]}"
     }
 
-    private fun mcp() = Mcp(transport, keys.get(Keys.MCP_URL).trim(), keys.get(Keys.MCP_TOKEN).trim())
+    private fun mcp(): Mcp {
+        val url = keys.get(Keys.MCP_URL).trim()
+        return Mcp(transport, url, McpSignIn.token(keys, transport, url))
+    }
 
     private fun google(ar: Boolean, request: Map<String, String>): String {
         val body = MiniJson.stringify(request + ("secret" to keys.get(Keys.GOOGLE_SECRET).trim()))

@@ -994,4 +994,11 @@
     <string name="memory_sync">Compare memory with the computer</string>
     <string name="memory_sync_nothing">Both sides remember the same.</string>
     <string name="memory_sync_replaces">replaces: %1$s</string>
+    <string name="mcp_hint">Sign in to Canva, or enter any MCP server by hand. Then type in the chat: mcp tools, or mcp &lt;tool&gt; {…}. A tool runs only after you approve its card.</string>
+    <string name="mcp_connect">Sign in to Canva</string>
+    <string name="mcp_disconnect">Sign out of Canva</string>
+    <string name="mcp_waiting">Finish in the browser, then return here…</string>
+    <string name="mcp_done">Signed in.</string>
+    <string name="mcp_failed">Sign-in failed:</string>
+    <string name="mcp_online_first">Turn on online features first.</string>
 </resources>

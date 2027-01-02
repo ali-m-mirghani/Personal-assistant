@@ -100,8 +100,13 @@ fun OnlineSettings() {
         KeyField(keys, Keys.NOTION_TOKEN, R.string.setting_token, secret = true)
     }
     Service("MCP") {
-        KeyField(keys, Keys.MCP_URL, R.string.setting_server)
-        KeyField(keys, Keys.MCP_TOKEN, R.string.setting_token, secret = true)
+        var signed by remember { mutableStateOf(0) }
+        McpConnect(keys) { signed++ }
+        // Made anew after signing in or out, so the fields show what was saved.
+        key(signed) {
+            KeyField(keys, Keys.MCP_URL, R.string.setting_server)
+            KeyField(keys, Keys.MCP_TOKEN, R.string.setting_token, secret = true)
+        }
     }
 }
 

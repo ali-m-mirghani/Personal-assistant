@@ -48,6 +48,8 @@ interface Keys {
         const val NOTION_PAGE = "notion_page"
         const val MCP_URL = "mcp_url"
         const val MCP_TOKEN = "mcp_token"
+        /** What signing in to the MCP server saved, as JSON. */
+        const val MCP_OAUTH = "mcp_oauth"
         const val GOOGLE_URL = "google_url"
         const val GOOGLE_SECRET = "google_secret"
 

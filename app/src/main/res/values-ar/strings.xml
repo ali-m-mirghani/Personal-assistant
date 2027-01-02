@@ -994,4 +994,11 @@
     <string name="memory_sync">قارن الذاكرة مع الحاسوب</string>
     <string name="memory_sync_nothing">الذاكرة متطابقة في الجهازين.</string>
     <string name="memory_sync_replaces">يستبدل: %1$s</string>
+    <string name="mcp_hint">سجّل الدخول إلى Canva، أو أدخل أي خادم MCP يدوياً. ثم اكتب في المحادثة: mcp tools، أو mcp &lt;الأداة&gt; {…}. لا تعمل الأداة قبل موافقتك على بطاقتها.</string>
+    <string name="mcp_connect">الدخول إلى Canva</string>
+    <string name="mcp_disconnect">الخروج من Canva</string>
+    <string name="mcp_waiting">أكمل في المتصفح ثم عد إلى هنا…</string>
+    <string name="mcp_done">تم الدخول.</string>
+    <string name="mcp_failed">تعذر الدخول:</string>
+    <string name="mcp_online_first">فعّل الميزات المتصلة أولاً.</string>
 </resources>

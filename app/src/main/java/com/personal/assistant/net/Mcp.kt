@@ -12,7 +12,13 @@ class Mcp(private val transport: Transport, private val url: String, private val
     fun tools(): String {
         val result = call("tools/list", emptyMap(), null)
         val tools = list(result["tools"]).map { map(it) }
-        return tools.joinToString("\n") { "• ${it["name"]} — ${(it["description"] as? String).orEmpty().take(120)}" }
+        return tools.joinToString("\n") {
+            val schema = map(it["inputSchema"])
+            val required = list(schema["required"])
+            // The names to put in the JSON of "mcp <tool> {…}"; a star marks the needed ones.
+            val names = map(schema["properties"]).keys.joinToString(", ") { name -> if (name in required) "$name*" else "$name" }
+            "• ${it["name"]} — ${(it["description"] as? String).orEmpty().take(120)}" + if (names.isEmpty()) "" else "\n   {$names}"
+        }
     }
 
     fun run(tool: String, arguments: Map<*, *>): String {

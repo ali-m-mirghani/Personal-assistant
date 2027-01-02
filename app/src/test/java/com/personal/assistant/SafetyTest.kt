@@ -19,7 +19,7 @@ class SafetyTest {
 
     @Test fun onlyTheDownloaderAndHttpUseTheNetwork() = assertEquals(
         // Actions.kt, LocalModel.kt, HomeLink.kt and McpAuth.kt are the computer's.
-        listOf("Actions.kt", "HomeLink.kt", "Http.kt", "LocalModel.kt", "McpAuth.kt", "ModelDownloader.kt"),
+        listOf("Actions.kt", "HomeLink.kt", "Http.kt", "LocalModel.kt", "McpAuth.kt", "McpSignIn.kt", "ModelDownloader.kt"),
         matching("""java\.net\.|okhttp|retrofit|io\.ktor|<sys/socket\.h>""").sorted()
     )
 
@@ -65,6 +65,13 @@ class SafetyTest {
         assertEquals(listOf("Main.kt"), desktop.filter { "mcp.call(" in it.readText() }.map { it.name })
         assertEquals(listOf("ConnectorsPage.kt", "McpClient.kt"), desktop.filter { Regex("""\bMcp\b""").containsMatchIn(it.readText()) }.map { it.name }.sorted())
         assertTrue(!sources.single { it.name == "McpClient.kt" }.readText().contains("instanceFollowRedirects = true"))
+    }
+
+    /** The phone's sign-in listens to this phone only and sends through the https-only transport. */
+    @Test fun signingInListensOnTheDeviceOnly() {
+        val code = sources.single { it.name == "McpSignIn.kt" }.readText()
+        assertTrue(code.contains("""ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))"""))
+        assertTrue(!code.contains("openConnection"))
     }
 
     @Test fun webViewOnlyShowsPagesAndIsSealed() {
