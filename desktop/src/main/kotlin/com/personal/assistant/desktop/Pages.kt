@@ -90,7 +90,7 @@ fun pickTextFile(): File? {
 
 /** An inner page: a heavy title, then its cards. */
 @Composable
-private fun Page(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
         content()
@@ -98,7 +98,7 @@ private fun Page(title: String, modifier: Modifier, content: @Composable ColumnS
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         content()

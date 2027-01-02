@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 
 /**
- * Things done on this computer. Only words typed here ([parse]) or a tap on a picture of the screen make one —
+ * Things done on this computer. Only words typed here ([parse]), a tap on a picture of the screen or a connector's form make one —
  * never a model's answer or the phone — and [run] is called only after the user agreed to exactly what [question] shows.
  */
 sealed class Action {
@@ -29,6 +29,13 @@ sealed class Action {
     abstract fun run(): String
     /** True for what looks at or types into other windows: Anvo steps out of the way first. */
     open val needsScreen: Boolean get() = false
+
+    /** One tool of a connected service. [arguments] is exactly what [call] sends. Made only on the computer. */
+    class Connector(val service: String, val tool: String, val arguments: String, private val call: () -> String) : Action() {
+        override fun question() = tr("أرسل هذه البيانات إلى $service وأشغّل أداته «$tool»؟ البيانات تخرج من جهازك وقد تستهلك رصيدك.", "Send this data to $service and run its tool “$tool”? The data leaves this computer and may use your credit.")
+        override val exact get() = arguments
+        override fun run() = call()
+    }
 
     data class Site(val address: String) : Action() {
         override fun question() = tr("أفتح هذا الموقع في المتصفح؟", "Open this site in the browser?")

@@ -18,8 +18,8 @@ class SafetyTest {
     private fun matching(pattern: String) = sources.filter { Regex(pattern).containsMatchIn(it.readText()) }.map { it.name }
 
     @Test fun onlyTheDownloaderAndHttpUseTheNetwork() = assertEquals(
-        // Actions.kt, LocalModel.kt and HomeLink.kt are the computer's; what they may do is checked below.
-        listOf("Actions.kt", "HomeLink.kt", "Http.kt", "LocalModel.kt", "ModelDownloader.kt"),
+        // Actions.kt, LocalModel.kt, HomeLink.kt and McpAuth.kt are the computer's.
+        listOf("Actions.kt", "HomeLink.kt", "Http.kt", "LocalModel.kt", "McpAuth.kt", "ModelDownloader.kt"),
         matching("""java\.net\.|okhttp|retrofit|io\.ktor|<sys/socket\.h>""").sorted()
     )
 
@@ -43,7 +43,7 @@ class SafetyTest {
     @Test fun computerActionsComeOnlyFromTheWindow() {
         val code = sources.single { it.name == "Actions.kt" }.readText()
         assertEquals(listOf("java.net.URI"), Regex("""java\.net\.\w+""").findAll(code).map { it.value }.toList())
-        assertEquals(listOf("Actions.kt", "Approvals.kt", "Main.kt", "RemoteApi.kt"), matching("""\bAction\.(parse|Open|Site|Find|Read|NewFolder|Transfer|Delete|Running|Close|Command|Screenshot|Click|Type|Keys|Phone)\b|sealed class Action\b""").sorted())
+        assertEquals(listOf("Actions.kt", "Approvals.kt", "Main.kt", "RemoteApi.kt"), matching("""\bAction\.(parse|Open|Site|Find|Read|NewFolder|Transfer|Delete|Running|Close|Command|Screenshot|Click|Type|Keys|Phone|Connector)\b|sealed class Action\b""").sorted())
         // Run in one place only, behind the answer to its card.
         assertEquals(listOf("Approvals.kt"), sources.filter { "desktop" in it.path && "action.run()" in it.readText() }.map { it.name })
     }
@@ -57,6 +57,14 @@ class SafetyTest {
         assertTrue(api.contains("MessageDigest.isEqual"))
         assertTrue(api.contains("Device.PHONE"))
         assertTrue(!api.contains("Device.COMPUTER"))
+    }
+
+    /** A connector's tool is run from one place: the card's action. The phone has no way to it. */
+    @Test fun connectorToolsRunOnlyBehindACard() {
+        val desktop = sources.filter { "desktop" in it.path }
+        assertEquals(listOf("Main.kt"), desktop.filter { "mcp.call(" in it.readText() }.map { it.name })
+        assertEquals(listOf("ConnectorsPage.kt", "McpClient.kt"), desktop.filter { Regex("""\bMcp\b""").containsMatchIn(it.readText()) }.map { it.name }.sorted())
+        assertTrue(!sources.single { it.name == "McpClient.kt" }.readText().contains("instanceFollowRedirects = true"))
     }
 
     @Test fun webViewOnlyShowsPagesAndIsSealed() {

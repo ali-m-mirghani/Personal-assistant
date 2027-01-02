@@ -352,6 +352,12 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                     Place.MEMORY -> MemoryPage(facts, rest)
                     Place.REMINDERS -> RemindersPage(reminders, rest)
                     Place.COMMANDS -> CommandsPage(rest, ::send)
+                    Place.CONNECTORS -> ConnectorsPage(rest) { mcp, tool, arguments ->
+                        val action = Action.Connector(mcp.service.name, tool.name, Json.write(arguments)) { mcp.call(tool, arguments) }
+                        // To the chat, where the card and then the answer appear.
+                        page = Place.CHAT
+                        if (approvals.offer(action, remote = false) == null) add(Line(false, tr("انتظر حتى ينتهي الأمر الجاري.", "Wait for the current command to finish.")))
+                    }
                     Place.SETTINGS -> SettingsPage(mind, working, theme, onTheme, speaking, ::setSpeaking, version(), rest)
                 }
                 if (page == Place.CHAT) shot?.let { image ->
@@ -377,7 +383,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     }
 }
 
-private enum class Place { CHAT, MEMORY, REMINDERS, COMMANDS, SETTINGS }
+private enum class Place { CHAT, MEMORY, REMINDERS, COMMANDS, CONNECTORS, SETTINGS }
 
 /** The side list of the phone, always open here: new chat, places, earlier chats, settings at the bottom. */
 @Composable
@@ -406,6 +412,7 @@ private fun Side(
             DotItem(Color(if (light) 0xFFC2185B else 0xFFFF5C97), tr("ذاكرتي", "My memory"), page == Place.MEMORY) { onPlace(Place.MEMORY) }
             DotItem(Color(if (light) 0xFF1F6FC4 else 0xFF7DB7FF), tr("تذكيراتي", "My reminders"), page == Place.REMINDERS) { onPlace(Place.REMINDERS) }
             DotItem(colors.tertiary, tr("الأوامر", "Commands"), page == Place.COMMANDS) { onPlace(Place.COMMANDS) }
+            DotItem(colors.primary, tr("الموصلات", "Connectors"), page == Place.CONNECTORS) { onPlace(Place.CONNECTORS) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 items(chats) { entry ->
                     Row(
