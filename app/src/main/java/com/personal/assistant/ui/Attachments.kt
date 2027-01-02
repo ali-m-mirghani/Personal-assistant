@@ -233,7 +233,8 @@ private fun OnlineGrids(onSend: (String) -> Unit, onFill: (String) -> Unit, onFo
             fill(Glyph.PLANE, R.string.menu_telegram, R.string.cmd_telegram),
             fill(Glyph.HOME, R.string.menu_home, R.string.cmd_home),
             send(Glyph.PLUG, R.string.menu_mcp, R.string.cmd_mcp),
-            SheetItem(Glyph.PLUG, R.string.menu_mcp_form, onForm)
+            SheetItem(Glyph.PLUG, R.string.menu_mcp_form, onForm),
+            fill(Glyph.PLUG, R.string.menu_mcp_ask, R.string.cmd_mcp_ask)
         ),
         OnlineBlue
     )

@@ -31,6 +31,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import com.personal.assistant.net.OnlineRequest
 import com.personal.assistant.net.ActionLog
 import com.personal.assistant.net.Plan
+import com.personal.assistant.net.McpPick
 import com.personal.assistant.net.Services
 import com.personal.assistant.net.Online
 import androidx.compose.runtime.getValue
@@ -407,6 +408,7 @@ class ChatViewModel : ViewModel() {
             return
         }
         if (projectCommand(t)) return
+        if (connectorRequest(t)) return
         if (skillCommand(t)) return
         if (deviceFileCommand(t)) return
         if (fileCommand(t)) return
@@ -1211,6 +1213,37 @@ class ChatViewModel : ViewModel() {
             }
             t.lowercase() in setOf("لخص الملف", "لخّص الملف", "summarize the file", "summarize file") -> summarizeFile()
             else -> return false
+        }
+        return true
+    }
+
+    /** "use connector: …": the on-phone model picks the tool, and its card is the usual one. */
+    private fun connectorRequest(text: String): Boolean {
+        val request = McpPick.request(text) ?: return false
+        val services = deps?.services ?: return false
+        val arabic = replyLang != "en"
+        fun say(ar: String, en: String) = addAssistant(MessageBody.Local(if (arabic) ar else en))
+        if (!services.connectorReady()) {
+            say("فعّل الاتصال بالإنترنت ووصّل خدمة أولاً.", "Turn on online features and connect a service first.")
+            return true
+        }
+        launchBusy {
+            val tools = withContext(Dispatchers.IO) { runCatching { services.connectorTools() }.getOrNull() }
+            if (tools.isNullOrEmpty()) {
+                say("تعذرت قراءة أدوات الموصل.", "Could not read the connector's tools.")
+                return@launchBusy
+            }
+            val offered = McpPick.shortlist(tools, request)
+            val tool = fromModel(McpPick.choosePrompt(offered), request)?.let { McpPick.chosen(it, offered) }
+            if (tool == null) {
+                say("لم أحدد أداة مناسبة. جرّب «نموذج أداة» من زر +.", "I could not pick a tool. Try “Tool form” under +.")
+                return@launchBusy
+            }
+            val command = fromModel(McpPick.fillPrompt(tool), request)?.let { McpPick.command(tool, it) }
+            val plan = command?.let { services.plan(it) }
+            if (plan is Plan.Ask) propose(plan)
+            else say("اخترت ${tool.name} لكن لم أستطع تعبئة حقولها. استعمل «نموذج أداة».",
+                "I picked ${tool.name} but could not fill its fields. Use “Tool form”.")
         }
         return true
     }

@@ -1013,4 +1013,6 @@
     <string name="mcp_form_failed">Could not read the tools</string>
     <string name="mcp_form_none">No tools found.</string>
     <string name="mcp_form_bad">Check this field</string>
+    <string name="menu_mcp_ask">Ask connector</string>
+    <string name="cmd_mcp_ask">"use connector: "</string>
 </resources>

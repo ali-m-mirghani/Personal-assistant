@@ -714,6 +714,11 @@ class Services(
         return "$name: ${data["state"]}"
     }
 
+    fun connectorReady() = keys.flag(Keys.ONLINE) && keys.get(Keys.MCP_URL).isNotBlank()
+
+    /** Blocks. The tools of the connector in use. */
+    fun connectorTools(): List<McpTool> = mcp().catalog()
+
     private fun mcp(): Mcp {
         val url = keys.get(Keys.MCP_URL).trim()
         return Mcp(transport, url, McpSignIn.token(keys, transport, url))
