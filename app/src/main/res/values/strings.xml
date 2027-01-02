@@ -991,4 +991,7 @@
     <string name="sync_copy">Copy the ticked ones</string>
     <string name="sync_nothing">Both sides have the same reminders.</string>
     <string name="sync_done">Added %1$d to the phone and %2$d to the computer.</string>
+    <string name="memory_sync">Compare memory with the computer</string>
+    <string name="memory_sync_nothing">Both sides remember the same.</string>
+    <string name="memory_sync_replaces">replaces: %1$s</string>
 </resources>

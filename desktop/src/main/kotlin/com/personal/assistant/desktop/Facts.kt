@@ -1,6 +1,7 @@
 package com.personal.assistant.desktop
 
 import com.personal.assistant.lang.LanguageDetector
+import com.personal.assistant.memory.FactSync
 import com.personal.assistant.memory.Guard
 import com.personal.assistant.memory.MemoryCommand
 import com.personal.assistant.memory.MemoryContext
@@ -18,8 +19,18 @@ class Facts(file: File) {
     private var forgetting: String? = null
     private val yes = setOf("نعم", "yes")
 
+    // The window and the phone's requests come on different threads, and both rewrite the one file.
+    @Synchronized
     fun all(): List<PersonalMemory.Fact> = memory.all()
 
+    /** What the phone may copy from here. */
+    fun shared(): List<PersonalMemory.Fact> = all().filter { FactSync.travels(it) }
+
+    /** Takes what the phone sent, by the same rules; returns how many went in. */
+    @Synchronized
+    fun receive(items: List<Any?>): Int = FactSync.take(memory, items.take(FactSync.BATCH).mapNotNull { FactSync.read(it) })
+
+    @Synchronized
     fun forget(alias: String) {
         memory.forget(alias)
     }
@@ -30,6 +41,7 @@ class Facts(file: File) {
     }
 
     /** The reply when [input] is about memory, null when it is something else. */
+    @Synchronized
     fun handle(input: String): String? {
         val text = input.trim()
         val asked = forgetting

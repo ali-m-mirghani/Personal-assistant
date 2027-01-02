@@ -1,5 +1,6 @@
 package com.personal.assistant.desktop
 
+import com.personal.assistant.memory.FactSync
 import com.personal.assistant.tasks.TaskSync
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
@@ -17,6 +18,7 @@ class RemoteApi(
     private val key: () -> String?,
     private val approvals: Approvals,
     private val reminders: Reminders? = null,
+    private val facts: Facts? = null,
     /** False when the user wants what comes from the phone approved at the computer alone. */
     private val phoneMayAdd: () -> Boolean = { false },
     private val parse: (String) -> Action?,
@@ -69,6 +71,15 @@ class RemoteApi(
             }
             "/v1/remote/reminders/add" -> {
                 val here = reminders ?: return error(404, "path")
+                if (!phoneMayAdd()) return error(403, "not allowed")
+                200 to Json.write(mapOf("added" to here.receive(sent["items"] as? List<*> ?: emptyList<Any>())))
+            }
+            "/v1/remote/facts" -> {
+                val here = facts ?: return error(404, "path")
+                200 to Json.write(mapOf("items" to here.shared().map { FactSync.wire(it) }, "add" to phoneMayAdd()))
+            }
+            "/v1/remote/facts/add" -> {
+                val here = facts ?: return error(404, "path")
                 if (!phoneMayAdd()) return error(403, "not allowed")
                 200 to Json.write(mapOf("added" to here.receive(sent["items"] as? List<*> ?: emptyList<Any>())))
             }

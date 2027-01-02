@@ -200,6 +200,7 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
                     }
                 }
                 ReminderSync(remote, ::failed)
+                MemorySync(remote, ::failed)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.control_receive), Modifier.weight(1f))
                     Switch(checked = receiving, onCheckedChange = { receiving = it })

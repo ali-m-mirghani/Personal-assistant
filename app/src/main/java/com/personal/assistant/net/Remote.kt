@@ -1,6 +1,8 @@
 package com.personal.assistant.net
 
 import com.personal.assistant.data.MiniJson
+import com.personal.assistant.memory.FactSync
+import com.personal.assistant.memory.PersonalMemory
 import com.personal.assistant.tasks.TaskSync
 import java.time.ZonedDateTime
 import com.personal.assistant.tasks.Task as Reminder
@@ -18,6 +20,8 @@ class Remote(private val transport: Transport, private val keys: Keys) {
 
     /** [mayAdd] is false when the computer takes nothing from the phone without being asked there. */
     class Reminders(val items: List<Reminder>, val mayAdd: Boolean)
+
+    class Facts(val items: List<PersonalMemory.Fact>, val mayAdd: Boolean)
 
     class Refused(val code: Int) : Exception("HTTP $code")
 
@@ -59,6 +63,14 @@ class Remote(private val transport: Transport, private val keys: Keys) {
     /** Returns how many the computer did not have and took. */
     fun addReminders(items: List<Reminder>): Int = items.chunked(TaskSync.BATCH).sumOf { batch ->
         (post("reminders/add", mapOf("items" to batch.map { TaskSync.wire(it) }))["added"] as Number).toInt()
+    }
+
+    fun facts(): Facts = post("facts", emptyMap()).let { reply ->
+        Facts((reply["items"] as List<*>).mapNotNull { FactSync.read(it) }, reply["add"] == true)
+    }
+
+    fun addFacts(items: List<PersonalMemory.Fact>): Int = items.chunked(FactSync.BATCH).sumOf { batch ->
+        (post("facts/add", mapOf("items" to batch.map { FactSync.wire(it) }))["added"] as Number).toInt()
     }
 
     fun status(id: String): Status = post("state", mapOf("id" to id)).let {

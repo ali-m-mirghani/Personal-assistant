@@ -991,4 +991,7 @@
     <string name="sync_copy">انقل المحدَّد</string>
     <string name="sync_nothing">التذكيرات متطابقة في الجهازين.</string>
     <string name="sync_done">أضيف %1$d إلى الهاتف و%2$d إلى الحاسوب.</string>
+    <string name="memory_sync">قارن الذاكرة مع الحاسوب</string>
+    <string name="memory_sync_nothing">الذاكرة متطابقة في الجهازين.</string>
+    <string name="memory_sync_replaces">يستبدل: %1$s</string>
 </resources>
