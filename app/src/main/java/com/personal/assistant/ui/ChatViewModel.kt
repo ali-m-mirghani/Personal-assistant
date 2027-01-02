@@ -485,7 +485,14 @@ class ChatViewModel : ViewModel() {
             if (usePc && services != null) {
                 val mark = if (replyLang == "en") "\n\n— from your computer" else "\n\n— من حاسوبك"
                 val earlier = history.map { it.copy(content = it.content.removeSuffix(mark)) }
-                val answer = withContext(Dispatchers.IO) { services.askPc(t, earlier, replyLang == "ar") }
+                val answer = try {
+                    withContext(Dispatchers.IO) {
+                        services.askPc(t, earlier, replyLang == "ar", { if (isActive) pcText.value = it }, { !isActive })
+                    }
+                } finally {
+                    // A stopped job must not wipe what a newer one is writing.
+                    if (isActive) pcText.value = ""
+                }
                 val elsewhere = awayChat()
                 if (answer != null) {
                     val body = MessageBody.Plain(answer + mark)
@@ -835,7 +842,8 @@ class ChatViewModel : ViewModel() {
     private fun halt(announce: Boolean) {
         val job = work ?: return
         // While another chat is being answered, the live text is that chat's.
-        val written = if (detached != null) "" else partialReply.value
+        val written = if (detached != null) "" else pcText.value.ifEmpty { partialReply.value }
+        pcText.value = ""
         current = null
         work = null
         busy = false
@@ -906,6 +914,10 @@ class ChatViewModel : ViewModel() {
     }
 
     val partialReply: StateFlow<String> get() = deps?.partial ?: noPartial
+
+    /** The same, for the answer the user's computer is writing. */
+    val pcReply: StateFlow<String> get() = pcText
+    private val pcText = MutableStateFlow("")
     private val noPartial = MutableStateFlow("")
 
     private fun showSaved() {

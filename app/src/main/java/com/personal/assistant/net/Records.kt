@@ -77,4 +77,10 @@ class CountingTransport(private val inner: Transport, private val quota: Quota) 
         quota.count(host, reply.code, reply.headers["x-ratelimit-remaining-requests"] ?: reply.headers["x-ratelimit-remaining"])
         return reply
     }
+
+    override fun stream(url: String, headers: Map<String, String>, body: String, line: (String) -> Boolean): Int {
+        val code = inner.stream(url, headers, body, line)
+        quota.count(url.substringAfter("://").substringBefore('/').substringBefore('?'), code, null)
+        return code
+    }
 }

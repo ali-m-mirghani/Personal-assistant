@@ -140,24 +140,67 @@ class Services(
 
     /**
      * Asks the model on the user's computer. The text goes as written: it stays on the user's own devices.
-     * Null when the computer did not answer.
+     * Null when the computer did not answer. With [soFar], the answer is also given as it is written,
+     * until [stopped].
      */
-    fun askPc(question: String, earlier: List<LlmMessage>, arabic: Boolean): String? {
+    fun askPc(
+        question: String, earlier: List<LlmMessage>, arabic: Boolean,
+        soFar: ((String) -> Unit)? = null, stopped: () -> Boolean = { false }
+    ): String? {
         if (!pcReady) return null
         val said = earlier.takeLast(6).joinToString("\n") {
             (if (it.role == Role.USER) "User: " else "Assistant: ") + it.content.take(1500)
         }
         val user = if (said.isEmpty()) question else "Earlier conversation:\n$said\n\nNew message:\n$question"
+        val system = "You are Anvo, a helpful assistant. Reply in ${if (arabic) "Arabic" else "English"}."
+        val url = keys.get(Keys.PC_URL).trim()
+        val key = keys.get(Keys.PC_KEY).trim().ifEmpty { "local" }
+        val model = keys.get(Keys.PC_NAME).trim().ifEmpty { Keys.DEFAULT_PC_NAME }
         return try {
-            completeWith(
-                "You are Anvo, a helpful assistant. Reply in ${if (arabic) "Arabic" else "English"}.", user,
-                keys.get(Keys.PC_URL).trim(), keys.get(Keys.PC_KEY).trim().ifEmpty { "local" }, keys.get(Keys.PC_NAME).trim().ifEmpty { Keys.DEFAULT_PC_NAME }
-            ).trim().ifEmpty { null }
+            val answer = if (soFar == null) completeWith(system, user, url, key, model)
+            else streamFrom(system, user, url, key, model, soFar, stopped)
+            answer?.trim()?.ifEmpty { null }
         } catch (e: IOException) {
             null
         } catch (e: RuntimeException) {
             null
         }
+    }
+
+    /** Null when the reply broke off: half an answer is not passed on as a whole one. */
+    private fun streamFrom(
+        system: String, user: String, url: String, key: String, model: String,
+        soFar: (String) -> Unit, stopped: () -> Boolean
+    ): String? {
+        val request = mapOf(
+            "model" to model, "stream" to true,
+            "messages" to listOf(mapOf("role" to "system", "content" to system), mapOf("role" to "user", "content" to user))
+        )
+        val answer = StringBuilder()
+        // A server that ignores "stream" sends one ordinary reply instead.
+        val plain = StringBuilder()
+        var done = false
+        val code = transport.stream(
+            "${url.trimEnd('/')}/chat/completions", mapOf("Authorization" to "Bearer $key"), MiniJson.stringify(request)
+        ) { line ->
+            if (!line.startsWith("data:")) plain.appendLine(line)
+            else if (line.removePrefix("data:").trim() == "[DONE]") done = true
+            else {
+                val choice = (json(line.removePrefix("data:").trim())["choices"] as? List<*>)?.firstOrNull() as? Map<*, *>
+                val more = (choice?.get("delta") as? Map<*, *>)?.get("content") as? String
+                if (!more.isNullOrEmpty()) {
+                    answer.append(more)
+                    soFar(answer.toString())
+                }
+            }
+            !done && !stopped()
+        }
+        if (code !in 200..299) return null
+        if (answer.isEmpty() && plain.isNotBlank()) {
+            val message = map(map(list(json(plain.toString())["choices"]).firstOrNull())["message"])
+            return message["content"] as String
+        }
+        return if (done) answer.toString() else null
     }
 
     /** Idea 100: an answer written from search results. Null: no cloud model, show the results themselves. */

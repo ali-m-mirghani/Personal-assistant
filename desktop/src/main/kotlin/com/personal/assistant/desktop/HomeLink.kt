@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -111,8 +112,30 @@ class HomeLink private constructor(private val server: HttpServer, val url: Stri
             engine.setRequestProperty("Content-Type", "application/json")
             engine.outputStream.use { it.write(body) }
             val code = engine.responseCode
+            val type = engine.contentType.orEmpty()
+            if (code == 200 && type.startsWith("text/event-stream")) return relay(exchange, engine, type)
             val stream = if (code < 400) engine.inputStream else engine.errorStream
             reply(exchange, code, stream?.use { it.readBytes() } ?: ByteArray(0))
+        }
+
+        /** An answer still being written is passed on piece by piece. */
+        private fun relay(exchange: HttpExchange, engine: HttpURLConnection, type: String) {
+            exchange.responseHeaders.set("Content-Type", type)
+            exchange.sendResponseHeaders(200, 0)
+            try {
+                val input = engine.inputStream
+                val buffer = ByteArray(4096)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    exchange.responseBody.write(buffer, 0, n)
+                    exchange.responseBody.flush()
+                }
+                exchange.responseBody.close()
+            } catch (e: IOException) {
+                // The phone hung up: hanging up on the engine stops its work.
+                engine.disconnect()
+            }
         }
 
         private fun reply(exchange: HttpExchange, code: Int, body: ByteArray) {

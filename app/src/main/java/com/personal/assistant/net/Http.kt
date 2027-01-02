@@ -21,6 +21,16 @@ class HttpReply(val code: Int, val text: String, val headers: Map<String, String
 interface Transport {
     fun send(method: String, url: String, headers: Map<String, String> = emptyMap(), body: String? = null): HttpReply
 
+    /**
+     * POSTs [body] and hands over the reply line by line as it arrives; [line] returns false to hang up.
+     * Returns the status code. This plain form waits for the whole reply first.
+     */
+    fun stream(url: String, headers: Map<String, String>, body: String, line: (String) -> Boolean): Int {
+        val reply = send("POST", url, headers, body)
+        if (reply.code in 200..299) reply.text.lineSequence().all(line)
+        return reply.code
+    }
+
     /** GET, or POST when [body] is given. Returns the response text, or throws for a non-2xx status. */
     fun fetch(url: String, body: String? = null, bearer: String? = null): String {
         val headers = if (bearer == null) emptyMap() else mapOf("Authorization" to "Bearer $bearer")
@@ -92,6 +102,38 @@ class HttpsTransport(private val pinFor: (String) -> String? = { null }) : Trans
             }
         }
         throw IOException("too many redirects")
+    }
+
+    override fun stream(url: String, headers: Map<String, String>, body: String, line: (String) -> Boolean): Int {
+        if (!url.startsWith("https://", ignoreCase = true)) throw IOException("https only")
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            pinFor(url)?.let { pin(conn as HttpsURLConnection, it) }
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 300_000
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("User-Agent", "Anvo/1.0 (Android personal assistant)")
+            conn.setRequestProperty("Content-Type", "application/json")
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                // Every piece comes wrapped in its own record, so more is allowed than for one reply.
+                var seen = 0
+                val reader = conn.inputStream.bufferedReader(Charsets.UTF_8)
+                while (true) {
+                    val next = reader.readLine() ?: break
+                    seen += next.length
+                    if (seen > 4 * MAX_BYTES) throw IOException("response too large")
+                    if (!line(next)) break
+                }
+            }
+            return code
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun pin(conn: HttpsURLConnection, fingerprint: String) {

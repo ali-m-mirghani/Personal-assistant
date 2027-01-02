@@ -47,6 +47,27 @@ class PcModelTest {
         assertEquals("Bearer abc123", bearer)
     }
 
+    @Test fun givesTheAnswerAsItIsWritten() {
+        var lines = listOf(
+            """data: {"choices":[{"delta":{"role":"assistant","content":null}}]}""", "",
+            """data: {"choices":[{"delta":{"content":"hel"}}]}""", """data: {"choices":[{"delta":{"content":"lo"}}]}""", "data: [DONE]"
+        )
+        val streaming = object : Transport {
+            override fun send(method: String, url: String, headers: Map<String, String>, body: String?) =
+                HttpReply(200, lines.joinToString("\n"))
+        }
+        val services = Services(streaming, keys, Watches(Files.createTempDirectory("w").toFile()))
+        val parts = ArrayList<String>()
+        assertEquals("hello", services.askPc("hi", emptyList(), false, { parts.add(it) }))
+        assertEquals(listOf("hel", "hello"), parts)
+        // Broken off before the end.
+        lines = lines.dropLast(1)
+        assertNull(services.askPc("hi", emptyList(), false, { }))
+        // A server that does not stream.
+        lines = listOf("""{"choices":[{"message":{"content":"whole"}}]}""")
+        assertEquals("whole", services.askPc("hi", emptyList(), false, { }))
+    }
+
     @Test fun silentComputerAndOfflineGiveNull() {
         down = true
         assertNull(services.askPc("hi", emptyList(), false))

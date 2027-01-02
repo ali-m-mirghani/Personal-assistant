@@ -399,7 +399,8 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     var sheetOpen by remember { mutableStateOf(false) }
     val streamed by vm.partialReply.collectAsState()
-    val partial = if (vm.replyingElsewhere) "" else streamed
+    val fromPc by vm.pcReply.collectAsState()
+    val partial = if (vm.replyingElsewhere) "" else fromPc.ifEmpty { streamed }
     LaunchedEffect(partial.length) {
         if (partial.isNotEmpty()) {
             val total = vm.messages.size
