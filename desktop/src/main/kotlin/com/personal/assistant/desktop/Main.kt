@@ -163,6 +163,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     val reminders = remember { Reminders(File(home, ".anvo/tasks.tsv")) }
     val facts = remember { Facts(File(home, ".anvo/memory.tsv")) }
     val skills = remember { Skills(File(home, ".anvo/skills")) }
+    val projects = remember { ProjectStore(File(home, ".anvo/projects")) }
 
     fun save() {
         if (lines.isEmpty()) return
@@ -366,7 +367,11 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         // The answer's place, filled as it is written; other lines can only be added after it.
         val at = lines.size
         lines.add(Line(false, "…"))
-        val background = facts.background(prompt) + attached?.background(prompt).orEmpty() + guide
+        val background = facts.background(prompt) + attached?.background(prompt).orEmpty() + guide +
+            projects.of(chat).let { project ->
+                // One file's room at a time: an attached file comes before the project's.
+                ProjectStore.guidance(project) + project?.takeIf { attached == null }?.let { knowledge(projects.files(it.id), prompt) }.orEmpty()
+            }
         scope.launch {
             var finished = false
             val answer = mind.ask(prompt, background, { part ->
@@ -396,6 +401,9 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 820.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
                 StatusPill(mind) { page = Place.SETTINGS }
+                if (page == Place.CHAT) projects.of(chat)?.let {
+                    Text(tr("المشروع: ", "Project: ") + it.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
                 val rest = Modifier.weight(1f).fillMaxWidth()
                 when (page) {
                     Place.CHAT ->
@@ -411,6 +419,11 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                         if (approvals.offer(action, remote = false) == null) add(Line(false, tr("انتظر حتى ينتهي الأمر الجاري.", "Wait for the current command to finish.")))
                     }
                     Place.SKILLS -> SkillsPage(skills, rest)
+                    Place.PROJECTS -> ProjectsPage(projects, working, rest) { id ->
+                        val fresh = Chats.fresh(chatFolder)
+                        projects.join(id, fresh)
+                        open(fresh)
+                    }
                     Place.SETTINGS -> SettingsPage(mind, working, theme, onTheme, speaking, ::setSpeaking, version(), rest)
                 }
                 if (page == Place.CHAT) shot?.let { image ->
@@ -436,7 +449,17 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     }
 }
 
-private enum class Place { CHAT, MEMORY, REMINDERS, COMMANDS, CONNECTORS, SETTINGS, SKILLS }
+/** The parts of the project's files that share a word with the question, as one attached file. */
+private fun knowledge(files: List<File>, question: String): String {
+    val wanted = question.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).map { it.removePrefix("ال") }.filter { it.length >= 3 }
+    val matching = files.mapNotNull { (Attachment.read(it) as? Attachment.Result.Read)?.file }
+        .filter { file -> wanted.any { it in file.text.lowercase() } }
+    if (matching.isEmpty()) return ""
+    val joined = matching.joinToString("\n") { "${it.name}:\n${it.text}" }
+    return Attachment("project files", joined).background(question)
+}
+
+private enum class Place { CHAT, MEMORY, REMINDERS, COMMANDS, CONNECTORS, SETTINGS, SKILLS, PROJECTS }
 
 /** The side list of the phone, always open here: new chat, places, earlier chats, settings at the bottom. */
 @Composable
@@ -467,6 +490,7 @@ private fun Side(
             DotItem(colors.tertiary, tr("الأوامر", "Commands"), page == Place.COMMANDS) { onPlace(Place.COMMANDS) }
             DotItem(colors.primary, tr("الموصلات", "Connectors"), page == Place.CONNECTORS) { onPlace(Place.CONNECTORS) }
             DotItem(colors.secondary, tr("المهارات", "Skills"), page == Place.SKILLS) { onPlace(Place.SKILLS) }
+            DotItem(colors.tertiary, tr("المشاريع", "Projects"), page == Place.PROJECTS) { onPlace(Place.PROJECTS) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 items(chats) { entry ->
                     Row(
