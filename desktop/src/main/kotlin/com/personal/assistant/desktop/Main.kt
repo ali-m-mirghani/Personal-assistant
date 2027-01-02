@@ -244,7 +244,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         )
     }
     LaunchedEffect(Unit) {
-        mind.remote = RemoteApi({ mind.controlKey.takeIf { mind.control } }, approvals) { Action.parse(it, home, apps) }
+        mind.remote = RemoteApi({ mind.controlKey.takeIf { mind.control } }, approvals, reminders, { mind.who != Who.COMPUTER }) { Action.parse(it, home, apps) }
         mind.loadSaved()
     }
     // Reminders, including those that fell due while Anvo was closed.

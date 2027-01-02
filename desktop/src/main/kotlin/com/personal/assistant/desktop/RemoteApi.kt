@@ -1,5 +1,6 @@
 package com.personal.assistant.desktop
 
+import com.personal.assistant.tasks.TaskSync
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -15,6 +16,9 @@ import javax.imageio.ImageIO
 class RemoteApi(
     private val key: () -> String?,
     private val approvals: Approvals,
+    private val reminders: Reminders? = null,
+    /** False when the user wants what comes from the phone approved at the computer alone. */
+    private val phoneMayAdd: () -> Boolean = { false },
     private val parse: (String) -> Action?,
 ) {
     /** [key] is null while control from the phone is off: then there is nothing here. */
@@ -58,6 +62,15 @@ class RemoteApi(
                 val action = request.action
                 if (request.state == "done" && action is Action.Screenshot) reply.putAll(picture(action.file))
                 200 to Json.write(reply)
+            }
+            "/v1/remote/reminders" -> {
+                val here = reminders ?: return error(404, "path")
+                200 to Json.write(mapOf("items" to here.shared().map { TaskSync.wire(it) }, "add" to phoneMayAdd()))
+            }
+            "/v1/remote/reminders/add" -> {
+                val here = reminders ?: return error(404, "path")
+                if (!phoneMayAdd()) return error(403, "not allowed")
+                200 to Json.write(mapOf("added" to here.receive(sent["items"] as? List<*> ?: emptyList<Any>())))
             }
             else -> error(404, "path")
         }

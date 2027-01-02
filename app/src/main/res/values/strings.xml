@@ -985,4 +985,10 @@
     <string name="mind_background">You can use the app while it downloads.</string>
     <string name="mind_continue">Continue in the background</string>
     <string name="mind_change">Choose another</string>
+    <string name="sync_reminders">Compare reminders with the computer</string>
+    <string name="sync_to_phone">Only on the computer:</string>
+    <string name="sync_to_computer">Only on the phone:</string>
+    <string name="sync_copy">Copy the ticked ones</string>
+    <string name="sync_nothing">Both sides have the same reminders.</string>
+    <string name="sync_done">Added %1$d to the phone and %2$d to the computer.</string>
 </resources>

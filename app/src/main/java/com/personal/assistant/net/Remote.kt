@@ -1,6 +1,9 @@
 package com.personal.assistant.net
 
 import com.personal.assistant.data.MiniJson
+import com.personal.assistant.tasks.TaskSync
+import java.time.ZonedDateTime
+import com.personal.assistant.tasks.Task as Reminder
 
 /** The phone's side of controlling the user's own computer. Blocking; call away from the screen's thread. */
 class Remote(private val transport: Transport, private val keys: Keys) {
@@ -12,6 +15,9 @@ class Remote(private val transport: Transport, private val keys: Keys) {
 
     /** Something the computer wants done here. [go] means it was approved and is to be done now. */
     class Task(val id: String, val question: String, val kind: String, val value: String, val mayApprove: Boolean, val go: Boolean)
+
+    /** [mayAdd] is false when the computer takes nothing from the phone without being asked there. */
+    class Reminders(val items: List<Reminder>, val mayAdd: Boolean)
 
     class Refused(val code: Int) : Exception("HTTP $code")
 
@@ -44,6 +50,15 @@ class Remote(private val transport: Transport, private val keys: Keys) {
 
     fun report(id: String, result: String) {
         post("report", mapOf("id" to id, "result" to result))
+    }
+
+    fun reminders(now: ZonedDateTime = ZonedDateTime.now()): Reminders = post("reminders", emptyMap()).let { reply ->
+        Reminders((reply["items"] as List<*>).mapNotNull { TaskSync.read(it, now) }, reply["add"] == true)
+    }
+
+    /** Returns how many the computer did not have and took. */
+    fun addReminders(items: List<Reminder>): Int = items.chunked(TaskSync.BATCH).sumOf { batch ->
+        (post("reminders/add", mapOf("items" to batch.map { TaskSync.wire(it) }))["added"] as Number).toInt()
     }
 
     fun status(id: String): Status = post("state", mapOf("id" to id)).let {

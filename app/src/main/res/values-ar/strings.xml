@@ -985,4 +985,10 @@
     <string name="mind_background">يمكنك استخدام التطبيق أثناء التنزيل.</string>
     <string name="mind_continue">تابع في الخلفية</string>
     <string name="mind_change">اختر غيره</string>
+    <string name="sync_reminders">قارن التذكيرات مع الحاسوب</string>
+    <string name="sync_to_phone">في الحاسوب فقط:</string>
+    <string name="sync_to_computer">في الهاتف فقط:</string>
+    <string name="sync_copy">انقل المحدَّد</string>
+    <string name="sync_nothing">التذكيرات متطابقة في الجهازين.</string>
+    <string name="sync_done">أضيف %1$d إلى الهاتف و%2$d إلى الحاسوب.</string>
 </resources>

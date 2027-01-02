@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +55,13 @@ import com.personal.assistant.net.HttpsTransport
 import com.personal.assistant.net.Keys
 import com.personal.assistant.net.Pairing
 import com.personal.assistant.net.Remote
+import com.personal.assistant.tasks.AndroidTaskScheduler
+import com.personal.assistant.tasks.TaskSync
+import com.personal.assistant.tasks.taskStore
+import java.text.DateFormat
+import java.time.ZonedDateTime
+import java.util.Date
+import com.personal.assistant.tasks.Task as Reminder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -191,6 +199,7 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
                         Text(it, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content))
                     }
                 }
+                ReminderSync(remote, ::failed)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.control_receive), Modifier.weight(1f))
                     Switch(checked = receiving, onCheckedChange = { receiving = it })
@@ -235,6 +244,81 @@ fun ComputerControl(keys: Keys, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** What each side lacks, shown first: nothing is copied until the user presses the second button. */
+@Composable
+private fun ReminderSync(remote: Remote, failed: (Throwable) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var toPhone by remember { mutableStateOf<List<Reminder>>(emptyList()) }
+    var toComputer by remember { mutableStateOf<List<Reminder>>(emptyList()) }
+    var left by remember { mutableStateOf(setOf<Reminder>()) }
+    var message by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+
+    fun compare() {
+        working = true
+        message = ""
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val now = ZonedDateTime.now()
+                    val there = remote.reminders(now)
+                    val here = taskStore(context).all()
+                    val mine = here.mapNotNull { TaskSync.travels(it, now) }
+                    TaskSync.missing(there.items, here) to if (there.mayAdd) TaskSync.missing(mine, there.items) else emptyList()
+                }
+            }.onSuccess {
+                toPhone = it.first
+                toComputer = it.second
+                left = emptySet()
+                if (it.first.isEmpty() && it.second.isEmpty()) message = context.getString(R.string.sync_nothing)
+            }.onFailure(failed)
+            working = false
+        }
+    }
+
+    fun copy() {
+        working = true
+        val here = toPhone.filter { it !in left }
+        val there = toComputer.filter { it !in left }
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val store = taskStore(context)
+                    val scheduler = AndroidTaskScheduler(context)
+                    val added = TaskSync.missing(here, store.all()).count { draft ->
+                        store.add(draft)?.also { scheduler.schedule(it) } != null
+                    }
+                    added to if (there.isEmpty()) 0 else remote.addReminders(there)
+                }
+            }.onSuccess {
+                message = context.getString(R.string.sync_done, it.first, it.second)
+                toPhone = emptyList()
+                toComputer = emptyList()
+            }.onFailure(failed)
+            working = false
+        }
+    }
+
+    OutlinedButton(onClick = { compare() }, enabled = !working) { Text(stringResource(R.string.sync_reminders)) }
+    listOf(R.string.sync_to_phone to toPhone, R.string.sync_to_computer to toComputer).forEach { (title, items) ->
+        if (items.isNotEmpty()) Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+        items.forEach { item ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = item !in left, onCheckedChange = { left = if (it) left - item else left + item })
+                Text(
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(item.atMillis)) + "  " + item.title,
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content)
+                )
+            }
+        }
+    }
+    if (toPhone.isNotEmpty() || toComputer.isNotEmpty()) {
+        Button(onClick = { copy() }, enabled = !working) { Text(stringResource(R.string.sync_copy)) }
+    }
+    if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
 }
 
 /** The four things the computer may ask for. Says what happened, for both screens. */

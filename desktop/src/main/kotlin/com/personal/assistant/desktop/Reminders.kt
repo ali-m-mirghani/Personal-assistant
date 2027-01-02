@@ -7,6 +7,7 @@ import com.personal.assistant.tasks.Task
 import com.personal.assistant.tasks.TaskCommand
 import com.personal.assistant.tasks.TaskRules
 import com.personal.assistant.tasks.TaskStore
+import com.personal.assistant.tasks.TaskSync
 import java.io.File
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -20,6 +21,7 @@ class Reminders(file: File, private val clock: () -> ZonedDateTime = { ZonedDate
     private val yes = setOf("نعم", "yes")
 
     /** The reply when [input] is about reminders, null when it is something else. */
+    @Synchronized
     fun handle(input: String): String? {
         val text = input.trim()
         val asked = deleting
@@ -43,13 +45,28 @@ class Reminders(file: File, private val clock: () -> ZonedDateTime = { ZonedDate
         deleting = emptyList()
     }
 
+    // The window and the phone's requests come on different threads, and both rewrite the one file.
+    @Synchronized
     fun all(): List<Task> = store.all()
 
+    /** What the phone may copy from here. */
+    fun shared(): List<Task> = all().mapNotNull { TaskSync.travels(it, clock()) }
+
+    /** Adds what the phone sent and is not here yet; returns how many. */
+    @Synchronized
+    fun receive(items: List<Any?>): Int {
+        val now = clock()
+        val sent = items.take(TaskSync.BATCH).mapNotNull { TaskSync.read(it, now) }
+        return TaskSync.missing(sent, store.all()).count { store.add(it) != null }
+    }
+
+    @Synchronized
     fun remove(id: Int) {
         store.remove(id)
     }
 
     /** What is due: a single one is then dropped, a repeating one moved to its next time. */
+    @Synchronized
     fun due(): List<Task> {
         val now = clock()
         val ready = store.all().filter { it.atMillis <= now.toInstant().toEpochMilli() }
