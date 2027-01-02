@@ -88,6 +88,7 @@ import com.personal.assistant.ui.LineIcon
 import com.personal.assistant.ui.MarkState
 import java.awt.Dimension
 import java.awt.Toolkit
+import com.personal.assistant.memory.MemoryContext
 import com.personal.assistant.skills.Skills
 import java.io.File
 import java.time.LocalTime
@@ -164,6 +165,9 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     val facts = remember { Facts(File(home, ".anvo/memory.tsv")) }
     val skills = remember { Skills(File(home, ".anvo/skills")) }
     val projects = remember { ProjectStore(File(home, ".anvo/projects")) }
+    // One for each project, kept so that "forget …" and its "yes" meet in the same one.
+    val projectFacts = remember { HashMap<String, Facts>() }
+    fun memoryOf(id: String) = projectFacts.getOrPut(id) { Facts(projects.memory(id)) }
 
     fun save() {
         if (lines.isEmpty()) return
@@ -211,6 +215,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         lines.addAll(ChatStore.load(file))
         mind.recall(Chats.turns(lines))
         facts.cancel()
+        projectFacts.values.forEach { it.cancel() }
         shot = null
         attached = null
         page = Place.CHAT
@@ -279,6 +284,9 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         Speech.stop()
         page = Place.CHAT
         add(Line(true, text))
+        val project = projects.of(chat)
+        // A project's chat remembers into the project.
+        val here = project?.let { memoryOf(it.id) } ?: facts
         // Skill commands first: their phrases are exact.
         var prompt = text
         var guide = ""
@@ -288,6 +296,10 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                 val skill = skills.find(command.name)
                 if (skill == null || !skill.enabled) {
                     reply(tr("لا مهارة مفعّلة بهذا الاسم. راجع صفحة المهارات.", "No enabled skill with that name. See the Skills page."))
+                    return
+                }
+                if (project != null && skill.id !in project.skills) {
+                    reply(tr("المهارة غير مفعّلة لهذا المشروع. فعّلها من صفحة المشاريع.", "The skill is not on for this project. Switch it on on the Projects page."))
                     return
                 }
                 if (!mind.ready) {
@@ -335,11 +347,11 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
             // First, as its phrases are exact: "delete task x" must not be read as a file.
             val about = reminders.handle(text)
             if (about != null) {
-                facts.cancel()
+                here.cancel()
                 reply(about)
                 return
             }
-            val remembered = facts.handle(text)
+            val remembered = here.handle(text)
             if (remembered != null) {
                 reply(remembered)
                 return
@@ -355,7 +367,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
             }
         } else {
             reminders.cancel()
-            facts.cancel()
+            here.cancel()
         }
         val known = if (one) Answers.known(text) else null
         if (known != null || !mind.ready) {
@@ -367,11 +379,14 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         // The answer's place, filled as it is written; other lines can only be added after it.
         val at = lines.size
         lines.add(Line(false, "…"))
-        val background = facts.background(prompt) + attached?.background(prompt).orEmpty() + guide +
-            projects.of(chat).let { project ->
-                // One file's room at a time: an attached file comes before the project's.
-                ProjectStore.guidance(project) + project?.takeIf { attached == null }?.let { knowledge(projects.files(it.id), prompt) }.orEmpty()
-            }
+        // As on the phone: a project knows its own, and the general too when linked.
+        val general = if (project == null || project.linked) facts.lines() else emptyList()
+        val own = project?.let { here.lines() }
+            ?: projects.all().filter { it.linked }.flatMap { memoryOf(it.id).lines() }
+        val background = MemoryContext.build((general + own).distinct(), emptyList(), prompt) + attached?.background(prompt).orEmpty() + guide +
+            ProjectStore.guidance(project) +
+            // One file's room at a time: an attached file comes before the project's.
+            project?.takeIf { attached == null }?.let { knowledge(projects.files(it.id), prompt) }.orEmpty()
         scope.launch {
             var finished = false
             val answer = mind.ask(prompt, background, { part ->
@@ -419,7 +434,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                         if (approvals.offer(action, remote = false) == null) add(Line(false, tr("انتظر حتى ينتهي الأمر الجاري.", "Wait for the current command to finish.")))
                     }
                     Place.SKILLS -> SkillsPage(skills, rest)
-                    Place.PROJECTS -> ProjectsPage(projects, working, rest) { id ->
+                    Place.PROJECTS -> ProjectsPage(projects, skills, ::memoryOf, working, rest) { id ->
                         val fresh = Chats.fresh(chatFolder)
                         projects.join(id, fresh)
                         open(fresh)

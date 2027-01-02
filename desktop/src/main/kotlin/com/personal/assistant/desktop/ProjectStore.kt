@@ -7,7 +7,8 @@ import java.io.File
  * chats that belong to it. Deleting a project leaves its chats.
  */
 class ProjectStore(private val folder: File) {
-    data class Project(val id: String, val name: String, val instructions: String)
+    /** [linked]: memory is shared with the general one, both ways. [skills]: the ones its chats may use. */
+    data class Project(val id: String, val name: String, val instructions: String, val linked: Boolean, val skills: Set<String>)
 
     private fun dir(id: String) = File(folder, id)
 
@@ -16,7 +17,11 @@ class ProjectStore(private val folder: File) {
     fun get(id: String): Project? {
         if (!ID.matches(id)) return null
         val name = text(File(dir(id), "name.txt")).trim()
-        return if (name.isEmpty()) null else Project(id, name, text(File(dir(id), "instructions.txt")))
+        if (name.isEmpty()) return null
+        return Project(
+            id, name, text(File(dir(id), "instructions.txt")), File(dir(id), "linked.txt").isFile,
+            text(File(dir(id), "skills.txt")).lines().filter { it.isNotEmpty() }.toSet(),
+        )
     }
 
     fun all(): List<Project> = folder.list().orEmpty().mapNotNull { get(it) }.sortedBy { it.id.toLong() }
@@ -32,6 +37,19 @@ class ProjectStore(private val folder: File) {
 
     fun instruct(id: String, instructions: String): Boolean = get(id) != null &&
         runCatching { File(dir(id), "instructions.txt").writeText(instructions.take(4000)) }.isSuccess
+
+    fun link(id: String, on: Boolean) {
+        if (get(id) == null) return
+        runCatching { File(dir(id), "linked.txt").let { if (on) it.writeText("") else it.delete() } }
+    }
+
+    fun allow(id: String, skill: String, on: Boolean) {
+        val now = get(id)?.skills ?: return
+        runCatching { File(dir(id), "skills.txt").writeText((if (on) now + skill else now - skill).joinToString("\n")) }
+    }
+
+    /** Where the project keeps its own memory. */
+    fun memory(id: String) = File(dir(id), "memory.tsv")
 
     fun files(id: String): List<File> =
         if (get(id) == null) emptyList() else File(dir(id), "files").listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }

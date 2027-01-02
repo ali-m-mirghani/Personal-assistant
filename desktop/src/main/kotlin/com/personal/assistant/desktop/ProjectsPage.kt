@@ -2,8 +2,11 @@ package com.personal.assistant.desktop
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -12,14 +15,21 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.personal.assistant.skills.Skills
 
 /** Making projects, their instructions and files, and starting a chat inside one. */
 @Composable
-fun ProjectsPage(store: ProjectStore, busy: Boolean, modifier: Modifier, onChat: (String) -> Unit) {
+fun ProjectsPage(
+    store: ProjectStore, skills: Skills, memoryOf: (String) -> Facts,
+    busy: Boolean, modifier: Modifier, onChat: (String) -> Unit,
+) {
     var all by remember { mutableStateOf(store.all()) }
     var name by remember { mutableStateOf("") }
     var doomed by remember { mutableStateOf("") }
+    val offered = remember { skills.all() }
 
     Page(tr("المشاريع", "Projects"), modifier) {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(tr("اسم مشروع جديد", "New project name")) }, singleLine = true)
@@ -35,6 +45,9 @@ fun ProjectsPage(store: ProjectStore, busy: Boolean, modifier: Modifier, onChat:
                 var saved by remember { mutableStateOf(project.instructions) }
                 var files by remember { mutableStateOf(store.files(project.id)) }
                 var problem by remember { mutableStateOf("") }
+                var linked by remember { mutableStateOf(project.linked) }
+                var allowed by remember { mutableStateOf(project.skills) }
+                var facts by remember { mutableStateOf(memoryOf(project.id).all()) }
                 Section(project.name) {
                     OutlinedTextField(
                         instructions, { instructions = it.take(4000) }, Modifier.fillMaxWidth(),
@@ -47,6 +60,28 @@ fun ProjectsPage(store: ProjectStore, busy: Boolean, modifier: Modifier, onChat:
                         Row {
                             Text(file.name, Modifier.weight(1f))
                             TextButton(onClick = { store.remove(project.id, file.name); files = store.files(project.id) }) { Text("✕") }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(linked, { store.link(project.id, it); linked = it })
+                        Text(tr("مشاركة الذاكرة مع العامة", "Share memory with the general one"), Modifier.padding(start = 8.dp))
+                    }
+                    facts.forEach { fact ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${fact.alias}: ${fact.name}", Modifier.weight(1f))
+                            TextButton(onClick = {
+                                memoryOf(project.id).forget(fact.alias)
+                                facts = memoryOf(project.id).all()
+                            }) { Text("✕") }
+                        }
+                    }
+                    offered.forEach { skill ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(skill.id in allowed, { on ->
+                                store.allow(project.id, skill.id, on)
+                                allowed = store.get(project.id)?.skills.orEmpty()
+                            })
+                            Text(tr("مهارة: ", "Skill: ") + skill.name)
                         }
                     }
                     if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
@@ -68,7 +103,7 @@ fun ProjectsPage(store: ProjectStore, busy: Boolean, modifier: Modifier, onChat:
                                 store.delete(project.id)
                                 all = store.all()
                             }
-                        }) { Text(if (doomed == project.id) tr("احذف؟ تبقى محادثاته", "Delete? Its chats stay") else tr("حذف", "Delete")) }
+                        }) { Text(if (doomed == project.id) tr("احذف؟ تبقى محادثاته وتُحذف ذاكرته", "Delete? Chats stay, its memory goes") else tr("حذف", "Delete")) }
                     }
                 }
             }

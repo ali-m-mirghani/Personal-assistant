@@ -4,7 +4,6 @@ import com.personal.assistant.lang.LanguageDetector
 import com.personal.assistant.memory.FactSync
 import com.personal.assistant.memory.Guard
 import com.personal.assistant.memory.MemoryCommand
-import com.personal.assistant.memory.MemoryContext
 import com.personal.assistant.memory.MemoryRules
 import com.personal.assistant.memory.PersonalMemory
 import java.io.File
@@ -62,9 +61,8 @@ class Facts(file: File) {
         }
     }
 
-    /** What the model is given beside [query]; empty when there is nothing. */
-    fun background(query: String): String =
-        MemoryContext.build(memory.all().map { "${it.alias}: ${it.name}" }, emptyList(), query)
+    /** The facts as the model reads them. */
+    fun lines(): List<String> = all().map { "${it.alias}: ${it.name}" }
 
     private fun remember(command: MemoryCommand.Remember, ar: Boolean): String {
         val said = command.alias + " " + command.name
