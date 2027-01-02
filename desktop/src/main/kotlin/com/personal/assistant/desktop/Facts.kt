@@ -18,6 +18,12 @@ class Facts(file: File) {
     private var forgetting: String? = null
     private val yes = setOf("نعم", "yes")
 
+    fun all(): List<PersonalMemory.Fact> = memory.all()
+
+    fun forget(alias: String) {
+        memory.forget(alias)
+    }
+
     /** Anything else said in between withdraws the question. */
     fun cancel() {
         forgetting = null

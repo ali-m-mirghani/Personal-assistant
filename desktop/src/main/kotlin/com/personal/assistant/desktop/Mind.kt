@@ -10,6 +10,11 @@ import kotlinx.coroutines.withContext
 
 /** The loaded model and the conversation with it, as the window sees them. */
 class Mind {
+    /** Picks up an earlier conversation. */
+    fun recall(turns: List<Pair<String, String>>) {
+        history = turns
+    }
+
     /** Drops what the model remembers of the conversation. */
     fun forget() {
         history = emptyList()

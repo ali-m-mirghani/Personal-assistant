@@ -7,6 +7,8 @@ on:
     paths:
       - 'desktop/**'
       - 'core/**'
+      - 'app/src/main/java/com/personal/assistant/ui/AnvoMark.kt'
+      - 'app/src/main/java/com/personal/assistant/ui/LineIcons.kt'
       - 'gradle/**'
       - '*.gradle.kts'
       - 'version.properties'

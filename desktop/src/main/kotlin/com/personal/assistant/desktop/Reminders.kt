@@ -38,6 +38,12 @@ class Reminders(file: File, private val clock: () -> ZonedDateTime = { ZonedDate
         }
     }
 
+    fun all(): List<Task> = store.all()
+
+    fun remove(id: Int) {
+        store.remove(id)
+    }
+
     /** What is due: a single one is then dropped, a repeating one moved to its next time. */
     fun due(): List<Task> {
         val now = clock()

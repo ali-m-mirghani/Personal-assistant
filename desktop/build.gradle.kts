@@ -28,9 +28,17 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 }
 
+// The flower and the icons are drawn by the phone's own files: one drawing, two screens.
+val phoneDrawing by tasks.registering(Sync::class) {
+    from(rootProject.file("app/src/main/java/com/personal/assistant/ui")) { include("AnvoMark.kt", "LineIcons.kt") }
+    into(layout.buildDirectory.dir("phone-drawing"))
+}
+kotlin.sourceSets.named("main") { kotlin.srcDir(phoneDrawing) }
+
 // The window reads its version number from the same single file as the phone.
 tasks.processResources {
     from(rootProject.file("version.properties"))
+    from(rootProject.file("app/src/main/res/font")) { into("font") }
 }
 
 compose.desktop {
