@@ -69,6 +69,8 @@ fun Attachments(
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    var toolForm by rememberSaveable { mutableStateOf(false) }
+    if (toolForm) McpFormDialog(onClose = { toolForm = false }, onSend = { toolForm = false; onCommand(it) })
 
     var reading by remember { mutableStateOf(false) }
     if (reading) Text(stringResource(R.string.attach_reading), modifier = Modifier.padding(horizontal = 20.dp))
@@ -177,7 +179,8 @@ fun Attachments(
 
                 OnlineGrids(
                     onSend = { onClose(); onCommand(it) },
-                    onFill = { onClose(); onFill(it) }
+                    onFill = { onClose(); onFill(it) },
+                    onForm = { onClose(); toolForm = true }
                 )
             }
         }
@@ -191,7 +194,7 @@ private val OnlineBlue = Color(0xFF5AA9E6)
 
 /** What works over the internet. An item with a missing detail only fills the input box. */
 @Composable
-private fun OnlineGrids(onSend: (String) -> Unit, onFill: (String) -> Unit) {
+private fun OnlineGrids(onSend: (String) -> Unit, onFill: (String) -> Unit, onForm: () -> Unit) {
     @Composable
     fun send(glyph: Glyph, label: Int, command: Int): SheetItem {
         val text = stringResource(command)
@@ -229,7 +232,8 @@ private fun OnlineGrids(onSend: (String) -> Unit, onFill: (String) -> Unit) {
             fill(Glyph.PAGE, R.string.menu_notion, R.string.cmd_notion),
             fill(Glyph.PLANE, R.string.menu_telegram, R.string.cmd_telegram),
             fill(Glyph.HOME, R.string.menu_home, R.string.cmd_home),
-            send(Glyph.PLUG, R.string.menu_mcp, R.string.cmd_mcp)
+            send(Glyph.PLUG, R.string.menu_mcp, R.string.cmd_mcp),
+            SheetItem(Glyph.PLUG, R.string.menu_mcp_form, onForm)
         ),
         OnlineBlue
     )

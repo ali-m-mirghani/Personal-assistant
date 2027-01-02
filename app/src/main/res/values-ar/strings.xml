@@ -1003,4 +1003,14 @@
     <string name="mcp_sign_out">خروج</string>
     <string name="mcp_use">استعمل هذه</string>
     <string name="mcp_in_use">المستعملة</string>
+    <string name="menu_mcp_form">نموذج أداة</string>
+    <string name="mcp_form_pick">اختر أداة</string>
+    <string name="mcp_form_loading">جارٍ التحميل…</string>
+    <string name="mcp_form_next">متابعة</string>
+    <string name="mcp_form_cancel">إلغاء</string>
+    <string name="mcp_form_back">رجوع</string>
+    <string name="mcp_form_setup">فعّل الاتصال بالإنترنت ووصّل خدمة أولاً.</string>
+    <string name="mcp_form_failed">تعذرت قراءة الأدوات</string>
+    <string name="mcp_form_none">لا توجد أدوات.</string>
+    <string name="mcp_form_bad">راجع هذا الحقل</string>
 </resources>

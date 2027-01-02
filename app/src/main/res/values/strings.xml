@@ -1003,4 +1003,14 @@
     <string name="mcp_sign_out">Sign out</string>
     <string name="mcp_use">Use this one</string>
     <string name="mcp_in_use">in use</string>
+    <string name="menu_mcp_form">Tool form</string>
+    <string name="mcp_form_pick">Choose a tool</string>
+    <string name="mcp_form_loading">Loading…</string>
+    <string name="mcp_form_next">Continue</string>
+    <string name="mcp_form_cancel">Cancel</string>
+    <string name="mcp_form_back">Back</string>
+    <string name="mcp_form_setup">Turn on online features and connect a service first.</string>
+    <string name="mcp_form_failed">Could not read the tools</string>
+    <string name="mcp_form_none">No tools found.</string>
+    <string name="mcp_form_bad">Check this field</string>
 </resources>

@@ -21,6 +21,23 @@ class Mcp(private val transport: Transport, private val url: String, private val
         }
     }
 
+    /** The tools with their schemas, for the form. A few pages at most. */
+    fun catalog(): List<McpTool> {
+        val all = mutableListOf<McpTool>()
+        var cursor: String? = null
+        var pages = 0
+        do {
+            val params: Map<String, Any?> = cursor?.let { mapOf("cursor" to it) } ?: emptyMap()
+            val result = call("tools/list", params, null)
+            list(result["tools"]).map { map(it) }.forEach {
+                val name = it["name"] as? String ?: return@forEach
+                all.add(McpTool(name, (it["description"] as? String).orEmpty(), map(it["inputSchema"])))
+            }
+            cursor = (result["nextCursor"] as? String)?.takeIf { it.isNotEmpty() }
+        } while (cursor != null && ++pages < 5)
+        return all
+    }
+
     fun run(tool: String, arguments: Map<*, *>): String {
         val result = call("tools/call", mapOf("name" to tool, "arguments" to arguments), tool)
         val text = list(result["content"]).map { map(it) }.mapNotNull { it["text"] as? String }.joinToString("\n")
