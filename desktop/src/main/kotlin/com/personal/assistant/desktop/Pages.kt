@@ -32,6 +32,9 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlin.system.exitProcess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** What to do once, on both devices, for the phone to use this computer's model. */
 @Composable
@@ -199,8 +202,58 @@ fun SettingsPage(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+        Updater.folder?.let { UpdateSection(it, mind, free, version) }
         Text("Anvo $version", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun UpdateSection(install: File, mind: Mind, free: Boolean, version: String) {
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<Updater.Result?>(null) }
+    var unpacking by remember { mutableStateOf(false) }
+    Section("التحديث") {
+        Text(
+            "نزّل Anvo-windows.zip من مستودعك، ثم اختره هنا. لا تختر ملفاً من مصدر آخر: ما فيه سيعمل على حاسوبك.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (Updater.log.isFile) Text("لم يكتمل التحديث الأخير، وبقيت النسخة السابقة.", style = MaterialTheme.typography.bodySmall)
+        when (val now = result) {
+            is Updater.Result.Ready -> {
+                Text("من $version إلى ${now.version}. يُغلق Anvo ثم يفتح من جديد.", style = MaterialTheme.typography.bodyMedium)
+                PillButton("حدّث وأعد التشغيل", enabled = free) {
+                    Updater.start(install)
+                    Speech.stop()
+                    mind.close()
+                    exitProcess(0)
+                }
+                TextButton(onClick = {
+                    Updater.discard(install)
+                    result = null
+                }) { Text("إلغاء") }
+            }
+            else -> {
+                if (now is Updater.Result.Refused) Text(now.why, style = MaterialTheme.typography.bodySmall)
+                if (unpacking) Text("يفك الملف…")
+                else PillButton("اختر ملف التحديث", enabled = free) {
+                    pickUpdate()?.let { zip ->
+                        unpacking = true
+                        scope.launch {
+                            result = withContext(Dispatchers.IO) { Updater.prepare(zip, install) }
+                            unpacking = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun pickUpdate(): File? {
+    val dialog = FileDialog(null as Frame?, "Anvo-windows.zip", FileDialog.LOAD)
+    dialog.file = "*.zip"
+    dialog.isVisible = true
+    return dialog.file?.let { File(dialog.directory, it) }
 }
 
 @Composable

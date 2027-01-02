@@ -100,3 +100,30 @@ jobs:
           name: Anvo-screen
           path: screen
           if-no-files-found: ignore
+
+      # The update's folder swap, run for real on copies. Also that the folder holds only what it expects.
+      - name: Try the update script
+        shell: pwsh
+        run: |
+          $built = "desktop/build/compose/binaries/main/app/Anvo"
+          $extra = Get-ChildItem $built -Force | Where-Object { $_.Name -notin 'Anvo.exe','Anvo.ico','app','runtime' }
+          if ($extra) { throw "The updater does not know: $($extra.Name -join ', ')" }
+
+          $work = Join-Path $env:RUNNER_TEMP "update test"
+          New-Item -ItemType Directory -Force $work | Out-Null
+          Copy-Item $built "$work/Anvo" -Recurse
+          Copy-Item $built "$work/Anvo.new" -Recurse
+          Set-Content "$work/Anvo.new/app/mark.txt" new
+
+          $env:ANVO_DIR = "$work\Anvo"
+          $env:ANVO_NEW = "$work\Anvo.new"
+          $env:ANVO_PIDS = ""
+          $env:ANVO_LOG = "$work\update.log"
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PWD/desktop/src/main/resources/update.ps1"
+          Start-Sleep -Seconds 5
+          taskkill /F /IM Anvo.exe 2>$null
+
+          if (Test-Path "$work\update.log") { Get-Content "$work\update.log"; throw "the script failed" }
+          if (-not (Test-Path "$work\Anvo\app\mark.txt")) { throw "the new folder is not in place" }
+          if (-not (Test-Path "$work\Anvo.old\Anvo.exe")) { throw "the old folder was not kept" }
+          exit 0
