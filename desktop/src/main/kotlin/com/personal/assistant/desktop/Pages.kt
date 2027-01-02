@@ -170,6 +170,10 @@ fun SettingsPage(
     val scope = rememberCoroutineScope()
     val free = !mind.loading && !busy
     Page(tr("الإعدادات", "Settings"), modifier) {
+        Section(tr("الإملاء", "Dictation")) {
+            Text(tr("يعمل دون إنترنت بنموذج Whisper تختاره من جهازك.", "Works offline with a Whisper model you pick from this computer."))
+            TextButton(onClick = { pickWhisperModel() }) { Text(tr("اختر نموذج Whisper", "Choose the Whisper model")) }
+        }
         Section(tr("النموذج", "Model")) {
             Text(mind.status, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), maxLines = 8)
             PillButton(tr("اختر نموذجاً", "Choose a model"), enabled = free) { pickModel()?.let { file -> scope.launch { mind.load(file) } } }

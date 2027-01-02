@@ -13,6 +13,7 @@ on:
       - '*.gradle.kts'
       - 'version.properties'
       - 'third_party/llama.cpp'
+      - 'third_party/whisper.cpp'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 
@@ -28,12 +29,14 @@ jobs:
         run: |
           git submodule update --init --depth 1 third_party/llama.cpp
           echo "LLAMA_SHA=$(git -C third_party/llama.cpp rev-parse HEAD)" >> "$GITHUB_ENV"
+          git submodule update --init --depth 1 third_party/whisper.cpp
+          echo "WHISPER_SHA=$(git -C third_party/whisper.cpp rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - uses: actions/cache@v4
         id: engine
         with:
           path: desktop/resources/windows
-          key: engine-v1-${{ runner.os }}-${{ env.LLAMA_SHA }}
+          key: engine-v2-${{ runner.os }}-${{ env.LLAMA_SHA }}-${{ env.WHISPER_SHA }}
 
       # One self-contained exe: static runtime, no OpenMP, and not tuned to the build machine's CPU.
       - name: Build the model engine
@@ -48,6 +51,17 @@ jobs:
           cmake --build engine --config Release --target llama-server --parallel 4
           mkdir -p desktop/resources/windows
           cp "$(find engine -name llama-server.exe | head -1)" desktop/resources/windows/
+
+      - name: Build the speech engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cmake -S third_party/whisper.cpp -B speech -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
+            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+          cmake --build speech --config Release --target whisper-cli --parallel 4
+          cp "$(find speech -name whisper-cli.exe | head -1)" desktop/resources/windows/
 
       - uses: actions/setup-java@v4
         with:
@@ -77,6 +91,10 @@ jobs:
           if (-not $engine) { throw "llama-server.exe is not in the folder" }
           & $engine.FullName --version
           if ($LASTEXITCODE -ne 0) { throw "llama-server does not run: $LASTEXITCODE" }
+          $speech = Get-ChildItem $folder -Recurse -Filter whisper-cli.exe | Select-Object -First 1
+          if (-not $speech) { throw "whisper-cli.exe is not in the folder" }
+          & $speech.FullName --help
+          if ($LASTEXITCODE -ne 0) { throw "whisper-cli does not run: $LASTEXITCODE" }
 
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "screen left as it is" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

@@ -450,7 +450,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                 }
                 if (page == Place.CHAT) {
                     attached?.let { FileChip(it) { attached = null } }
-                    Composer(working, if (busy) ({ stop.set(true) }) else null, ::send, onAttach = {
+                    Composer(working, if (busy) ({ stop.set(true) }) else null, ::send, onProblem = { add(Line(false, it)) }, onAttach = {
                         pickTextFile()?.let { file ->
                             when (val result = Attachment.read(file)) {
                                 is Attachment.Result.Read -> attached = result.file
@@ -645,7 +645,7 @@ private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) ->
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> Unit, onAttach: () -> Unit) {
+private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> Unit, onProblem: (String) -> Unit, onAttach: () -> Unit) {
     var input by remember { mutableStateOf(TextFieldValue()) }
     val colors = MaterialTheme.colorScheme
     val own = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, textDirection = TextDirection.Content)
@@ -692,6 +692,13 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
                     field()
                 }
             },
+        )
+        DictationButton(
+            onText = { words ->
+                val all = if (input.text.isBlank()) words else input.text.trimEnd() + " " + words
+                input = TextFieldValue(all, TextRange(all.length))
+            },
+            onProblem = onProblem,
         )
         if (onStop != null) RoundAction(true, onStop) { Box(Modifier.size(14.dp).background(Color.White)) }
         else RoundAction(!busy, ::send) { LineIcon(Glyph.PLANE, Color.White, description = tr("إرسال", "Send")) }
