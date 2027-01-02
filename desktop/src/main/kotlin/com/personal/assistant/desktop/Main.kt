@@ -61,6 +61,11 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -271,28 +276,35 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         Speech.stop()
         page = Place.CHAT
         add(Line(true, text))
-        // First, as its phrases are exact: "delete task x" must not be read as a file.
-        val about = reminders.handle(text)
-        if (about != null) {
+        // A command is one line. Several lines are something written or pasted, and only the model reads them.
+        val one = '\n' !in text
+        if (one) {
+            // First, as its phrases are exact: "delete task x" must not be read as a file.
+            val about = reminders.handle(text)
+            if (about != null) {
+                facts.cancel()
+                reply(about)
+                return
+            }
+            val remembered = facts.handle(text)
+            if (remembered != null) {
+                reply(remembered)
+                return
+            }
+            val action = Action.parse(text, home, apps)
+            if (action is Action.Phone && !mind.control) {
+                add(Line(false, "فعّل «التحكم من الهاتف» أولاً."))
+                return
+            }
+            if (action != null) {
+                if (approvals.offer(action, remote = false) == null) add(Line(false, "انتظر حتى ينتهي الأمر الجاري."))
+                return
+            }
+        } else {
+            reminders.cancel()
             facts.cancel()
-            reply(about)
-            return
         }
-        val remembered = facts.handle(text)
-        if (remembered != null) {
-            reply(remembered)
-            return
-        }
-        val action = Action.parse(text, home, apps)
-        if (action is Action.Phone && !mind.control) {
-            add(Line(false, "فعّل «التحكم من الهاتف» أولاً."))
-            return
-        }
-        if (action != null) {
-            if (approvals.offer(action, remote = false) == null) add(Line(false, "انتظر حتى ينتهي الأمر الجاري."))
-            return
-        }
-        val known = Answers.known(text)
+        val known = if (one) Answers.known(text) else null
         if (known != null || !mind.ready) {
             reply(known ?: Answers.noModel(text))
             return
@@ -534,14 +546,14 @@ private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) ->
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> Unit, onAttach: () -> Unit) {
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(TextFieldValue()) }
     val colors = MaterialTheme.colorScheme
     val own = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, textDirection = TextDirection.Content)
 
     fun send() {
-        val text = input.trim()
+        val text = input.text.trim()
         if (text.isEmpty() || busy) return
-        input = ""
+        input = TextFieldValue()
         onSend(text)
     }
 
@@ -558,19 +570,25 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
         BasicTextField(
             value = input,
             onValueChange = { input = it },
-            singleLine = true,
+            maxLines = 6,
             textStyle = own,
             cursorBrush = SolidColor(colors.primary),
             modifier = Modifier.weight(1f).padding(end = 8.dp).onPreviewKeyEvent {
-                if (it.key != Key.Enter) false
+                if (it.key != Key.Enter && it.key != Key.NumPadEnter) false
                 else {
-                    if (it.type == KeyEventType.KeyDown) send()
+                    if (it.type == KeyEventType.KeyDown) {
+                        if (!it.isShiftPressed) send()
+                        else input.selection.let { at ->
+                            // Put in by hand: the field does not break a line on Shift+Enter by itself.
+                            input = TextFieldValue(input.text.replaceRange(at.min, at.max, "\n"), TextRange(at.min + 1))
+                        }
+                    }
                     true
                 }
             },
             decorationBox = { field ->
                 Box {
-                    if (input.isEmpty()) Text("اكتب هنا", color = colors.onSurfaceVariant)
+                    if (input.text.isEmpty()) Text("اكتب هنا — Shift+Enter لسطر جديد", color = colors.onSurfaceVariant)
                     field()
                 }
             },
@@ -578,6 +596,22 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
         if (onStop != null) RoundAction(true, onStop) { Box(Modifier.size(14.dp).background(Color.White)) }
         else RoundAction(!busy, ::send) { LineIcon(Glyph.PLANE, Color.White, description = "إرسال") }
     }
+}
+
+/** Takes the whole answer, as the model wrote it. */
+@Composable
+private fun CopyWord(text: String) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(text) { mutableStateOf(false) }
+    Text(
+        if (copied) "نُسخ" else "نسخ",
+        Modifier.padding(top = 6.dp).clickable {
+            clipboard.setText(AnnotatedString(text))
+            copied = true
+        },
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelMedium,
+    )
 }
 
 /** The file that goes with each question until it is taken off. */
@@ -614,7 +648,10 @@ private fun Talk(lines: List<Line>, thinking: Boolean, modifier: Modifier) {
                 }
             } else if (thinking && index == lines.lastIndex) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AnvoMark(120.dp, state = MarkState.THINKING, prism = true)
-            } else if (line.rich) Rich(line.text, colors.onBackground, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+            } else if (line.rich) Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                Rich(line.text, colors.onBackground, Modifier.fillMaxWidth())
+                CopyWord(line.text)
+            }
             else SelectionContainer {
                 Text(line.text, Modifier.fillMaxWidth().padding(horizontal = 4.dp), color = colors.onBackground, style = own)
             }

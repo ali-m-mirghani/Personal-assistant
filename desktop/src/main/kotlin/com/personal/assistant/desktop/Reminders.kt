@@ -38,6 +38,11 @@ class Reminders(file: File, private val clock: () -> ZonedDateTime = { ZonedDate
         }
     }
 
+    /** Forgets a delete that waits for "yes". */
+    fun cancel() {
+        deleting = emptyList()
+    }
+
     fun all(): List<Task> = store.all()
 
     fun remove(id: Int) {
