@@ -102,12 +102,13 @@ private val chatFolder = File(home, ".anvo/chats")
 private val oldChat = File(home, ".anvo/chat.json")
 private val themeFile = File(home, ".anvo/theme.txt")
 private val actionLog = File(home, ".anvo/actions.log")
+private val speakMark = File(home, ".anvo/speak.txt")
 
 fun main() = application {
     val mind = remember { Mind() }
     val frame = rememberWindowState(size = DpSize(1100.dp, 750.dp))
     var theme by remember { mutableStateOf(runCatching { themeFile.readText().trim() }.getOrDefault("auto")) }
-    Window(onCloseRequest = { mind.close(); exitApplication() }, state = frame, title = "Anvo ${version()}") {
+    Window(onCloseRequest = { Speech.stop(); mind.close(); exitApplication() }, state = frame, title = "Anvo ${version()}") {
         LaunchedEffect(Unit) { this@Window.window.minimumSize = Dimension(900, 600) }
         val dark = when (theme) {
             "light" -> false
@@ -167,7 +168,36 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         save()
     }
 
+    var speaking by remember { mutableStateOf(speakMark.isFile) }
+    // Said once: Windows without an Arabic voice would repeat it after every answer.
+    var voiceMissingSaid by remember { mutableStateOf(false) }
+
+    // Answers and reminders only: what a command returns can be a whole file.
+    fun aloud(text: String) {
+        if (!speaking) return
+        Speech.say(text) {
+            SwingUtilities.invokeLater {
+                if (!voiceMissingSaid) {
+                    voiceMissingSaid = true
+                    add(Line(false, "لا يوجد في ويندوز صوت عربي يمكن لـ Anvo استعماله. يمكنك إضافته من: الإعدادات، الوقت واللغة، الكلام."))
+                }
+            }
+        }
+    }
+
+    fun reply(text: String) {
+        add(Line(false, text))
+        aloud(text)
+    }
+
+    fun setSpeaking(on: Boolean) {
+        speaking = on
+        if (!on) Speech.stop()
+        runCatching { speakMark.parentFile.mkdirs(); if (on) speakMark.writeText("") else speakMark.delete() }
+    }
+
     fun open(file: File) {
+        Speech.stop()
         chat = file
         lines.clear()
         lines.addAll(ChatStore.load(file))
@@ -221,6 +251,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                 if (due.isNotEmpty()) {
                     due.forEach { add(Line(false, "⏰ ${reminders.time(it)}  ${it.title}")) }
                     page = Place.CHAT
+                    aloud(due.joinToString("\n") { it.title })
                     stepAside(false)
                     Toolkit.getDefaultToolkit().beep()
                 }
@@ -237,18 +268,19 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
     }
 
     fun send(text: String) {
+        Speech.stop()
         page = Place.CHAT
         add(Line(true, text))
         // First, as its phrases are exact: "delete task x" must not be read as a file.
         val about = reminders.handle(text)
         if (about != null) {
             facts.cancel()
-            add(Line(false, about))
+            reply(about)
             return
         }
         val remembered = facts.handle(text)
         if (remembered != null) {
-            add(Line(false, remembered))
+            reply(remembered)
             return
         }
         val action = Action.parse(text, home, apps)
@@ -262,7 +294,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         }
         val known = Answers.known(text)
         if (known != null || !mind.ready) {
-            add(Line(false, known ?: Answers.noModel(text)))
+            reply(known ?: Answers.noModel(text))
             return
         }
         busy = true
@@ -279,6 +311,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
             finished = true
             lines[at] = Line(false, answer, rich = true)
             save()
+            aloud(answer)
             busy = false
         }
     }
@@ -307,7 +340,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                     Place.MEMORY -> MemoryPage(facts, rest)
                     Place.REMINDERS -> RemindersPage(reminders, rest)
                     Place.COMMANDS -> CommandsPage(rest, ::send)
-                    Place.SETTINGS -> SettingsPage(mind, working, theme, onTheme, version(), rest)
+                    Place.SETTINGS -> SettingsPage(mind, working, theme, onTheme, speaking, ::setSpeaking, version(), rest)
                 }
                 if (page == Place.CHAT) shot?.let { image ->
                     ScreenPicture(image, onPick = { x, y -> if (!running) approvals.offer(Action.Click(x, y), remote = false) }, onClose = { shot = null })

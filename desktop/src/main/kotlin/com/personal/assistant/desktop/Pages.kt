@@ -160,7 +160,10 @@ fun CommandsPage(modifier: Modifier, onTry: (String) -> Unit) {
 }
 
 @Composable
-fun SettingsPage(mind: Mind, busy: Boolean, theme: String, onTheme: (String) -> Unit, version: String, modifier: Modifier) {
+fun SettingsPage(
+    mind: Mind, busy: Boolean, theme: String, onTheme: (String) -> Unit,
+    speaking: Boolean, onSpeaking: (Boolean) -> Unit, version: String, modifier: Modifier,
+) {
     val scope = rememberCoroutineScope()
     val free = !mind.loading && !busy
     Page("الإعدادات", modifier) {
@@ -188,6 +191,13 @@ fun SettingsPage(mind: Mind, busy: Boolean, theme: String, onTheme: (String) -> 
                     Choice(name, mind.who == who) { mind.chooseWho(who) }
                 }
             }
+        }
+        if (Speech.available) Section("الصوت") {
+            Toggle("اقرأ الردود بصوت", speaking, true, onSpeaking)
+            Text(
+                "للإملاء اضغط Win + H داخل خانة الكتابة. إملاء ويندوز يرسل صوتك إلى مايكروسوفت.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Text("Anvo $version", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
