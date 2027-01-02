@@ -271,10 +271,10 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
         scope.launch {
             var finished = false
             val answer = mind.ask(text, facts.background(text), { part ->
-                SwingUtilities.invokeLater { if (!finished) lines[at] = Line(false, part) }
+                SwingUtilities.invokeLater { if (!finished) lines[at] = Line(false, part, rich = true) }
             }, stop::get)
             finished = true
-            lines[at] = Line(false, answer)
+            lines[at] = Line(false, answer, rich = true)
             save()
             busy = false
         }
@@ -547,7 +547,8 @@ private fun Talk(lines: List<Line>, thinking: Boolean, modifier: Modifier) {
                 }
             } else if (thinking && index == lines.lastIndex) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AnvoMark(120.dp, state = MarkState.THINKING, prism = true)
-            } else SelectionContainer {
+            } else if (line.rich) Rich(line.text, colors.onBackground, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+            else SelectionContainer {
                 Text(line.text, Modifier.fillMaxWidth().padding(horizontal = 4.dp), color = colors.onBackground, style = own)
             }
         }
