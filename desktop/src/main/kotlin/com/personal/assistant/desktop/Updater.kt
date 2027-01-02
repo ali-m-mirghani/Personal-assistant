@@ -30,10 +30,10 @@ object Updater {
 
     /** Unpacks [zip] beside [install], ready for [start]. */
     fun prepare(zip: File, install: File): Result {
-        if (!onlyAnvo(install)) return Result.Refused("في مجلد البرنامج ملفات أخرى. ضع Anvo في مجلد خاص به ثم أعد المحاولة.")
+        if (!onlyAnvo(install)) return Result.Refused(tr("في مجلد البرنامج ملفات أخرى. ضع Anvo في مجلد خاص به ثم أعد المحاولة.", "The program folder holds other files. Put Anvo in its own folder and try again."))
         val staged = File(install.parentFile, install.name + ".new")
         for (other in listOf(staged, File(install.parentFile, install.name + ".old"))) {
-            if (other.exists() && !onlyAnvo(other)) return Result.Refused("المجلد ${other.name} فيه ملفات أخرى، ولن أمسه.")
+            if (other.exists() && !onlyAnvo(other)) return Result.Refused(tr("المجلد ${other.name} فيه ملفات أخرى، ولن أمسه.", "The folder ${other.name} holds other files. I will not touch it."))
         }
         staged.deleteRecursively()
         val version = runCatching {
@@ -42,7 +42,7 @@ object Updater {
         }.getOrNull()
         if (version == null) {
             staged.deleteRecursively()
-            return Result.Refused("ليس ملف Anvo-windows.zip صالحاً، أو لا يمكن الكتابة بجانب مجلد البرنامج.")
+            return Result.Refused(tr("ليس ملف Anvo-windows.zip صالحاً، أو لا يمكن الكتابة بجانب مجلد البرنامج.", "Not a valid Anvo-windows.zip, or the folder beside the program cannot be written to."))
         }
         return Result.Ready(version)
     }

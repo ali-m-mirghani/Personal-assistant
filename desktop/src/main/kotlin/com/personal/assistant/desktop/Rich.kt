@@ -130,7 +130,7 @@ private fun CodeBox(block: Markdown.Block.Code, color: Color, back: Color) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(block.language, Modifier.weight(1f), color = color.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium)
                     Text(
-                        if (copied) "نُسخ" else "نسخ",
+                        if (copied) tr("نُسخ", "Copied") else tr("نسخ", "Copy"),
                         Modifier.clickable {
                             clipboard.setText(AnnotatedString(block.text))
                             copied = true

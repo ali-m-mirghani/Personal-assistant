@@ -121,7 +121,7 @@ fun main() = application {
             else -> isSystemInDarkTheme()
         }
         AnvoTheme(dark) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (Lang.english) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Screen(
                         mind, theme,
@@ -184,7 +184,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
             SwingUtilities.invokeLater {
                 if (!voiceMissingSaid) {
                     voiceMissingSaid = true
-                    add(Line(false, "لا يوجد في ويندوز صوت عربي يمكن لـ Anvo استعماله. يمكنك إضافته من: الإعدادات، الوقت واللغة، الكلام."))
+                    add(Line(false, tr("لا يوجد في ويندوز صوت عربي يمكن لـ Anvo استعماله. يمكنك إضافته من: الإعدادات، الوقت واللغة، الكلام.", "Windows has no Arabic voice Anvo can use. Add one in Settings, Time & language, Speech.")))
                 }
             }
         }
@@ -225,7 +225,7 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                     request = asked.takeIf { state == "waiting" || state == "running" || state == "approved" }
                     waitingState = state
                     running = state == "running" && asked.action !is Action.Phone
-                    val from = if (asked.remote) "من الهاتف: ${asked.action.exact}\n" else ""
+                    val from = if (asked.remote) tr("من الهاتف: ${asked.action.exact}\n", "From the phone: ${asked.action.exact}\n") else ""
                     when (state) {
                         "done" -> {
                             add(Line(false, from + asked.result))
@@ -234,9 +234,9 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
                                 shot = runCatching { ImageIO.read(action.file).toComposeImageBitmap() }.getOrNull()
                             }
                         }
-                        "refused" -> add(Line(false, from + "لم أنفّذ شيئاً."))
-                        "expired" -> add(Line(false, from + "انتهت المهلة، ولم أنفّذ شيئاً."))
-                        "approved" -> add(Line(false, "بانتظار الهاتف…"))
+                        "refused" -> add(Line(false, from + tr("لم أنفّذ شيئاً.", "Nothing was done.")))
+                        "expired" -> add(Line(false, from + tr("انتهت المهلة، ولم أنفّذ شيئاً.", "Timed out. Nothing was done.")))
+                        "approved" -> add(Line(false, tr("بانتظار الهاتف…", "Waiting for the phone…")))
                         "running" -> if (asked.action.needsScreen) shot = null
                     }
                 }
@@ -293,11 +293,11 @@ private fun Screen(mind: Mind, theme: String, onTheme: (String) -> Unit, stepAsi
             }
             val action = Action.parse(text, home, apps)
             if (action is Action.Phone && !mind.control) {
-                add(Line(false, "فعّل «التحكم من الهاتف» أولاً."))
+                add(Line(false, tr("فعّل «التحكم من الهاتف» أولاً.", "Turn on “Control from the phone” first.")))
                 return
             }
             if (action != null) {
-                if (approvals.offer(action, remote = false) == null) add(Line(false, "انتظر حتى ينتهي الأمر الجاري."))
+                if (approvals.offer(action, remote = false) == null) add(Line(false, tr("انتظر حتى ينتهي الأمر الجاري.", "Wait for the current command to finish.")))
                 return
             }
         } else {
@@ -401,11 +401,11 @@ private fun Side(
                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = Cinzel, letterSpacing = 8.sp),
                 modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
             )
-            PillButton("محادثة جديدة", enabled = !busy, onClick = onNew)
+            PillButton(tr("محادثة جديدة", "New chat"), enabled = !busy, onClick = onNew)
             Spacer(Modifier.height(8.dp))
-            DotItem(Color(if (light) 0xFFC2185B else 0xFFFF5C97), "ذاكرتي", page == Place.MEMORY) { onPlace(Place.MEMORY) }
-            DotItem(Color(if (light) 0xFF1F6FC4 else 0xFF7DB7FF), "تذكيراتي", page == Place.REMINDERS) { onPlace(Place.REMINDERS) }
-            DotItem(colors.tertiary, "الأوامر", page == Place.COMMANDS) { onPlace(Place.COMMANDS) }
+            DotItem(Color(if (light) 0xFFC2185B else 0xFFFF5C97), tr("ذاكرتي", "My memory"), page == Place.MEMORY) { onPlace(Place.MEMORY) }
+            DotItem(Color(if (light) 0xFF1F6FC4 else 0xFF7DB7FF), tr("تذكيراتي", "My reminders"), page == Place.REMINDERS) { onPlace(Place.REMINDERS) }
+            DotItem(colors.tertiary, tr("الأوامر", "Commands"), page == Place.COMMANDS) { onPlace(Place.COMMANDS) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                 items(chats) { entry ->
                     Row(
@@ -421,7 +421,7 @@ private fun Side(
                         TextButton(
                             enabled = !busy,
                             onClick = { if (deleting == entry.file) onDelete(entry.file) else deleting = entry.file },
-                        ) { Text(if (deleting == entry.file) "احذف؟" else "✕") }
+                        ) { Text(if (deleting == entry.file) tr("احذف؟", "Delete?") else "✕") }
                     }
                 }
             }
@@ -431,7 +431,7 @@ private fun Side(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LineIcon(Glyph.PERSON, colors.tertiary)
-                Text("الإعدادات", Modifier.weight(1f).padding(horizontal = 12.dp))
+                Text(tr("الإعدادات", "Settings"), Modifier.weight(1f).padding(horizontal = 12.dp))
                 LineIcon(Glyph.CHEVRON, colors.onSurfaceVariant, Modifier.size(18.dp), directional = true)
             }
         }
@@ -451,7 +451,7 @@ private fun StatusPill(mind: Mind, onClick: () -> Unit) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (mind.ready) OnDevice else colors.outline))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (mind.ready) "على هذا الحاسوب · ${mind.status}" else mind.status.lineSequence().first(),
+                if (mind.ready) tr("على هذا الحاسوب · ${mind.status}", "On this computer · ${mind.status}") else mind.status.lineSequence().first(),
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -463,28 +463,28 @@ private fun StatusPill(mind: Mind, onClick: () -> Unit) {
 private fun NewHome(modifier: Modifier, onSend: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val light = colors.background.luminance() > 0.5f
-    val greeting = remember { if (LocalTime.now().hour in 4..11) "صباح الخير" else "مساء الخير" }
+    val greeting = remember(Lang.english) { if (LocalTime.now().hour in 4..11) tr("صباح الخير", "Good morning") else tr("مساء الخير", "Good evening") }
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(12.dp))
         BreathingFlower(200.dp)
         Text(greeting, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-        Text("بماذا نبدأ؟", color = colors.onSurfaceVariant)
+        Text(tr("بماذا نبدأ؟", "Where shall we start?"), color = colors.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         val shape = RoundedCornerShape(24.dp)
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(shape)
                 .background(Brush.linearGradient(if (light) listOf(Color(0xFFFFDCEB), Color(0xFFF4E6FA)) else listOf(Color(0xFF4A0F33), Color(0xFF1C0C22))))
                 .border(1.dp, if (light) Color(0xFFEDB8D3) else Color(0xFF5A1F45), shape)
-                .clickable { onSend("التاريخ") }.padding(horizontal = 18.dp, vertical = 16.dp)
+                .clickable { onSend(tr("التاريخ", "date")) }.padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
-            Text("يومك", style = MaterialTheme.typography.labelMedium, color = if (light) Color(0xFFA80F56) else Color(0xFFFF9BC0))
-            Text("تاريخ اليوم", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("يومك", "Your day"), style = MaterialTheme.typography.labelMedium, color = if (light) Color(0xFFA80F56) else Color(0xFFFF9BC0))
+            Text(tr("تاريخ اليوم", "Today’s date"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.widthIn(max = 560.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StartCard(Glyph.CHECK, colors.tertiary, "مهامي", Modifier.weight(1f)) { onSend("مهامي") }
-            StartCard(Glyph.SUN, if (light) Color(0xFF1F6FC4) else Color(0xFF7DB7FF), "صلاة بغداد", Modifier.weight(1f)) { onSend("صلاة بغداد") }
-            StartCard(Glyph.CUBE, colors.primary, "ماذا تتذكر", Modifier.weight(1f)) { onSend("ماذا تتذكر") }
+            StartCard(Glyph.CHECK, colors.tertiary, tr("مهامي", "my tasks"), Modifier.weight(1f)) { onSend(tr("مهامي", "my tasks")) }
+            StartCard(Glyph.SUN, if (light) Color(0xFF1F6FC4) else Color(0xFF7DB7FF), tr("صلاة بغداد", "prayer baghdad"), Modifier.weight(1f)) { onSend(tr("صلاة بغداد", "prayer baghdad")) }
+            StartCard(Glyph.CUBE, colors.primary, tr("ماذا تتذكر", "what do you remember"), Modifier.weight(1f)) { onSend(tr("ماذا تتذكر", "what do you remember")) }
         }
     }
 }
@@ -497,7 +497,7 @@ private fun ScreenPicture(image: ImageBitmap, onPick: (Int, Int) -> Unit, onClos
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 image,
-                contentDescription = "صورة الشاشة",
+                contentDescription = tr("صورة الشاشة", "screenshot"),
                 modifier = Modifier.heightIn(max = 300.dp)
                     .aspectRatio(image.width.toFloat() / image.height, matchHeightConstraintsFirst = true)
                     .onSizeChanged { shown = it }
@@ -509,7 +509,7 @@ private fun ScreenPicture(image: ImageBitmap, onPick: (Int, Int) -> Unit, onClos
                         }
                     },
             )
-            TextButton(onClick = onClose) { Text("إخفاء الصورة") }
+            TextButton(onClick = onClose) { Text(tr("إخفاء الصورة", "Hide picture")) }
         }
     }
 }
@@ -525,7 +525,7 @@ private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) ->
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     ) {
         Column(Modifier.padding(14.dp)) {
-            if (request.remote) Text("طلب من الهاتف", color = MaterialTheme.colorScheme.primary)
+            if (request.remote) Text(tr("طلب من الهاتف", "Request from the phone"), color = MaterialTheme.colorScheme.primary)
             Text(action.question(), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
             // Apart from the sentence, so that right-to-left text cannot reorder a path or a command.
             if (action.exact.isNotEmpty()) SelectionContainer {
@@ -536,8 +536,8 @@ private fun Approval(request: Request, mayApprove: Boolean, decide: (Boolean) ->
                 )
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (mayApprove) Button(onClick = { decide(true) }) { Text("نفّذ") } else Text("الموافقة من الهاتف")
-                OutlinedButton(onClick = { decide(false) }) { Text("إلغاء") }
+                if (mayApprove) Button(onClick = { decide(true) }) { Text(tr("نفّذ", "Run")) } else Text(tr("الموافقة من الهاتف", "Approve on the phone"))
+                OutlinedButton(onClick = { decide(false) }) { Text(tr("إلغاء", "Cancel")) }
             }
         }
     }
@@ -565,7 +565,7 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
     ) {
         LineIcon(
             Glyph.FILE, colors.onSurfaceVariant,
-            Modifier.padding(end = 12.dp).size(22.dp).clickable(onClick = onAttach), description = "إرفاق ملف",
+            Modifier.padding(end = 12.dp).size(22.dp).clickable(onClick = onAttach), description = tr("إرفاق ملف", "Attach a file"),
         )
         BasicTextField(
             value = input,
@@ -588,13 +588,13 @@ private fun Composer(busy: Boolean, onStop: (() -> Unit)?, onSend: (String) -> U
             },
             decorationBox = { field ->
                 Box {
-                    if (input.text.isEmpty()) Text("اكتب هنا — Shift+Enter لسطر جديد", color = colors.onSurfaceVariant)
+                    if (input.text.isEmpty()) Text(tr("اكتب هنا — Shift+Enter لسطر جديد", "Type here — Shift+Enter for a new line"), color = colors.onSurfaceVariant)
                     field()
                 }
             },
         )
         if (onStop != null) RoundAction(true, onStop) { Box(Modifier.size(14.dp).background(Color.White)) }
-        else RoundAction(!busy, ::send) { LineIcon(Glyph.PLANE, Color.White, description = "إرسال") }
+        else RoundAction(!busy, ::send) { LineIcon(Glyph.PLANE, Color.White, description = tr("إرسال", "Send")) }
     }
 }
 
@@ -604,7 +604,7 @@ private fun CopyWord(text: String) {
     val clipboard = LocalClipboardManager.current
     var copied by remember(text) { mutableStateOf(false) }
     Text(
-        if (copied) "نُسخ" else "نسخ",
+        if (copied) tr("نُسخ", "Copied") else tr("نسخ", "Copy"),
         Modifier.padding(top = 6.dp).clickable {
             clipboard.setText(AnnotatedString(text))
             copied = true
@@ -624,7 +624,7 @@ private fun FileChip(file: Attachment, onRemove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            file.name + if (file.long) " — يقرأ النموذج أجزاء منه" else "",
+            file.name + if (file.long) tr(" — يقرأ النموذج أجزاء منه", " — the model reads parts of it") else "",
             color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
         )
         Text("✕", Modifier.padding(start = 12.dp).clickable(onClick = onRemove), color = colors.onSurfaceVariant)

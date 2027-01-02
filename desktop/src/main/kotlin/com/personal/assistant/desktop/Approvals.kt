@@ -123,7 +123,7 @@ class Approvals(
         if (clock() - request.at <= 120_000) return
         if ((request.remote || phone) && (request.state == "waiting" || request.state == "approved")) finish(request, "expired")
         else if (phone && request.state == "running") {
-            request.result = "لم يؤكد الهاتف التنفيذ."
+            request.result = tr("لم يؤكد الهاتف التنفيذ.", "The phone did not confirm it was done.")
             finish(request, "done")
         }
     }
@@ -147,7 +147,7 @@ class Approvals(
                 if (action.needsScreen) stepAside(false)
             }
         }
-        request.result = result.getOrElse { "تعذر: " + it.message.orEmpty() }
+        request.result = result.getOrElse { tr("تعذر: ", "Failed: ") + it.message.orEmpty() }
         finish(request, "done")
     }
 }

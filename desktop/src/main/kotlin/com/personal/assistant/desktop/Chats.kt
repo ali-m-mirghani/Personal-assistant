@@ -11,7 +11,7 @@ object Chats {
         .map { file -> Entry(file, title(ChatStore.load(file))) }
 
     fun title(lines: List<Line>): String =
-        lines.firstOrNull { it.mine }?.text?.trim()?.lineSequence()?.firstOrNull()?.take(40) ?: "محادثة"
+        lines.firstOrNull { it.mine }?.text?.trim()?.lineSequence()?.firstOrNull()?.take(40) ?: tr("محادثة", "Chat")
 
     /** A file that does not exist yet: it is written with the first line. */
     fun fresh(folder: File, now: Long = System.currentTimeMillis()): File {

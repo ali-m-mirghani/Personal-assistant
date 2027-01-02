@@ -20,7 +20,7 @@ class Mind {
         history = emptyList()
     }
 
-    var status by mutableStateOf("لا نموذج")
+    var status by mutableStateOf(tr("لا نموذج", "No model"))
         private set
     var loading by mutableStateOf(false)
         private set
@@ -109,16 +109,16 @@ class Mind {
         if (sharing) {
             runCatching { HomeLink.local(shareKey, LocalModel.SHARE_PORT, commands) }
                 .onSuccess { door = it }
-                .onFailure { linkProblem = "تعذر فتح المنفذ ${HomeLink.DOOR}: " + it.message.orEmpty() }
+                .onFailure { linkProblem = tr("تعذر فتح المنفذ ${HomeLink.DOOR}: ", "Could not open port ${HomeLink.DOOR}: ") + it.message.orEmpty() }
         }
         if (!atHome) return
         runCatching {
-            val at = HomeLink.address() ?: error("الحاسوب ليس على شبكة منزلية")
+            val at = HomeLink.address() ?: error(tr("الحاسوب ليس على شبكة منزلية", "The computer is not on a home network"))
             HomeLink.start(at, File(home, "home.p12"), shareKey, LocalModel.SHARE_PORT, remote = commands)
         }.onSuccess {
             link = it
             pairing = Pairing(it.url, shareKey, it.pin, if (control) controlKey else "").code()
-        }.onFailure { linkProblem = "تعذر فتح الربط: " + it.message.orEmpty() }
+        }.onFailure { linkProblem = tr("تعذر فتح الربط: ", "Could not open the link: ") + it.message.orEmpty() }
     }
 
     suspend fun share(on: Boolean) {
@@ -145,7 +145,7 @@ class Mind {
         loading = true
         ready = false
         close()
-        status = "يحمّل ${file.name}…"
+        status = tr("يحمّل ${file.name}…", "Loading ${file.name}…")
         val result = withContext(Dispatchers.IO) {
             runCatching { LocalModel.start(engine, file, File(home, "engine.log"), shareKey.takeIf { sharing || atHome }) }
         }
@@ -155,7 +155,7 @@ class Mind {
             status = file.name
             openLink()
             runCatching { home.mkdirs(); saved.writeText(file.absolutePath) }
-        }.onFailure { status = "تعذر تحميل النموذج: " + it.message.orEmpty() }
+        }.onFailure { status = tr("تعذر تحميل النموذج: ", "Could not load the model: ") + it.message.orEmpty() }
         loading = false
     }
 
@@ -170,8 +170,8 @@ class Mind {
         val turns = listOf(system) + past + ("user" to text)
         return withContext(Dispatchers.IO) { runCatching { current.ask(turns, soFar, stopped) } }
             .onSuccess { if (it.isNotEmpty()) history = past + ("user" to text) + ("assistant" to it) }
-            .map { it.ifEmpty { if (stopped()) "أوقفت الرد." else "لم يكتب النموذج شيئاً." } }
-            .getOrElse { "تعذر الرد: " + it.message.orEmpty() }
+            .map { it.ifEmpty { if (stopped()) tr("أوقفت الرد.", "Reply stopped.") else tr("لم يكتب النموذج شيئاً.", "The model wrote nothing.") } }
+            .getOrElse { tr("تعذر الرد: ", "Could not reply: ") + it.message.orEmpty() }
     }
 
     fun close() {

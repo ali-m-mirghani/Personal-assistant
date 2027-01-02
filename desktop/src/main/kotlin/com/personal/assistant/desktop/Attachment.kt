@@ -69,12 +69,12 @@ class Attachment(val name: String, private val text: String) {
         private val WORD = Regex("[\\p{L}\\p{N}]+")
 
         fun read(file: File): Result {
-            if (!file.isFile) return Result.Refused("لم أجد الملف.")
-            if (file.length() > LARGEST) return Result.Refused("الملف أكبر من 1 ميغابايت.")
-            val bytes = runCatching { file.readBytes() }.getOrNull() ?: return Result.Refused("تعذرت قراءة الملف.")
+            if (!file.isFile) return Result.Refused(tr("لم أجد الملف.", "File not found."))
+            if (file.length() > LARGEST) return Result.Refused(tr("الملف أكبر من 1 ميغابايت.", "The file is larger than 1 MB."))
+            val bytes = runCatching { file.readBytes() }.getOrNull() ?: return Result.Refused(tr("تعذرت قراءة الملف.", "Could not read the file."))
             val text = decode(bytes)?.replace("\r\n", "\n")
-                ?: return Result.Refused("أقرأ الملفات النصية فقط (txt، csv، md، الكود…) بترميز UTF-8.")
-            if (text.isBlank()) return Result.Refused("الملف فارغ.")
+                ?: return Result.Refused(tr("أقرأ الملفات النصية فقط (txt، csv، md، الكود…) بترميز UTF-8.", "I read UTF-8 text files only (txt, csv, md, code…)."))
+            if (text.isBlank()) return Result.Refused(tr("الملف فارغ.", "The file is empty."))
             return Result.Read(Attachment(file.name, text))
         }
 

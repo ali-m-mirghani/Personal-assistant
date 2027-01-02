@@ -31,47 +31,47 @@ sealed class Action {
     open val needsScreen: Boolean get() = false
 
     data class Site(val address: String) : Action() {
-        override fun question() = "أفتح هذا الموقع في المتصفح؟"
+        override fun question() = tr("أفتح هذا الموقع في المتصفح؟", "Open this site in the browser?")
         override val exact get() = address
         override fun run(): String {
             Desktop.getDesktop().browse(java.net.URI(address))
-            return "فتحته."
+            return tr("فتحته.", "Opened.")
         }
     }
 
     data class Open(val file: File) : Action() {
         override fun question(): String {
             val runs = file.extension.lowercase() in PROGRAMS
-            return (if (runs) "تنبيه: هذا برنامج وسيعمل على حاسوبك.\n" else "") + "أفتح هذا؟"
+            return (if (runs) tr("تنبيه: هذا برنامج وسيعمل على حاسوبك.\n", "Warning: this is a program and will run on your computer.\n") else "") + tr("أفتح هذا؟", "Open this?")
         }
 
         override val exact get() = file.absolutePath
 
         override fun run(): String {
             Desktop.getDesktop().open(file)
-            return "فتحته."
+            return tr("فتحته.", "Opened.")
         }
     }
 
     data class Find(val name: String, val root: File) : Action() {
-        override fun question() = "أبحث عن «$name» في أسماء الملفات داخل هذا المجلد؟"
+        override fun question() = tr("أبحث عن «$name» في أسماء الملفات داخل هذا المجلد؟", "Search file names in this folder for “$name”?")
         override val exact get() = root.absolutePath
         override fun run(): String {
             val found = root.walkTopDown().maxDepth(6)
                 .onEnter { it == root || !(it.isHidden || it.name.startsWith(".") || it.name == "AppData" || it.name == "node_modules") }
                 .filter { it != root && it.name.contains(name, ignoreCase = true) }
                 .take(20).map { it.absolutePath }.toList()
-            return if (found.isEmpty()) "لم أجد شيئاً." else found.joinToString("\n")
+            return if (found.isEmpty()) tr("لم أجد شيئاً.", "Nothing found.") else found.joinToString("\n")
         }
     }
 
     data class Read(val file: File) : Action() {
-        override fun question() = "أقرأ هذا الملف وأعرض أوله هنا؟"
+        override fun question() = tr("أقرأ هذا الملف وأعرض أوله هنا؟", "Read this file and show its beginning here?")
         override val exact get() = file.absolutePath
         override fun run(): String {
-            if (file.length() > 1_000_000) return "الملف أكبر من أن يُعرض هنا."
+            if (file.length() > 1_000_000) return tr("الملف أكبر من أن يُعرض هنا.", "The file is too large to show here.")
             val text = file.readText()
-            if ('\u0000' in text) return "ليس ملفاً نصياً."
+            if ('\u0000' in text) return tr("ليس ملفاً نصياً.", "Not a text file.")
             return text.take(3000) + if (text.length > 3000) "\n…" else ""
         }
     }
@@ -79,72 +79,72 @@ sealed class Action {
     /** For the phone to do: [kind] is open, timer, copy or show. It never runs on the computer. */
     data class Phone(val kind: String, val value: String) : Action() {
         override fun question() = when (kind) {
-            "open" -> "أفتح هذا على الهاتف؟"
-            "timer" -> "أضبط على الهاتف مؤقتاً بهذه الدقائق؟"
-            "copy" -> "أنسخ هذا إلى حافظة الهاتف؟"
-            else -> "أعرض هذا النص على الهاتف؟"
+            "open" -> tr("أفتح هذا على الهاتف؟", "Open this on the phone?")
+            "timer" -> tr("أضبط على الهاتف مؤقتاً بهذه الدقائق؟", "Set a timer on the phone for these minutes?")
+            "copy" -> tr("أنسخ هذا إلى حافظة الهاتف؟", "Copy this to the phone’s clipboard?")
+            else -> tr("أعرض هذا النص على الهاتف؟", "Show this text on the phone?")
         }
         override val exact get() = value
         override fun run(): String = error("runs on the phone")
     }
 
     data class NewFolder(val folder: File) : Action() {
-        override fun question() = "أنشئ هذا المجلد؟"
+        override fun question() = tr("أنشئ هذا المجلد؟", "Create this folder?")
         override val exact get() = folder.absolutePath
-        override fun run() = if (folder.mkdirs()) "أنشأته." else "تعذر إنشاؤه، أو هو موجود."
+        override fun run() = if (folder.mkdirs()) tr("أنشأته.", "Created.") else tr("تعذر إنشاؤه، أو هو موجود.", "Could not create it, or it already exists.")
     }
 
     /** Move, rename or copy. An existing [to] is never written over. */
     data class Transfer(val from: File, val to: File, val copy: Boolean) : Action() {
-        override fun question() = if (copy) "أنسخ هذا؟" else "أنقل هذا (أو أغيّر اسمه)؟"
+        override fun question() = if (copy) tr("أنسخ هذا؟", "Copy this?") else tr("أنقل هذا (أو أغيّر اسمه)؟", "Move (or rename) this?")
         override val exact get() = "${from.absolutePath}\n→ ${to.absolutePath}"
         override fun run(): String {
-            if (!from.exists()) return "لم يعد موجوداً."
-            if (to.exists()) return "يوجد شيء بهذا الاسم هناك، ولن أكتب فوقه."
-            if (to.toPath().startsWith(from.toPath())) return "لا يمكن وضع المجلد داخل نفسه."
+            if (!from.exists()) return tr("لم يعد موجوداً.", "It no longer exists.")
+            if (to.exists()) return tr("يوجد شيء بهذا الاسم هناك، ولن أكتب فوقه.", "Something with that name is already there. I will not overwrite it.")
+            if (to.toPath().startsWith(from.toPath())) return tr("لا يمكن وضع المجلد داخل نفسه.", "A folder cannot go inside itself.")
             to.parentFile?.mkdirs()
             if (copy) from.copyRecursively(to) else Files.move(from.toPath(), to.toPath())
-            return if (copy) "نسخته." else "نقلته."
+            return if (copy) tr("نسخته.", "Copied.") else tr("نقلته.", "Moved.")
         }
     }
 
     /** To the recycle bin only: there is no way here to delete for good. */
     data class Delete(val file: File) : Action() {
-        override fun question() = "أنقل هذا إلى سلة المحذوفات؟" + if (file.isDirectory) " (مجلد بكل ما فيه)" else ""
+        override fun question() = tr("أنقل هذا إلى سلة المحذوفات؟", "Move this to the recycle bin?") + if (file.isDirectory) tr(" (مجلد بكل ما فيه)", " (a folder with everything in it)") else ""
         override val exact get() = file.absolutePath
         override fun run(): String {
             val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
-            if (desktop == null || !desktop.isSupported(Desktop.Action.MOVE_TO_TRASH)) return "لا سلة محذوفات هنا، فلم أحذف."
-            return if (desktop.moveToTrash(file)) "نقلته إلى سلة المحذوفات." else "تعذر حذفه."
+            if (desktop == null || !desktop.isSupported(Desktop.Action.MOVE_TO_TRASH)) return tr("لا سلة محذوفات هنا، فلم أحذف.", "There is no recycle bin here, so nothing was deleted.")
+            return if (desktop.moveToTrash(file)) tr("نقلته إلى سلة المحذوفات.", "Moved to the recycle bin.") else tr("تعذر حذفه.", "Could not delete it.")
         }
     }
 
     object Running : Action() {
-        override fun question() = "أعرض أسماء البرامج التي تعمل الآن؟"
+        override fun question() = tr("أعرض أسماء البرامج التي تعمل الآن؟", "List the programs running now?")
         override val exact get() = ""
         override fun run(): String = processes().map { it.second }.distinct().sortedBy { it.lowercase() }
-            .joinToString("\n").ifEmpty { "لم أجد شيئاً." }
+            .joinToString("\n").ifEmpty { tr("لم أجد شيئاً.", "Nothing found.") }
     }
 
     /** Asks a program to close, as its close button does, so that it can still offer to save. */
     data class Close(val name: String) : Action() {
-        override fun question() = "أطلب من هذا البرنامج أن يغلق؟"
+        override fun question() = tr("أطلب من هذا البرنامج أن يغلق؟", "Ask this program to close?")
         override val exact get() = name
         override fun run(): String {
             val found = processes().filter { it.second.equals(name, ignoreCase = true) }
-            if (found.isEmpty()) return "ليس يعمل."
+            if (found.isEmpty()) return tr("ليس يعمل.", "It is not running.")
             var asked = 0
             for ((process, _) in found) {
                 val done = if (windows) exec(listOf("taskkill", "/PID", "${process.pid()}"), 15).first == 0 else process.destroy()
                 if (done) asked++
             }
-            return if (asked > 0) "طلبت منه الإغلاق. قد يسألك أن تحفظ عملك." else "لم يقبل الإغلاق."
+            return if (asked > 0) tr("طلبت منه الإغلاق. قد يسألك أن تحفظ عملك.", "Asked it to close. It may ask you to save your work.") else tr("لم يقبل الإغلاق.", "It did not accept the request to close.")
         }
     }
 
     /** Anything the system can do. The whole command is on the card; it runs without administrator rights. */
     data class Command(val line: String, val folder: File) : Action() {
-        override fun question() = "تنبيه: الأمر قد يغيّر أو يحذف أي شيء تملك صلاحيته. اقرأه كاملاً. أنفّذه؟"
+        override fun question() = tr("تنبيه: الأمر قد يغيّر أو يحذف أي شيء تملك صلاحيته. اقرأه كاملاً. أنفّذه؟", "Warning: this command can change or delete anything you have access to. Read all of it. Run it?")
         override val exact get() = line
         override fun run(): String {
             val shell = if (windows) {
@@ -155,9 +155,9 @@ sealed class Action {
             } else listOf("sh", "-c", line)
             val (code, output) = exec(shell, 60, folder)
             val head = when (code) {
-                null -> "أوقفته بعد دقيقة."
-                0 -> "تم."
-                else -> "انتهى بخطأ ($code)."
+                null -> tr("أوقفته بعد دقيقة.", "Stopped after one minute.")
+                0 -> tr("تم.", "Done.")
+                else -> tr("انتهى بخطأ ($code).", "Ended with an error ($code).")
             }
             return (head + "\n" + output).trim()
         }
@@ -165,29 +165,29 @@ sealed class Action {
 
     /** A picture of the main screen, saved in the user's pictures and shown in the window. */
     data class Screenshot(val file: File) : Action() {
-        override fun question() = "ألتقط صورة للشاشة الرئيسية وأحفظها هنا؟"
+        override fun question() = tr("ألتقط صورة للشاشة الرئيسية وأحفظها هنا؟", "Take a picture of the main screen and save it here?")
         override val exact get() = file.absolutePath
         override val needsScreen get() = true
         override fun run(): String {
             val image = Robot().createScreenCapture(Rectangle(Toolkit.getDefaultToolkit().screenSize))
             file.parentFile.mkdirs()
             ImageIO.write(image, "png", file)
-            return "التقطتها. انقر على الصورة لاختيار موضع للنقر."
+            return tr("التقطتها. انقر على الصورة لاختيار موضع للنقر.", "Taken. Click the picture to choose where to click.")
         }
     }
 
     /** One click at a point of the main screen. */
     data class Click(val x: Int, val y: Int, val right: Boolean = false, val times: Int = 1) : Action() {
         override fun question() = when {
-            right -> "أنقر بالزر الأيمن في هذا الموضع؟"
-            times == 2 -> "أنقر مرتين في هذا الموضع؟"
-            else -> "أنقر في هذا الموضع؟"
+            right -> tr("أنقر بالزر الأيمن في هذا الموضع؟", "Right-click at this point?")
+            times == 2 -> tr("أنقر مرتين في هذا الموضع؟", "Double-click at this point?")
+            else -> tr("أنقر في هذا الموضع؟", "Click at this point?")
         }
         override val exact get() = "x=$x  y=$y"
         override val needsScreen get() = true
         override fun run(): String {
             val size = Toolkit.getDefaultToolkit().screenSize
-            if (x !in 0 until size.width || y !in 0 until size.height) return "الموضع خارج الشاشة."
+            if (x !in 0 until size.width || y !in 0 until size.height) return tr("الموضع خارج الشاشة.", "That point is off the screen.")
             val robot = Robot().apply { autoDelay = 60 }
             robot.mouseMove(x, y)
             val button = if (right) InputEvent.BUTTON3_DOWN_MASK else InputEvent.BUTTON1_DOWN_MASK
@@ -195,13 +195,13 @@ sealed class Action {
                 robot.mousePress(button)
                 robot.mouseRelease(button)
             }
-            return "نقرت."
+            return tr("نقرت.", "Clicked.")
         }
     }
 
     /** Writes into whatever window is in front once Anvo steps aside. */
     data class Type(val text: String) : Action() {
-        override fun question() = "أكتب هذا في النافذة التي خلف Anvo؟"
+        override fun question() = tr("أكتب هذا في النافذة التي خلف Anvo؟", "Type this into the window behind Anvo?")
         override val exact get() = text
         override val needsScreen get() = true
         override fun run(): String {
@@ -212,17 +212,17 @@ sealed class Action {
             press(listOf(KeyEvent.VK_CONTROL, KeyEvent.VK_V))
             Thread.sleep(500)
             if (before != null) clipboard.setContents(StringSelection(before), null)
-            return "كتبته."
+            return tr("كتبته.", "Typed.")
         }
     }
 
     data class Keys(val combo: String, val codes: List<Int>) : Action() {
-        override fun question() = "أضغط هذه المفاتيح في النافذة التي خلف Anvo؟"
+        override fun question() = tr("أضغط هذه المفاتيح في النافذة التي خلف Anvo؟", "Press these keys in the window behind Anvo?")
         override val exact get() = combo
         override val needsScreen get() = true
         override fun run(): String {
             press(codes)
-            return "ضغطتها."
+            return tr("ضغطتها.", "Pressed.")
         }
     }
 
