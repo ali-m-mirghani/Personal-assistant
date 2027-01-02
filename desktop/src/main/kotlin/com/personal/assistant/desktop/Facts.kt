@@ -47,7 +47,7 @@ class Facts(file: File) {
         val asked = forgetting
         cancel()
         if (asked != null && text.lowercase() in yes) return if (memory.forget(asked)) "نسيت «$asked»." else "تعذر الحذف."
-        val ar = LanguageDetector.detect(text, "ar") == "ar"
+        val ar = LanguageDetector.detect(text, if (Lang.english) "en" else "ar") == "ar"
         return when (val command = MemoryRules.parse(text)) {
             is MemoryCommand.Remember -> remember(command, ar)
             is MemoryCommand.Forget -> {

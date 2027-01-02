@@ -6,13 +6,13 @@ import androidx.compose.runtime.setValue
 import java.io.File
 
 /**
- * The language of the window: Arabic unless English was chosen in Settings. What a command answers still
+ * The language of the window: English unless Arabic was chosen in Settings. What a command answers still
  * follows the language it was typed in where the shared logic already does that.
  */
 object Lang {
     private val file = File(System.getProperty("user.home"), ".anvo/lang.txt")
 
-    var english by mutableStateOf(runCatching { file.readText().trim() == "en" }.getOrDefault(false))
+    var english by mutableStateOf(runCatching { file.readText().trim() != "ar" }.getOrDefault(true))
         private set
 
     fun choose(inEnglish: Boolean) {

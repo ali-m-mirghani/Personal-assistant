@@ -30,7 +30,7 @@ class Reminders(file: File, private val clock: () -> ZonedDateTime = { ZonedDate
             val gone = asked.count { store.remove(it) }
             return "حذفت $gone."
         }
-        val ar = LanguageDetector.detect(text, "ar") == "ar"
+        val ar = LanguageDetector.detect(text, if (Lang.english) "en" else "ar") == "ar"
         val now = clock()
         return when (val command = TaskRules.parse(text, now)) {
             is TaskCommand.Add -> add(command.title, command.at, command.everyDays, ar)

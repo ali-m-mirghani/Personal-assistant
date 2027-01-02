@@ -1891,7 +1891,7 @@ class ChatViewModel : ViewModel() {
                 pending = null
                 if (p.sendAt != null) {
                     if (p.recipientName != null) countUse(p.international)
-                    val ar = (replyLang ?: "ar") == "ar"
+                    val ar = (replyLang ?: "en") == "ar"
                     addAssistant(local().scheduleMessage(
                         p.recipientName ?: if (ar) "رقمي" else "my number", p.international, p.body, p.sendAt, ar
                     ))

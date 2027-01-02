@@ -282,7 +282,7 @@ class SettingsStore(context: Context) : FlowSettings, com.personal.assistant.mem
 
     /** "system", "en" or "ar". */
     var uiLanguage: String
-        get() = plain.getString(KEY_LANG, "system") ?: "system"
+        get() = plain.getString(KEY_LANG, "en") ?: "en"
         set(v) = plain.edit().putString(KEY_LANG, v).apply()
 
     companion object {
@@ -307,6 +307,6 @@ class SettingsStore(context: Context) : FlowSettings, com.personal.assistant.mem
 
         fun readUiLanguage(context: Context): String =
             context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_LANG, "system") ?: "system"
+                .getString(KEY_LANG, "en") ?: "en"
     }
 }

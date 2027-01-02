@@ -28,7 +28,7 @@ object Answers {
         if (arabic(input)) "لم يُحمَّل نموذج بعد. اضغط «اختر نموذجاً»، أو جرّب: «25 * 4»، «صلاة بغداد»، «التاريخ»."
         else "No model is loaded yet. Choose one, or try: \"25 * 4\", \"prayer baghdad\", \"date\"."
 
-    private fun arabic(text: String) = LanguageDetector.detect(text, "ar") == "ar"
+    private fun arabic(text: String) = LanguageDetector.detect(text, if (Lang.english) "en" else "ar") == "ar"
 
     private fun prayer(text: String, ar: Boolean, today: LocalDate?): String? {
         val lower = text.lowercase()
