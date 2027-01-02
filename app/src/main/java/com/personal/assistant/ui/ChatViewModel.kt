@@ -491,7 +491,7 @@ class ChatViewModel : ViewModel() {
                     }
                 } finally {
                     // A stopped job must not wipe what a newer one is writing.
-                    if (isActive) pcText.value = ""
+                    if (currentCoroutineContext().isActive) pcText.value = ""
                 }
                 val elsewhere = awayChat()
                 if (answer != null) {
